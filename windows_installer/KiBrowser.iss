@@ -1,0 +1,77 @@
+; Inno Setup 6 – tạo bộ cài KiBrowser-Setup-x.y.z.exe
+; Biên dịch: ISCC.exe windows_installer\KiBrowser.iss  (sau khi chạy: flutter build windows --release)
+
+#define MyAppName "KiBrowser"
+#define MyAppExe "ki_browser.exe"
+#define MyAppVersion GetEnv("KI_VERSION")
+#if MyAppVersion == ""
+  #undef MyAppVersion
+  #define MyAppVersion "1.0.0"
+#endif
+#define BuildDir "..\build\windows\x64\runner\Release"
+#define WV2 AddBackslash(SourcePath) + "redist\MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
+
+[Setup]
+AppId={{6F1B7C2A-4E8D-4B6A-9C3F-2D7E8A1B5C90}
+AppName={#MyAppName}
+AppVersion={#MyAppVersion}
+AppVerName={#MyAppName} {#MyAppVersion}
+AppPublisher=KiBrowser
+DefaultDirName={autopf}\{#MyAppName}
+DefaultGroupName={#MyAppName}
+DisableProgramGroupPage=yes
+OutputDir=..\dist
+OutputBaseFilename=KiBrowser-Setup-{#MyAppVersion}
+SetupIconFile=..\assets\icon\app_icon.ico
+UninstallDisplayIcon={app}\{#MyAppExe}
+UninstallDisplayName={#MyAppName}
+Compression=lzma2/ultra64
+SolidCompression=yes
+WizardStyle=modern
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+PrivilegesRequired=admin
+MinVersion=10.0
+
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+
+[Files]
+Source: "{#BuildDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+#ifexist WV2
+; Bản WebView2 Runtime cài offline (chỉ cài khi máy chưa có)
+Source: "{#WV2}"; DestDir: "{tmp}"; Flags: deleteafterinstall; Check: NeedsWebView2
+#endif
+
+[Icons]
+Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExe}"
+Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExe}"; Tasks: desktopicon
+
+[Run]
+#ifexist WV2
+Filename: "{tmp}\MicrosoftEdgeWebView2RuntimeInstallerX64.exe"; Parameters: "/silent /install"; StatusMsg: "Installing Microsoft Edge WebView2 Runtime..."; Check: NeedsWebView2; Flags: waituntilterminated
+#endif
+Filename: "{app}\{#MyAppExe}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+const
+  WV2Key = '\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
+
+function HasVersion(Root: Integer; Key: String): Boolean;
+var
+  V: String;
+begin
+  Result := RegQueryStringValue(Root, Key, 'pv', V) and (V <> '') and (V <> '0.0.0.0');
+end;
+
+{ WebView2 có sẵn trên Windows 11 và hầu hết Windows 10 đã cập nhật }
+function NeedsWebView2: Boolean;
+begin
+  Result := not (HasVersion(HKLM, 'SOFTWARE\WOW6432Node' + WV2Key) or
+                 HasVersion(HKLM, 'SOFTWARE' + WV2Key) or
+                 HasVersion(HKCU, 'Software' + WV2Key));
+end;

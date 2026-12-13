@@ -1,0 +1,31 @@
+name: ki_browser
+description: KiBrowser – trình duyệt di động mã nguồn mở, phong cách anime võ thuật (nhân vật gốc "Kai").
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.6.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_inappwebview: ^6.1.5   # Apache-2.0 – WebView (WebKit trên iOS, Chromium WebView trên Android)
+  shared_preferences: ^2.3.2     # BSD-3 – lưu dấu trang, lịch sử, cài đặt
+  flutter_tts: ^4.2.0            # MIT – "Đọc to" kiểu Edge
+  url_launcher: ^6.3.1           # BSD-3 – mở tel:, mailto:, tệp tải xuống
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  flutter_launcher_icons: ^0.14.3
+
+# Sinh icon Android/iOS từ linh vật Kai: dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon/app_icon_store_1024.png"
+  remove_alpha_ios: true
+
+flutter:
+  uses-material-design: true
