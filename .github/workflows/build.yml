@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 env:
-  APP_ID: com.tenban.kibrowser   # <-- ĐỔI thành định danh của bạn (chỉ chữ thường, số, dấu chấm)
+  APP_ID: com.Shazam.kibrowser   # <-- ĐỔI thành định danh của bạn (chỉ chữ thường, số, dấu chấm)
   KI_VERSION: 1.0.0
 
 jobs:
