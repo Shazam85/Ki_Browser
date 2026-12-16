@@ -4,6 +4,7 @@ import '../browser_state.dart';
 import '../models.dart';
 import '../platform/webview_env.dart';
 import '../widgets/account_panel.dart';
+import 'passwords_screen.dart';
 import '../widgets/sidebar.dart';
 import '../theme.dart';
 import '../widgets/ki_mascot.dart';
@@ -21,6 +22,14 @@ class SettingsScreen extends StatelessWidget {
         builder: (context, _) => ListView(children: [
           const _Header('Tài khoản & đồng bộ'),
           AccountPanel(state: state),
+          ListTile(
+            leading: const Icon(Icons.key, color: KiColors.orange),
+            title: const Text('Trình quản lý mật khẩu'),
+            subtitle: const Text('Mật khẩu đã lưu, tự điền, đồng bộ mã hóa, nhập/xuất từ Chrome & Cốc Cốc'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const PasswordsScreen())),
+          ),
           const _Header('Công cụ tìm kiếm'),
           for (final e in SearchEngine.values)
             ListTile(

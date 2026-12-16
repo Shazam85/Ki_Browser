@@ -18,16 +18,18 @@ abstract class CloudStore {
   Future<String?> read();
   Future<void> write(String json);
 
-  static CloudStore of(AuthService auth) => auth.account!.provider == AuthProvider.google
-      ? _GoogleDriveStore(auth)
-      : _OneDriveStore(auth);
+  static CloudStore of(AuthService auth, {String fileName = _fileName}) =>
+      auth.account!.provider == AuthProvider.google
+          ? _GoogleDriveStore(auth, fileName)
+          : _OneDriveStore(auth, fileName);
 }
 
 /// Google Drive – thư mục ẩn "appDataFolder": chỉ Ki đọc/ghi được, không lẫn
 /// với file của bạn và Ki cũng không xem được file khác trong Drive.
 class _GoogleDriveStore implements CloudStore {
-  _GoogleDriveStore(this.auth);
+  _GoogleDriveStore(this.auth, this.fileName);
   final AuthService auth;
+  final String fileName;
   String? _id;
 
   Future<String?> _fileId(String token) async {
@@ -36,7 +38,7 @@ class _GoogleDriveStore implements CloudStore {
         'GET',
         Uri.https('www.googleapis.com', '/drive/v3/files', {
           'spaces': 'appDataFolder',
-          'q': "name = '$_fileName'",
+          'q': "name = '$fileName'",
           'fields': 'files(id)',
         }),
         token: token);
@@ -76,7 +78,7 @@ class _GoogleDriveStore implements CloudStore {
     }
     const boundary = 'ki_sync_boundary_7f3a';
     final meta = jsonEncode({
-      'name': _fileName,
+      'name': fileName,
       'parents': ['appDataFolder'],
     });
     final body = '--$boundary\r\n'
@@ -95,11 +97,12 @@ class _GoogleDriveStore implements CloudStore {
 
 /// OneDrive – thư mục "Ứng dụng/Ki" (quyền Files.ReadWrite.AppFolder).
 class _OneDriveStore implements CloudStore {
-  _OneDriveStore(this.auth);
+  _OneDriveStore(this.auth, this.fileName);
   final AuthService auth;
+  final String fileName;
 
   Uri get _url =>
-      Uri.https('graph.microsoft.com', '/v1.0/me/drive/special/approot:/$_fileName:/content');
+      Uri.https('graph.microsoft.com', '/v1.0/me/drive/special/approot:/$fileName:/content');
 
   @override
   Future<String?> read() async {
@@ -162,6 +165,16 @@ class SyncService extends ChangeNotifier {
     }
   }
 
+  /// Đồng bộ sau vài giây (gộp nhiều thay đổi liên tiếp).
+  void schedule() {
+    if (!auth.signedIn) return;
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(seconds: 4), syncNow);
+  }
+
+  /// Bước đồng bộ thêm (mật khẩu) chạy sau phần cài đặt.
+  Future<void> Function()? extraSync;
+
   void _markDirty() {
     _prefs?.setBool('sync_dirty', true);
     if (!auth.signedIn) return;
@@ -215,6 +228,8 @@ class SyncService extends ChangeNotifier {
       await p.setString('sync_account', account);
       if (seen != null) await p.setString('sync_seen', seen);
       await p.setBool('sync_dirty', false);
+      final extra = extraSync;
+      if (extra != null) await extra();
       lastSync = DateTime.now();
       await p.setInt('sync_time', lastSync!.millisecondsSinceEpoch);
       status = SyncStatus.ok;

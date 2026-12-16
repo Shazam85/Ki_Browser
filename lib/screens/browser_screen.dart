@@ -11,6 +11,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../browser_state.dart';
 import '../models.dart';
+import '../passwords/vault.dart';
+import '../passwords/web_integration.dart';
 import '../platform/webview_env.dart';
 import '../theme.dart';
 import '../widgets/account_panel.dart';
@@ -18,6 +20,7 @@ import '../widgets/ki_progress_bar.dart';
 import '../widgets/sidebar.dart';
 import 'library_screen.dart';
 import 'new_tab_page.dart';
+import 'passwords_screen.dart';
 import 'reader_screen.dart';
 import 'settings_screen.dart';
 import 'tab_switcher.dart';
@@ -65,6 +68,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   final _tts = FlutterTts();
   bool _finding = false;
   bool _speaking = false;
+  PendingSave? _pendingSave;
 
   // Giữ nguyên WebView của từng tab khi giao diện đổi bố cục (rộng/hẹp).
   final Map<String, GlobalKey> _tabKeys = {};
@@ -291,6 +295,126 @@ class _BrowserScreenState extends State<BrowserScreen> {
     if (url != null) _open(url);
   }
 
+  void _openPasswords() => Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => const PasswordsScreen()));
+
+  void _askSave(PendingSave p) {
+    if (mounted) setState(() => _pendingSave = p);
+  }
+
+  Future<void> _answerSave(PendingSave p, {required bool save, bool never = false}) async {
+    setState(() => _pendingSave = null);
+    if (never) {
+      await kiVault.block(p.origin);
+      _toast('Ki sẽ không hỏi lưu mật khẩu cho ${Uri.parse(p.origin).host} nữa');
+    } else if (save) {
+      await kiVault.upsert(origin: p.origin, username: p.username, password: p.password);
+      _toast(p.existing == null ? 'Đã lưu mật khẩu' : 'Đã cập nhật mật khẩu');
+    }
+  }
+
+  Future<void> _suggestPassword(BrowserTab t) async {
+    final c = t.controller;
+    if (c == null) return;
+    final pass = PasswordVault.generate();
+    final n = await PasswordBridge.fillNew(c, pass);
+    await Clipboard.setData(ClipboardData(text: pass));
+    if (n == 0) {
+      _toast('Trang này không có ô mật khẩu – đã sao chép mật khẩu mạnh để bạn dán');
+      return;
+    }
+    final origin = originOf(t.url ?? '');
+    if (origin != null) {
+      _askSave(PendingSave(t.id, origin, '', pass));
+    }
+    _toast('Đã điền mật khẩu mạnh và sao chép vào bộ nhớ tạm');
+  }
+
+  Widget _saveBar(PendingSave p, ColorScheme scheme) {
+    final host = Uri.tryParse(p.origin)?.host ?? p.origin;
+    final update = p.existing != null;
+    return Material(
+      color: scheme.secondaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: [
+            const Icon(Icons.key, color: KiColors.orange),
+            Text(update ? 'Cập nhật mật khẩu cho ${p.username} trên $host?' : 'Lưu mật khẩu cho $host?',
+                style: const TextStyle(fontWeight: FontWeight.w600)),
+            if (!update)
+              ActionChip(
+                avatar: const Icon(Icons.edit, size: 16),
+                label: Text(p.username.isEmpty ? '(thêm tên người dùng)' : p.username),
+                onPressed: () async {
+                  final c = TextEditingController(text: p.username);
+                  final v = await showDialog<String>(
+                    context: context,
+                    builder: (d) => AlertDialog(
+                      title: const Text('Tên người dùng'),
+                      content: TextField(controller: c, autofocus: true),
+                      actions: [
+                        FilledButton(onPressed: () => Navigator.pop(d, c.text), child: const Text('OK')),
+                      ],
+                    ),
+                  );
+                  c.dispose();
+                  if (v != null) setState(() => p.username = v.trim());
+                },
+              ),
+            Text('•' * math.min(p.password.length, 12)),
+            if (!update)
+              TextButton(
+                  onPressed: () => _answerSave(p, save: false, never: true),
+                  child: const Text('Không bao giờ')),
+            TextButton(
+                onPressed: () => _answerSave(p, save: false), child: const Text('Để sau')),
+            FilledButton(
+                onPressed: () => _answerSave(p, save: true),
+                child: Text(update ? 'Cập nhật' : 'Lưu')),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Biểu tượng chìa khóa trong ô địa chỉ khi trang có mật khẩu đã lưu.
+  Widget _keyButton(BrowserTab tab) => ListenableBuilder(
+        listenable: kiVault,
+        builder: (context, _) {
+          final origin = originOf(tab.url ?? '');
+          final list = origin == null ? const <PasswordEntry>[] : kiVault.forOrigin(origin);
+          if (list.isEmpty) return const SizedBox.shrink();
+          return PopupMenuButton<int>(
+            tooltip: 'Mật khẩu đã lưu cho trang này',
+            icon: const Icon(Icons.key, size: 18, color: KiColors.orange),
+            onSelected: (i) {
+              if (i == -1) {
+                _openPasswords();
+              } else if (tab.controller != null) {
+                PasswordBridge.fill(tab.controller!, list[i]);
+              }
+            },
+            itemBuilder: (_) => [
+              for (var i = 0; i < list.length; i++)
+                PopupMenuItem(
+                  value: i,
+                  child: ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.person_outline),
+                    title: Text(list[i].username.isEmpty ? '(không tên)' : list[i].username),
+                    subtitle: const Text('Bấm để điền'),
+                  ),
+                ),
+              const PopupMenuDivider(),
+              const PopupMenuItem(value: -1, child: Text('Quản lý mật khẩu')),
+            ],
+          );
+        },
+      );
+
   void _openSettings() => Navigator.of(context)
       .push(MaterialPageRoute(builder: (_) => SettingsScreen(state: s)));
 
@@ -370,6 +494,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
       if (!wide)
         _MenuItem(Icons.account_circle_outlined, 'Tài khoản\n& đồng bộ',
             () => showAccountDialog(context, s)),
+      _MenuItem(Icons.key_outlined, 'Mật khẩu', _openPasswords),
+      _MenuItem(Icons.password, 'Đề xuất\nmật khẩu mạnh',
+          onPage ? () => _suggestPassword(t) : null),
       _MenuItem(Icons.settings_outlined, 'Cài đặt', _openSettings),
     ];
   }
@@ -456,8 +583,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
       initialUrlRequest: popup ? null : URLRequest(url: WebUri(t.url!)),
       initialSettings: _settingsFor(t),
       findInteractionController: t.find,
+      initialUserScripts: kiPasswordScripts,
       onWebViewCreated: (c) {
         t.controller = c;
+        PasswordBridge(tabId: t.id, onAskSave: _askSave).attach(c);
         t.windowId = null; // chỉ dùng một lần lúc tạo
       },
       onLoadStart: (c, url) {
@@ -650,6 +779,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
     return Column(children: [
       if (banner != null) banner,
       _mobileTopBar(tab, scheme),
+      if (_pendingSave?.tabId == tab.id) _saveBar(_pendingSave!, scheme),
       if (tab.url != null && tab.progress < 1) KiProgressBar(progress: tab.progress),
       if (_finding && tab.url != null) _findBar(tab),
       Expanded(key: const ValueKey('body'), child: _tabStack(tab)),
@@ -662,6 +792,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
     return Column(children: [
       _tabStrip(tab, scheme),
       _desktopToolbar(tab, scheme),
+      if (_pendingSave?.tabId == tab.id) _saveBar(_pendingSave!, scheme),
       if (s.showFavoritesBar && s.bookmarks.isNotEmpty && !tab.incognito) _favoritesBar(scheme),
       if (banner != null) banner,
       SizedBox(
@@ -908,7 +1039,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
         if (_omniFocus.hasFocus)
           IconButton(
               iconSize: 18, icon: const Icon(Icons.close), onPressed: _omnibox.clear)
-        else if (url != null)
+        else if (url != null) ...[
+          _keyButton(tab),
           IconButton(
             tooltip: 'Thêm vào Yêu thích (Ctrl+D)',
             iconSize: 20,
@@ -916,6 +1048,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 color: bookmarked ? KiColors.gold : null),
             onPressed: () => s.toggleBookmark(tab),
           ),
+        ],
       ]),
     );
   }

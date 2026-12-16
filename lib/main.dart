@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'browser_state.dart';
+import 'passwords/password_sync.dart';
+import 'passwords/vault.dart';
 import 'platform/webview_env.dart';
 import 'screens/browser_screen.dart';
 import 'services/auth.dart';
@@ -22,6 +24,17 @@ Future<void> main(List<String> args) async {
   kiAuth = AuthService();
   await kiAuth.load();
   kiSync = SyncService(kiAuth, state);
+  // Trình quản lý mật khẩu (mã hóa trên máy) + đồng bộ mã hóa đầu-cuối.
+  kiVault = PasswordVault();
+  await kiVault.load();
+  kiPwSync = PasswordSync(kiAuth, kiVault);
+  try {
+    await kiPwSync.load();
+  } catch (e) {
+    debugPrint('Ki pw sync load: $e');
+  }
+  kiSync.extraSync = kiPwSync.sync;
+  kiVault.onChanged = kiSync.schedule;
   // Đồng bộ chạy nền, không chặn lúc mở app.
   kiSync.start().catchError((Object e) => debugPrint('Ki sync start: $e'));
   // "Ki.exe https://..." hoặc mở bằng Ki từ liên kết -> mở trong tab mới.

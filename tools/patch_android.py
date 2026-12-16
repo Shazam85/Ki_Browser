@@ -27,4 +27,10 @@ for name in ("build.gradle.kts", "build.gradle"):
                      f'applicationId = "{app_id}"' if name.endswith("kts") else f'applicationId "{app_id}"',
                      src, count=1)
         g.write_text(src, encoding="utf-8")
+# local_auth (xác minh vân tay / khóa màn hình trước khi xem mật khẩu) cần FragmentActivity.
+for act in list((root / "src" / "main").rglob("MainActivity.kt")) + list((root / "src" / "main").rglob("MainActivity.java")):
+    code = act.read_text(encoding="utf-8")
+    code = re.sub(r"\bFlutterActivity\b", "FlutterFragmentActivity", code)
+    act.write_text(code, encoding="utf-8")
+    print("FragmentActivity:", act.name)
 print("Android OK ->", app_id)

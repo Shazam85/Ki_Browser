@@ -1,0 +1,208 @@
+import 'dart:collection';
+import 'dart:convert';
+
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+
+import 'vault.dart';
+
+/// Script chạy trong mọi trang (khung chính):
+/// - bắt lúc bạn bấm Đăng nhập / Enter / gửi form -> gửi tên + mật khẩu về Ki để hỏi lưu;
+/// - khi trang có ô mật khẩu (kể cả xuất hiện sau, ở trang SPA) -> hỏi Ki có mật khẩu
+///   đã lưu cho đúng trang này không rồi tự điền.
+const _js = r'''(function(){
+  if (window.__kiPw) return; window.__kiPw = true;
+  var H = function(){ return window.flutter_inappwebview; };
+  function vis(e){ return !!(e && (e.offsetWidth || e.offsetHeight || e.getClientRects().length)); }
+  function pwFields(){ return Array.prototype.filter.call(document.querySelectorAll('input[type=password]'), vis); }
+  function isUserInput(i){
+    var t = (i.getAttribute('type') || 'text').toLowerCase();
+    return (t === 'text' || t === 'email' || t === 'tel') && vis(i);
+  }
+  function userFieldFor(pw){
+    var scope = pw.form || document, best = null;
+    var inputs = scope.querySelectorAll('input');
+    for (var i = 0; i < inputs.length; i++) {
+      if (inputs[i] === pw) break;
+      if (isUserInput(inputs[i])) best = inputs[i];
+    }
+    return best;
+  }
+  function lonelyUserField(){
+    return document.querySelector('input[autocomplete~=username], input[type=email], input[name*=user i], input[name*=email i], input[name*=login i], input[id*=user i], input[id*=email i], input[id*=login i], input[id=identifierId]');
+  }
+  var lastUser = '', sentAt = 0;
+  function send(name, data){ try { H().callHandler(name, data); } catch(e) {} }
+  function capture(){
+    var pws = pwFields().filter(function(p){ return p.value; });
+    if (!pws.length) {
+      var u = lonelyUserField();
+      if (u && vis(u) && u.value) { lastUser = u.value; send('kiPwUser', {origin: location.origin, username: u.value}); }
+      return;
+    }
+    var now = Date.now(); if (now - sentAt < 800) return; sentAt = now;
+    var pw = pws[pws.length - 1];      // form đổi mật khẩu: lấy ô cuối (mật khẩu mới)
+    var uf = userFieldFor(pws[0]);
+    var user = (uf && uf.value) || lastUser || '';
+    send('kiPwCapture', {origin: location.origin, username: user, password: pw.value});
+  }
+  document.addEventListener('submit', capture, true);
+  document.addEventListener('click', function(e){
+    var t = e.target; var b = t && t.closest && t.closest('button, input[type=submit], input[type=button], [role=button]');
+    if (b) setTimeout(capture, 0);
+  }, true);
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT') setTimeout(capture, 0);
+  }, true);
+  window.addEventListener('pagehide', capture, true);
+
+  function setVal(el, v){
+    var d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    el.focus(); d.set.call(el, v);
+    el.dispatchEvent(new Event('input', {bubbles: true}));
+    el.dispatchEvent(new Event('change', {bubbles: true}));
+  }
+  window.__kiFill = function(user, pass, force){
+    var done = false, pws = pwFields();
+    pws.forEach(function(pw){
+      if ((pw.getAttribute('autocomplete') || '') === 'new-password' && !force) return;
+      if (pass && (force || !pw.value)) { setVal(pw, pass); done = true; }
+      var u = userFieldFor(pw);
+      if (u && user && (force || !u.value)) setVal(u, user);
+    });
+    if (!pws.length && user) {
+      var u = lonelyUserField();
+      if (u && vis(u) && (force || !u.value)) { setVal(u, user); done = true; }
+    }
+    return done;
+  };
+  window.__kiFillNew = function(pass){
+    var pws = pwFields();
+    pws.forEach(function(pw){ setVal(pw, pass); });
+    return pws.length;
+  };
+  var lastN = 0, timer = 0;
+  function ask(){
+    var lu = lonelyUserField();
+    var n = pwFields().length * 10 + (lu && vis(lu) ? 1 : 0);
+    if (n === lastN) return;   // chỉ hỏi khi xuất hiện ô đăng nhập mới
+    lastN = n;
+    if (!n) return;
+    try {
+      H().callHandler('kiPwFill', {origin: location.origin}).then(function(c){
+        if (c && c.u !== undefined) window.__kiFill(c.u, c.p, false);
+      });
+    } catch(e) { lastN = 0; }
+  }
+  function later(){ clearTimeout(timer); timer = setTimeout(ask, 300); }
+  later();
+  new MutationObserver(later).observe(document.documentElement, {childList: true, subtree: true});
+  window.addEventListener('flutterInAppWebViewPlatformReady', later);
+})();''';
+
+final kiPasswordScripts = UnmodifiableListView<UserScript>([
+  UserScript(
+    source: _js,
+    injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
+    forMainFrameOnly: true,
+  ),
+]);
+
+/// Yêu cầu lưu đang chờ người dùng trả lời (thanh "Lưu mật khẩu?").
+class PendingSave {
+  PendingSave(this.tabId, this.origin, this.username, this.password, {this.existing});
+  final String tabId;
+  final String origin;
+  String username;
+  final String password;
+  final PasswordEntry? existing; // khác null -> "Cập nhật mật khẩu?"
+}
+
+/// Gắn trình quản lý mật khẩu vào một WebView.
+class PasswordBridge {
+  PasswordBridge({required this.tabId, required this.onAskSave});
+
+  final String tabId;
+  final void Function(PendingSave) onAskSave;
+  String _pendingUser = '';
+  String _pendingUserOrigin = '';
+  String _lastKey = '';
+
+  static bool _allowed(String origin) =>
+      origin.startsWith('https://') ||
+      origin.startsWith('http://localhost') ||
+      origin.startsWith('http://127.0.0.1');
+
+  void attach(InAppWebViewController c) {
+    c.addJavaScriptHandler(
+      handlerName: 'kiPwUser',
+      callback: (args) {
+        final m = args.isNotEmpty && args.first is Map ? args.first as Map : const {};
+        _pendingUser = '${m['username'] ?? ''}';
+        _pendingUserOrigin = '${m['origin'] ?? ''}';
+        return null;
+      },
+    );
+    c.addJavaScriptHandler(
+      handlerName: 'kiPwCapture',
+      callback: (args) {
+        final m = args.isNotEmpty && args.first is Map ? args.first as Map : const {};
+        final origin = '${m['origin'] ?? ''}';
+        var user = '${m['username'] ?? ''}';
+        final pass = '${m['password'] ?? ''}';
+        if (pass.isEmpty || !_allowed(origin) || !kiVault.offerToSave) return null;
+        // Đăng nhập 2 bước (Google, Microsoft): tên ở trang trước, mật khẩu ở trang sau.
+        if (user.isEmpty && _pendingUser.isNotEmpty && _sameSite(_pendingUserOrigin, origin)) {
+          user = _pendingUser;
+        }
+        final key = '$origin|$user|$pass';
+        if (key == _lastKey) return null;
+        _lastKey = key;
+        if (kiVault.isBlocked(origin)) return null;
+        final existing = kiVault.find(origin, user);
+        if (existing != null && existing.password == pass) {
+          kiVault.markUsed(existing);
+          return null;
+        }
+        onAskSave(PendingSave(tabId, origin, user, pass, existing: existing));
+        return null;
+      },
+    );
+    c.addJavaScriptHandler(
+      handlerName: 'kiPwFill',
+      callback: (args) {
+        final m = args.isNotEmpty && args.first is Map ? args.first as Map : const {};
+        final origin = '${m['origin'] ?? ''}';
+        if (!kiVault.autoFill || !_allowed(origin)) return null;
+        final list = kiVault.forOrigin(origin);
+        if (list.isEmpty) return null;
+        final e = list.first; // tài khoản dùng gần nhất
+        kiVault.markUsed(e);
+        return {'u': e.username, 'p': e.password};
+      },
+    );
+  }
+
+  static bool _sameSite(String a, String b) {
+    String base(String o) {
+      final parts = (Uri.tryParse(o)?.host ?? '').split('.');
+      return parts.length >= 2 ? parts.sublist(parts.length - 2).join('.') : parts.join('.');
+    }
+
+    return base(a) == base(b);
+  }
+
+  /// Điền một tài khoản cụ thể (chọn từ biểu tượng chìa khóa).
+  static Future<void> fill(InAppWebViewController c, PasswordEntry e) async {
+    kiVault.markUsed(e);
+    await c.evaluateJavascript(
+        source: 'window.__kiFill && window.__kiFill(${jsonEncode(e.username)}, '
+            '${jsonEncode(e.password)}, true);');
+  }
+
+  /// Điền mật khẩu mạnh vừa tạo vào các ô mật khẩu (form đăng ký / đổi mật khẩu).
+  static Future<int> fillNew(InAppWebViewController c, String pass) async {
+    final r = await c.evaluateJavascript(
+        source: 'window.__kiFillNew ? window.__kiFillNew(${jsonEncode(pass)}) : 0;');
+    return r is num ? r.toInt() : 0;
+  }
+}

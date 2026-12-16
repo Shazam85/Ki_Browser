@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../browser_state.dart';
+import '../passwords/password_sync.dart';
+import '../screens/passwords_screen.dart';
 import '../services/auth.dart';
 import '../services/sync.dart';
 import '../theme.dart';
@@ -178,7 +180,7 @@ class _AccountPanelState extends State<AccountPanel> {
               const SizedBox(height: 10),
               Text(
                 'Đồng bộ Yêu thích, thanh Yêu thích, liên kết nhanh, Bộ sưu tập, thanh bên, '
-                'ảnh nền và cài đặt giữa các máy. Dữ liệu được lưu trong thư mục riêng của Ki '
+                'ảnh nền, cài đặt và mật khẩu (mã hóa đầu-cuối) giữa các máy. Dữ liệu được lưu trong thư mục riêng của Ki '
                 'trên Google Drive hoặc OneDrive của chính bạn.',
                 style: theme.textTheme.bodySmall,
               ),
@@ -235,6 +237,25 @@ class _AccountPanelState extends State<AccountPanel> {
               const SizedBox(width: 8),
               Expanded(child: Text(statusText, style: theme.textTheme.bodySmall)),
             ]),
+            ListenableBuilder(
+              listenable: kiPwSync,
+              builder: (context, _) => ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.key,
+                    color: kiPwSync.state == PwSyncState.needsPassphrase
+                        ? KiColors.orange
+                        : (kiPwSync.enabled ? Colors.green : null)),
+                title: const Text('Đồng bộ mật khẩu (mã hóa đầu-cuối)'),
+                subtitle: Text(switch (kiPwSync.state) {
+                  PwSyncState.off => 'Đang tắt – bấm để bật',
+                  PwSyncState.needsPassphrase => 'Cần nhập mật khẩu đồng bộ',
+                  PwSyncState.syncing => 'Đang đồng bộ…',
+                  PwSyncState.ok => 'Đang bật',
+                  PwSyncState.error => 'Lỗi: ${kiPwSync.error}',
+                }),
+                onTap: () => showPasswordSyncSetup(context),
+              ),
+            ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Đồng bộ cả lịch sử duyệt web'),

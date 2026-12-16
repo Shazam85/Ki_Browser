@@ -15,6 +15,9 @@ dependencies:
   url_launcher: ^6.3.1           # BSD-3 – mở tel:, mailto:, tệp tải xuống
   crypto: ^3.0.6                 # BSD-3 – PKCE (SHA-256) cho đăng nhập OAuth
   flutter_secure_storage: ^10.0.0  # BSD-3 – lưu token đăng nhập được mã hóa
+  cryptography: ^2.7.0           # Apache-2.0 – AES-256-GCM, PBKDF2 cho kho mật khẩu
+  local_auth: '>=3.0.0 <4.0.0'   # BSD-3 – Windows Hello / vân tay trước khi xem mật khẩu
+  file_picker: '>=13.6.0 <14.0.0'  # MIT – nhập/xuất mật khẩu CSV
 
 dev_dependencies:
   flutter_test:
