@@ -7,7 +7,11 @@ Chrome và Edge, giao diện "khí năng lượng" cam–xanh với linh vật g
 |---|---|
 | Thanh địa chỉ kiêm ô tìm kiếm (Google / Bing / DuckDuckGo / Cốc Cốc) | Chrome |
 | Lưới tab có ảnh xem trước, vuốt để đóng, khôi phục tab khi mở lại | Chrome |
-| Trang tab mới có lối tắt | Chrome / Edge |
+| Trang thẻ mới: ảnh nền Bing đổi mỗi tab, ảnh nền riêng, liên kết nhanh thêm/xóa được | Edge |
+| Thanh tab ngang, thanh Yêu thích, phím tắt Ctrl+T/W/L/F/D/H, Ctrl+Tab, F5 (máy tính) | Chrome / Edge |
+| **Thanh bên**: Google Dịch Việt→Anh, Copilot, Claude, Gmail, Mailtrack, Messenger, Zalo | Cốc Cốc / Edge |
+| **Dịch cả trang** sang tiếng Anh / tiếng Việt (Google Dịch) | Chrome |
+| Kiểm tra chính tả khi gõ (bộ kiểm tra của Windows / bàn phím điện thoại) | Cả hai |
 | Tab **InPrivate** giao diện tím, không lưu lịch sử/cookie | Edge (Ẩn danh của Chrome) |
 | **Bộ sưu tập** (Collections) | Edge |
 | **Đọc to** (Text-to-Speech, tự nhận tiếng Việt) | Edge |
@@ -80,7 +84,9 @@ gói `flutter_launcher_icons` để sinh icon cho cả hai nền tảng.
 
 ## Mở rộng gợi ý
 - Ki Pro (mua trong ứng dụng): thêm linh vật/skin, bộ chặn quảng cáo EasyList đầy đủ – dùng gói `in_app_purchase`.
-- Đồng bộ dấu trang qua tài khoản (Firebase/Supabase).
+- Đăng nhập Microsoft / Google để đồng bộ dấu trang, cài đặt, mật khẩu: cần tự đăng ký
+  ứng dụng OAuth (Google Cloud Console, Microsoft Entra) và nơi lưu (Google Drive appData /
+  OneDrive) – mật khẩu phải được mã hóa trước khi đồng bộ.
 - Gợi ý tìm kiếm khi gõ, trình quản lý tải xuống riêng (`flutter_downloader`).
 
 ## Giấy phép

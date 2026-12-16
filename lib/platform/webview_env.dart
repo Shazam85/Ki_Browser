@@ -80,6 +80,8 @@ class SmokeTest {
   static final String? _file = Platform.environment['KI_SMOKE_FILE'];
   static bool _done = false;
 
+  static bool get enabled => _file != null && !_done;
+
   static void report(String title, String url) {
     final f = _file;
     if (f == null || _done || !url.startsWith('http')) return;

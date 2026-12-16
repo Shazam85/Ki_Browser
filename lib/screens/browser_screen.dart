@@ -479,11 +479,18 @@ class _BrowserScreenState extends State<BrowserScreen> {
         t.progress = 1;
         t.canGoBack = await c.canGoBack();
         t.canGoForward = await c.canGoForward();
-        final title = await c.getTitle();
+        var title = await c.getTitle();
+        if (title == null || title.isEmpty) {
+          // WebView2 đôi khi chưa có tiêu đề lúc này -> hỏi thẳng trang.
+          try {
+            final r = await c.evaluateJavascript(source: 'document.title');
+            if (r is String) title = r;
+          } catch (_) {}
+        }
         if (title != null && title.isNotEmpty) t.title = title;
         if (url != null) {
           s.addHistory(t, url.toString(), t.title);
-          SmokeTest.report(t.title, url.toString());
+          if (SmokeTest.enabled) SmokeTest.report(t.title, url.toString());
         }
         if (isMobile) {
           try {
