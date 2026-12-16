@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -55,12 +56,20 @@ class BrowserState extends ChangeNotifier {
 
   BrowserTab _createTab(bool private, {String? url}) {
     final tab = BrowserTab(id: 'tab${_nextId++}', url: url, incognito: private);
-    tab.find = FindInteractionController(
-      onFindResultReceived: (_, active, total, done) {
-        tab.findStatus = total == 0 ? '0/0' : '${active + 1}/$total';
-        notifyListeners();
-      },
-    );
+    // "Tìm trong trang" chỉ có trên Android/iOS. Trên Windows, thư viện WebView ném
+    // UnimplementedError khi tạo controller này -> app tắt ngay lúc khởi động.
+    if (Platform.isAndroid || Platform.isIOS) {
+      try {
+        tab.find = FindInteractionController(
+          onFindResultReceived: (_, active, total, done) {
+            tab.findStatus = total == 0 ? '0/0' : '${active + 1}/$total';
+            notifyListeners();
+          },
+        );
+      } catch (_) {
+        tab.find = null;
+      }
+    }
     if (private) {
       privateTabs.add(tab);
       _currentPrivate = tab;
@@ -262,6 +271,11 @@ class BrowserState extends ChangeNotifier {
     for (final u in p.getStringList('tabs') ?? const <String>[]) {
       _createTab(false, url: u.isEmpty ? null : u);
     }
+    if (tabs.isEmpty) _createTab(false);
+  }
+
+  /// Bảo đảm luôn có ít nhất một tab (dùng khi đọc dữ liệu đã lưu bị lỗi).
+  void ensureTab() {
     if (tabs.isEmpty) _createTab(false);
   }
 

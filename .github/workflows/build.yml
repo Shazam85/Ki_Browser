@@ -60,6 +60,27 @@ jobs:
           CL: /D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS
         run: flutter build windows --release
 
+      # Kèm thư viện Visual C++ ngay trong thư mục app (app-local) để chạy được trên máy
+      # chưa cài hoặc đang có bản Visual C++ Redistributable cũ.
+      - name: Kèm thư viện Visual C++ vào thư mục app
+        shell: pwsh
+        run: |
+          $rel = "build/windows/x64/runner/Release"
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $crt = Get-ChildItem "$vs\VC\Redist\MSVC" -Recurse -Directory -Filter "Microsoft.VC*.CRT" -ErrorAction SilentlyContinue |
+                 Where-Object { $_.FullName -match '\\x64\\' -and $_.FullName -notmatch 'onecore|debug' } |
+                 Sort-Object FullName -Descending | Select-Object -First 1
+          if ($crt) {
+            Write-Host "Lấy thư viện từ: $($crt.FullName)"
+            Copy-Item "$($crt.FullName)\*.dll" $rel -Force
+          } else {
+            Write-Host "Không thấy thư mục Redist, lấy từ System32"
+            foreach ($d in 'msvcp140.dll','msvcp140_1.dll','msvcp140_2.dll','vcruntime140.dll','vcruntime140_1.dll') {
+              if (Test-Path "$env:WINDIR\System32\$d") { Copy-Item "$env:WINDIR\System32\$d" $rel -Force }
+            }
+          }
+          Get-ChildItem "$rel\*.dll" | ForEach-Object { $_.Name }
+
       - name: Tải WebView2 Runtime bản offline (để cài trên máy không có mạng)
         shell: pwsh
         continue-on-error: true
@@ -83,6 +104,39 @@ jobs:
         with:
           name: KiBrowser-Windows
           path: dist/*
+
+      # Cài bằng bộ cài thật rồi mở app: nếu KiBrowser tắt ngay khi khởi động, bước này báo lỗi.
+      - name: Thử cài và mở KiBrowser
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force smoke | Out-Null
+          $setup = Get-ChildItem dist/KiBrowser-Setup-*.exe | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TASKS=desktopicon' -Wait
+          $exe = "$env:ProgramFiles\KiBrowser\ki_browser.exe"
+          if (-not (Test-Path $exe)) { "Bộ cài không tạo ra $exe" | Tee-Object smoke/result.txt; exit 1 }
+          $start = Get-Date
+          $p = Start-Process $exe -PassThru
+          Start-Sleep -Seconds 25
+          $p.Refresh()
+          try {
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$PWD\smoke\screenshot.png")
+          } catch { "Không chụp được màn hình: $_" | Out-File smoke/screenshot-error.txt }
+          Get-WinEvent -FilterHashtable @{LogName='Application'; Level=1,2; StartTime=$start} -ErrorAction SilentlyContinue |
+            Format-List TimeCreated, ProviderName, Message | Out-File smoke/events.txt
+          $running = -not $p.HasExited
+          "running=$running window='$($p.MainWindowTitle)'" | Tee-Object smoke/result.txt
+          if ($running) { Stop-Process -Id $p.Id -Force }
+          else { "exit code: $($p.ExitCode)" | Tee-Object -Append smoke/result.txt; Get-Content smoke/events.txt; exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: KiBrowser-Windows-kiem-tra
+          path: smoke/
 
   android:
     runs-on: ubuntu-latest

@@ -247,7 +247,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
       _MenuItem(Icons.library_add_outlined, 'Thêm vào\nbộ sưu tập',
           onPage ? () => _addToCollection(t) : null),
       _MenuItem(Icons.find_in_page_outlined, 'Tìm trong trang',
-          onPage ? () => setState(() => _finding = true) : null),
+          onPage && t.find != null ? () => setState(() => _finding = true) : null),
       _MenuItem(_speaking ? Icons.stop_circle_outlined : Icons.record_voice_over_outlined,
           _speaking ? 'Dừng đọc' : 'Đọc to', onPage ? () => _readAloud(t) : null),
       _MenuItem(Icons.chrome_reader_mode_outlined, 'Trình đọc',

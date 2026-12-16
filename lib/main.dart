@@ -7,7 +7,13 @@ import 'theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final state = BrowserState();
-  await state.load();
+  try {
+    await state.load();
+  } catch (e, st) {
+    // Không để lỗi đọc dữ liệu cũ làm app không mở được.
+    debugPrint('KiBrowser: load() failed: $e\n$st');
+    state.ensureTab();
+  }
   runApp(KiBrowserApp(state: state));
 }
 
