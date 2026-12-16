@@ -132,7 +132,7 @@ jobs:
           # Mở Ki với một trang web thật; Ki ghi "tiêu đề|địa chỉ" vào file này khi tải xong.
           $env:KI_SMOKE_FILE = "$PWD\smoke\loaded.txt"
           $p = Start-Process $exe -ArgumentList 'https://example.com/' -PassThru
-          for ($i = 0; $i -lt 60 -and -not (Test-Path $env:KI_SMOKE_FILE); $i++) { Start-Sleep -Seconds 1 }
+          for ($i = 0; $i -lt 75 -and -not (Test-Path $env:KI_SMOKE_FILE); $i++) { Start-Sleep -Seconds 1 }
           Start-Sleep -Seconds 3
           $p.Refresh()
           try {
@@ -154,6 +154,7 @@ jobs:
           if ($running) { Stop-Process -Id $p.Id -Force }
           else { "exit code: $($p.ExitCode)" | Tee-Object -Append smoke/result.txt; Get-Content smoke/events.txt; exit 1 }
           if ($loaded -notmatch 'Example Domain') { "Ki mở được nhưng KHÔNG tải được trang web" | Tee-Object -Append smoke/result.txt; exit 1 }
+          if ($loaded -notmatch 'pw=true') { "Trình quản lý mật khẩu KHÔNG bắt được lần đăng nhập thử" | Tee-Object -Append smoke/result.txt; exit 1 }
 
       - uses: actions/upload-artifact@v7
         if: always()

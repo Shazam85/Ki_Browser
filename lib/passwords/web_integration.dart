@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
+import '../platform/webview_env.dart' show SmokeTest;
 import 'vault.dart';
 
 /// Script chạy trong mọi trang (khung chính):
@@ -150,6 +151,7 @@ class PasswordBridge {
         var user = '${m['username'] ?? ''}';
         final pass = '${m['password'] ?? ''}';
         if (pass.isEmpty || !_allowed(origin) || !kiVault.offerToSave) return null;
+        if (user == 'smoke@example.com') SmokeTest.pwCaptured = true;
         // Đăng nhập 2 bước (Google, Microsoft): tên ở trang trước, mật khẩu ở trang sau.
         if (user.isEmpty && _pendingUser.isNotEmpty && _sameSite(_pendingUserOrigin, origin)) {
           user = _pendingUser;

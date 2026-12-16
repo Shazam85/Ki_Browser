@@ -12,7 +12,9 @@ và (nếu bật) 500 trang lịch sử gần nhất.
 - Google Drive: thư mục ẩn "dữ liệu ứng dụng" (quyền `drive.appdata`, Ki **không** xem được file khác của bạn).
 - OneDrive: thư mục `Ứng dụng/Ki` (quyền `Files.ReadWrite.AppFolder`).
 
-**Chưa đồng bộ:** mật khẩu đã lưu, cookie/phiên đăng nhập các trang web, tab đang mở.
+**Mật khẩu:** đồng bộ được, mã hóa đầu-cuối bằng "mật khẩu đồng bộ" riêng (xem Phần E).
+
+**Chưa đồng bộ:** cookie/phiên đăng nhập các trang web, tab đang mở.
 Hiện Ki chưa đăng nhập được trên iPhone/iPad (sẽ làm ở bản sau).
 
 Để nút đăng nhập hoạt động, bạn cần tạo **mã ứng dụng (Client ID)**, miễn phí, chỉ làm
@@ -89,6 +91,39 @@ kịp đồng bộ, Ki **gộp** danh sách lại (không mất mục nào; mụ
 **Đăng xuất:** Cài đặt → Tài khoản & đồng bộ → **Đăng xuất**. Muốn xóa hẳn bản lưu trên mây:
 Google: <https://myaccount.google.com/permissions> → Ki → xóa quyền truy cập (Drive → Cài đặt →
 Quản lý ứng dụng → Ki → Xóa dữ liệu ứng dụng ẩn). OneDrive: xóa thư mục `Ứng dụng/Ki`.
+
+## Phần E – Trình quản lý mật khẩu (giống Chrome / Cốc Cốc)
+
+**Lưu mật khẩu:** khi bạn đăng nhập một trang, Ki hiện thanh *"Lưu mật khẩu cho …?"* với các nút
+**Lưu**, **Để sau**, **Không bao giờ**. Đổi mật khẩu trên trang thì Ki hỏi **Cập nhật**. Các trang đăng
+nhập 2 bước (Google, Microsoft: tên ở trang trước, mật khẩu ở trang sau) vẫn nhận đúng tên.
+
+**Tự điền:** mở lại trang đăng nhập là Ki điền sẵn tài khoản dùng gần nhất. Có nhiều tài khoản thì bấm
+biểu tượng 🔑 trong ô địa chỉ để chọn. Trang đăng ký: Menu → **Đề xuất mật khẩu mạnh**.
+
+**Quản lý:** Cài đặt → **Trình quản lý mật khẩu** (hoặc Menu → Mật khẩu):
+- Tìm kiếm, thêm, sửa, xóa. Muốn **xem / sao chép / xuất** mật khẩu thì Ki hỏi Windows Hello (PIN, vân
+  tay, khuôn mặt) hoặc khóa màn hình điện thoại, giống Chrome.
+- ⋮ → **Nhập mật khẩu từ file CSV**: chuyển từ Chrome / Cốc Cốc / Edge. Trong trình duyệt cũ, vào
+  `chrome://password-manager/settings` (Cốc Cốc: `coccoc://password-manager/settings`,
+  Edge: `edge://wallet/passwords`) → **Xuất mật khẩu** → chọn file .csv đó trong Ki. Xong thì **xóa file CSV**.
+- ⋮ → **Xuất mật khẩu ra file CSV** (định dạng của Chrome, nhập ngược lại được).
+- **Kiểm tra mật khẩu** (🛡): mật khẩu bị lộ (Have I Been Pwned – chỉ gửi 5 ký tự đầu của mã băm),
+  mật khẩu dùng lại ở nhiều trang, mật khẩu yếu.
+
+**Đồng bộ mật khẩu:** đăng nhập Google/Microsoft (Phần D) → Cài đặt → Tài khoản & đồng bộ →
+**Đồng bộ mật khẩu** → đặt **mật khẩu đồng bộ** (≥ 8 ký tự, không nên trùng mật khẩu Gmail).
+- Máy thứ hai: đăng nhập cùng tài khoản → bấm **Đồng bộ mật khẩu** → nhập đúng mật khẩu đồng bộ đó.
+- File `ki_passwords.json` trên Drive/OneDrive chỉ chứa dữ liệu đã mã hóa AES-256-GCM. Khóa sinh từ
+  mật khẩu đồng bộ (PBKDF2-SHA256, 310.000 vòng) và **không bao giờ** được gửi đi, nên Google, Microsoft
+  hay người lấy được file cũng không đọc được.
+- **Quên mật khẩu đồng bộ** thì không mở được bản trên mây. Mật khẩu trên máy vẫn còn: chọn
+  *Đổi mật khẩu đồng bộ* trên một máy còn mở được để mã hóa lại.
+- Xóa mật khẩu ở một máy thì máy khác cũng xóa theo.
+
+Trên máy, kho mật khẩu được mã hóa AES-256-GCM. Khóa nằm trong kho bảo mật của hệ điều hành
+(Windows DPAPI / Android Keystore). Nếu cài lại Windows mà mất khóa, kho cũ không mở được, nhưng
+bản đồng bộ trên mây vẫn lấy lại được bằng mật khẩu đồng bộ.
 
 ## Bảo mật
 

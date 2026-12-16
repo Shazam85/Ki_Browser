@@ -82,6 +82,9 @@ class SmokeTest {
 
   static bool get enabled => _file != null && !_done;
 
+  /// Ghi nhận trình quản lý mật khẩu đã bắt được một lần đăng nhập (kiểm tra cầu nối JS).
+  static bool pwCaptured = false;
+
   static Future<void> report(InAppWebViewController c, String title, String url) async {
     final f = _file;
     if (f == null || _done || !url.startsWith('http')) return;
@@ -96,8 +99,22 @@ class SmokeTest {
     } catch (e) {
       page = 'js-error: $e';
     }
+    // Thử trình quản lý mật khẩu: tạo form đăng nhập giả trên trang và bấm nút.
     try {
-      File(f).writeAsStringSync('$title|$url|$page');
+      await c.evaluateJavascript(source: r'''(function(){
+        var f = document.createElement('form');
+        f.innerHTML = '<input id="ku" type="email"><input id="kp" type="password"><button id="kb" type="button">Go</button>';
+        document.body.appendChild(f);
+        document.getElementById('ku').value = 'smoke@example.com';
+        document.getElementById('kp').value = 'Smoke-Test-1';
+        document.getElementById('kb').click();
+      })();''');
+      for (var i = 0; i < 20 && !pwCaptured; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      }
+    } catch (_) {}
+    try {
+      File(f).writeAsStringSync('$title|$url|$page|pw=$pwCaptured');
     } catch (_) {}
   }
 }
