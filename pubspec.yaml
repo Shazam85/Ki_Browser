@@ -20,12 +20,6 @@ dev_dependencies:
   flutter_lints: ^5.0.0
   flutter_launcher_icons: ^0.14.3
 
-# Sinh icon Android/iOS từ linh vật Kai: dart run flutter_launcher_icons
-flutter_launcher_icons:
-  android: true
-  ios: true
-  image_path: "assets/icon/app_icon_store_1024.png"
-  remove_alpha_ios: true
 
 flutter:
   uses-material-design: true

@@ -28,7 +28,7 @@ workflows:
       - name: Cài thư viện + icon
         script: |
           flutter pub get
-          dart run flutter_launcher_icons
+          dart run flutter_launcher_icons -f icons_ios.yaml
       - name: Ký ứng dụng tự động
         script: xcode-project use-profiles
       - name: Build IPA

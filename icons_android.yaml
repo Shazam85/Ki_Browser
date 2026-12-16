@@ -1,0 +1,5 @@
+# Cấu hình icon cho Android – dùng: dart run flutter_launcher_icons -f icons_android.yaml
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/icon/app_icon_store_1024.png"
