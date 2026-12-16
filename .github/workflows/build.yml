@@ -105,6 +105,13 @@ jobs:
           python3 tools/patch_android.py "$APP_ID"
 
       - run: flutter pub get
+
+      # Plugin cũ (vd flutter_inappwebview_android) còn dùng proguard-android.txt mà Android Gradle Plugin mới đã cấm.
+      - name: Vá cấu hình ProGuard của các plugin cũ
+        run: |
+          grep -rl "proguard-android.txt" "$HOME/.pub-cache/hosted" --include=build.gradle --include=build.gradle.kts \
+            | while read -r f; do echo "Vá: $f"; sed -i "s/proguard-android\.txt/proguard-android-optimize.txt/g" "$f"; done || true
+
       - name: Tạo icon Android
         run: dart run flutter_launcher_icons -f icons_android.yaml
 
