@@ -82,12 +82,22 @@ class SmokeTest {
 
   static bool get enabled => _file != null && !_done;
 
-  static void report(String title, String url) {
+  static Future<void> report(InAppWebViewController c, String title, String url) async {
     final f = _file;
     if (f == null || _done || !url.startsWith('http')) return;
     _done = true;
+    var page = '';
     try {
-      File(f).writeAsStringSync('$title|$url');
+      await Future<void>.delayed(const Duration(seconds: 2));
+      final r = await c.evaluateJavascript(
+          source: "JSON.stringify({t: document.title, h: location.href, "
+              "b: ((document.body && document.body.innerText) || '').slice(0, 300)})");
+      page = '$r';
+    } catch (e) {
+      page = 'js-error: $e';
+    }
+    try {
+      File(f).writeAsStringSync('$title|$url|$page');
     } catch (_) {}
   }
 }

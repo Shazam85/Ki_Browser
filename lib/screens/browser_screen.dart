@@ -490,7 +490,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
         if (title != null && title.isNotEmpty) t.title = title;
         if (url != null) {
           s.addHistory(t, url.toString(), t.title);
-          if (SmokeTest.enabled) SmokeTest.report(t.title, url.toString());
+          if (SmokeTest.enabled) SmokeTest.report(c, t.title, url.toString());
         }
         if (isMobile) {
           try {
