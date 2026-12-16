@@ -13,6 +13,8 @@ dependencies:
   shared_preferences: ^2.3.2     # BSD-3 – lưu dấu trang, lịch sử, cài đặt
   flutter_tts: ^4.2.0            # MIT – "Đọc to" kiểu Edge
   url_launcher: ^6.3.1           # BSD-3 – mở tel:, mailto:, tệp tải xuống
+  crypto: ^3.0.6                 # BSD-3 – PKCE (SHA-256) cho đăng nhập OAuth
+  flutter_secure_storage: ^10.0.0  # BSD-3 – lưu token đăng nhập được mã hóa
 
 dev_dependencies:
   flutter_test:

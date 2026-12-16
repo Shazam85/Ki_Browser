@@ -43,8 +43,9 @@ class SidebarWebView extends StatelessWidget {
 
 /// Thanh bên trên máy tính: cột biểu tượng + bảng web có thể đóng/mở.
 class DesktopSidebar extends StatefulWidget {
-  const DesktopSidebar({super.key, required this.onOpenInTab, this.onHide});
+  const DesktopSidebar({super.key, required this.onOpenInTab, required this.apps, this.onHide});
   final ValueChanged<String> onOpenInTab;
+  final List<SidebarApp> apps;
   final VoidCallback? onHide;
 
   @override
@@ -128,7 +129,7 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
         ),
         child: Column(children: [
           const SizedBox(height: 6),
-          for (final app in sidebarApps)
+          for (final app in widget.apps)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 3),
               child: Tooltip(
@@ -167,7 +168,8 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
 }
 
 /// Thanh bên trên điện thoại: danh sách app, mở dạng bảng trượt từ dưới lên.
-Future<void> showMobileSidebar(BuildContext context, ValueChanged<String> onOpenInTab) {
+Future<void> showMobileSidebar(
+    BuildContext context, ValueChanged<String> onOpenInTab, List<SidebarApp> apps) {
   return showModalBottomSheet(
     context: context,
     showDragHandle: true,
@@ -177,7 +179,7 @@ Future<void> showMobileSidebar(BuildContext context, ValueChanged<String> onOpen
         shrinkWrap: true,
         padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
         children: [
-          for (final app in sidebarApps)
+          for (final app in apps)
             InkWell(
               borderRadius: BorderRadius.circular(12),
               onTap: () {

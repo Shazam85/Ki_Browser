@@ -13,6 +13,7 @@ import '../browser_state.dart';
 import '../models.dart';
 import '../platform/webview_env.dart';
 import '../theme.dart';
+import '../widgets/account_panel.dart';
 import '../widgets/ki_progress_bar.dart';
 import '../widgets/sidebar.dart';
 import 'library_screen.dart';
@@ -348,7 +349,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
           onPage ? () => _translatePage(t, 'vi') : null),
       if (!wide)
         _MenuItem(Icons.view_sidebar_outlined, 'Thanh bên\n(AI, Dịch, Mail)',
-            () => showMobileSidebar(context, _openInNewTab)),
+            () => showMobileSidebar(context, _openInNewTab,
+                [for (final a in sidebarApps) if (!s.hiddenSidebarApps.contains(a.url)) a])),
       _MenuItem(Icons.find_in_page_outlined, 'Tìm trong trang',
           onPage ? _startFind : null, 'Ctrl+F'),
       _MenuItem(_speaking ? Icons.stop_circle_outlined : Icons.record_voice_over_outlined,
@@ -365,6 +367,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
               _toast('Đã sao chép liên kết');
             }
           : null),
+      if (!wide)
+        _MenuItem(Icons.account_circle_outlined, 'Tài khoản\n& đồng bộ',
+            () => showAccountDialog(context, s)),
       _MenuItem(Icons.settings_outlined, 'Cài đặt', _openSettings),
     ];
   }
@@ -657,7 +662,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
     return Column(children: [
       _tabStrip(tab, scheme),
       _desktopToolbar(tab, scheme),
-      if (s.bookmarks.isNotEmpty && !tab.incognito) _favoritesBar(scheme),
+      if (s.showFavoritesBar && s.bookmarks.isNotEmpty && !tab.incognito) _favoritesBar(scheme),
       if (banner != null) banner,
       SizedBox(
         height: 2,
@@ -673,6 +678,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
           if (s.sidebarVisible)
             DesktopSidebar(
               key: _sidebarKey,
+              apps: [for (final a in sidebarApps) if (!s.hiddenSidebarApps.contains(a.url)) a],
               onOpenInTab: _openInNewTab,
               onHide: s.toggleSidebar,
             ),
@@ -820,6 +826,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
               icon: Icon(s.sidebarVisible ? Icons.view_sidebar : Icons.view_sidebar_outlined,
                   color: s.sidebarVisible ? KiColors.orange : null),
               onPressed: s.toggleSidebar),
+          ProfileButton(state: s),
           _desktopMenuButton(tab),
         ]),
       ),

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../browser_state.dart';
 import '../models.dart';
 import '../platform/webview_env.dart';
+import '../widgets/account_panel.dart';
+import '../widgets/sidebar.dart';
 import '../theme.dart';
 import '../widgets/ki_mascot.dart';
 
@@ -17,6 +19,8 @@ class SettingsScreen extends StatelessWidget {
       body: ListenableBuilder(
         listenable: state,
         builder: (context, _) => ListView(children: [
+          const _Header('Tài khoản & đồng bộ'),
+          AccountPanel(state: state),
           const _Header('Công cụ tìm kiếm'),
           for (final e in SearchEngine.values)
             ListTile(
@@ -112,6 +116,20 @@ class SettingsScreen extends StatelessWidget {
             value: state.sidebarVisible,
             onChanged: (_) => state.toggleSidebar(),
           ),
+          SwitchListTile(
+            title: const Text('Hiện thanh Yêu thích (máy tính)'),
+            subtitle: const Text('Thanh dưới ô địa chỉ, chứa các trang đã gắn sao'),
+            value: state.showFavoritesBar,
+            onChanged: state.setShowFavoritesBar,
+          ),
+          for (final app in sidebarApps)
+            CheckboxListTile(
+              dense: true,
+              secondary: Icon(app.icon, color: app.color),
+              title: Text('Thanh bên: ${app.name}'),
+              value: !state.hiddenSidebarApps.contains(app.url),
+              onChanged: (v) => state.setSidebarAppVisible(app.url, v ?? true),
+            ),
           ListTile(
             leading: const Icon(Icons.spellcheck),
             title: const Text('Kiểm tra chính tả khi gõ'),

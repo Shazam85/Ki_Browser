@@ -61,7 +61,18 @@ jobs:
       - name: Build ứng dụng Windows
         env:
           CL: /D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS
-        run: flutter build windows --release
+          # Mã ứng dụng đăng nhập Google/Microsoft (Settings → Secrets → Actions).
+          # Không có thì Ki vẫn build, chỉ báo "chưa cấu hình" ở phần đăng nhập.
+          KI_GOOGLE_CLIENT_ID: ${{ secrets.KI_GOOGLE_CLIENT_ID }}
+          KI_GOOGLE_CLIENT_SECRET: ${{ secrets.KI_GOOGLE_CLIENT_SECRET }}
+          KI_MS_CLIENT_ID: ${{ secrets.KI_MS_CLIENT_ID }}
+        run: |
+          "Google: $([bool]$env:KI_GOOGLE_CLIENT_ID)  Microsoft: $([bool]$env:KI_MS_CLIENT_ID)"
+          flutter build windows --release `
+            "--dart-define=KI_GOOGLE_CLIENT_ID=$env:KI_GOOGLE_CLIENT_ID" `
+            "--dart-define=KI_GOOGLE_CLIENT_SECRET=$env:KI_GOOGLE_CLIENT_SECRET" `
+            "--dart-define=KI_MS_CLIENT_ID=$env:KI_MS_CLIENT_ID"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       # Kèm thư viện Visual C++ ngay trong thư mục app (app-local) để chạy được trên máy
       # chưa cài hoặc đang có bản Visual C++ Redistributable cũ.
@@ -182,8 +193,15 @@ jobs:
         run: dart run flutter_launcher_icons -f icons_android.yaml
 
       - name: Build APK demo (ký bằng khóa debug – chỉ để cài thử)
+        env:
+          KI_GOOGLE_CLIENT_ID: ${{ secrets.KI_GOOGLE_CLIENT_ID }}
+          KI_GOOGLE_CLIENT_SECRET: ${{ secrets.KI_GOOGLE_CLIENT_SECRET }}
+          KI_MS_CLIENT_ID: ${{ secrets.KI_MS_CLIENT_ID }}
         run: |
-          flutter build apk --release --build-name "$KI_VERSION"
+          flutter build apk --release --build-name "$KI_VERSION" \
+            --dart-define=KI_GOOGLE_CLIENT_ID="$KI_GOOGLE_CLIENT_ID" \
+            --dart-define=KI_GOOGLE_CLIENT_SECRET="$KI_GOOGLE_CLIENT_SECRET" \
+            --dart-define=KI_MS_CLIENT_ID="$KI_MS_CLIENT_ID"
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk "dist/Ki-demo-$KI_VERSION.apk"
 

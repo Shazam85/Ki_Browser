@@ -56,6 +56,20 @@ class BrowserState extends ChangeNotifier {
   BackgroundMode backgroundMode = BackgroundMode.bing;
   final List<String> customBackgrounds = [];
   bool sidebarVisible = true;
+  bool showFavoritesBar = true;
+
+  /// Ứng dụng thanh bên bị ẩn (theo địa chỉ).
+  final Set<String> hiddenSidebarApps = {};
+
+  /// Đồng bộ cả lịch sử (tắt mặc định, giống tùy chọn của Edge).
+  bool syncHistory = false;
+
+  /// Gọi khi dữ liệu cần đồng bộ thay đổi (SyncService gắn vào).
+  VoidCallback? onSyncableChange;
+  bool _applying = false;
+  void _dirty() {
+    if (!_applying) onSyncableChange?.call();
+  }
 
   SharedPreferences? _prefs;
 
@@ -181,12 +195,14 @@ class BrowserState extends ChangeNotifier {
       bookmarks.insert(0, SavedPage(title: t.title, url: url));
     }
     _saveList('bookmarks', bookmarks);
+    _dirty();
     notifyListeners();
   }
 
   void removeBookmark(SavedPage p) {
     bookmarks.remove(p);
     _saveList('bookmarks', bookmarks);
+    _dirty();
     notifyListeners();
   }
 
@@ -196,6 +212,7 @@ class BrowserState extends ChangeNotifier {
     history.insert(0, SavedPage(title: title, url: url));
     if (history.length > 1000) history.removeRange(1000, history.length);
     _saveList('history', history);
+    if (syncHistory) _dirty();
   }
 
   void removeHistory(SavedPage p) {
@@ -230,17 +247,20 @@ class BrowserState extends ChangeNotifier {
   void setSearchEngine(SearchEngine e) {
     searchEngine = e;
     _prefs?.setString('engine', e.name);
+    _dirty();
     notifyListeners();
   }
 
   void setThemeMode(ThemeMode m) {
     themeMode.value = m;
     _prefs?.setString('theme', m.name);
+    _dirty();
   }
 
   void setTrackingPrevention(bool v) {
     trackingPrevention = v;
     _prefs?.setBool('tracking', v);
+    _dirty();
     notifyListeners();
   }
 
@@ -266,12 +286,15 @@ class BrowserState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _saveQuickLinks() =>
-      _prefs?.setString('quicklinks', jsonEncode([for (final q in quickLinks) q.toJson()]));
+  void _saveQuickLinks() {
+    _dirty();
+    _prefs?.setString('quicklinks', jsonEncode([for (final q in quickLinks) q.toJson()]));
+  }
 
   void setBackgroundMode(BackgroundMode m) {
     backgroundMode = m;
     _prefs?.setString('bgmode', m.name);
+    _dirty();
     notifyListeners();
   }
 
@@ -280,19 +303,155 @@ class BrowserState extends ChangeNotifier {
     if (v.isEmpty || customBackgrounds.contains(v)) return;
     customBackgrounds.add(v);
     _prefs?.setStringList('bgcustom', customBackgrounds);
+    _dirty();
     notifyListeners();
   }
 
   void removeCustomBackground(String source) {
     customBackgrounds.remove(source);
     _prefs?.setStringList('bgcustom', customBackgrounds);
+    _dirty();
     notifyListeners();
   }
 
   void toggleSidebar() {
     sidebarVisible = !sidebarVisible;
     _prefs?.setBool('sidebar', sidebarVisible);
+    _dirty();
     notifyListeners();
+  }
+
+  void setShowFavoritesBar(bool v) {
+    showFavoritesBar = v;
+    _prefs?.setBool('favbar', v);
+    _dirty();
+    notifyListeners();
+  }
+
+  void setSidebarAppVisible(String url, bool visible) {
+    if (visible) {
+      hiddenSidebarApps.remove(url);
+    } else {
+      hiddenSidebarApps.add(url);
+    }
+    _prefs?.setStringList('sidebar_hidden', hiddenSidebarApps.toList());
+    _dirty();
+    notifyListeners();
+  }
+
+  void setSyncHistory(bool v) {
+    syncHistory = v;
+    _prefs?.setBool('sync_history', v);
+    _dirty();
+    notifyListeners();
+  }
+
+  // ------------------------------------------------------------ đồng bộ
+  /// Toàn bộ dữ liệu được đồng bộ giữa các máy (không có mật khẩu, cookie).
+  Map<String, dynamic> exportSync() => {
+        'version': 1,
+        'device': Platform.operatingSystem,
+        'settings': {
+          'engine': searchEngine.name,
+          'theme': themeMode.value.name,
+          'tracking': trackingPrevention,
+          'sidebar': sidebarVisible,
+          'favbar': showFavoritesBar,
+          'sidebarHidden': hiddenSidebarApps.toList(),
+          'bgmode': backgroundMode.name,
+          'bgcustom': customBackgrounds,
+        },
+        'quickLinks': [for (final q in quickLinks) q.toJson()],
+        'bookmarks': [for (final b in bookmarks) b.toJson()],
+        'collections': {
+          for (final e in collections.entries) e.key: [for (final p in e.value) p.toJson()]
+        },
+        if (syncHistory) 'history': [for (final h in history.take(500)) h.toJson()],
+      };
+
+  /// Nhận dữ liệu từ máy khác. [merge] = máy này cũng có thay đổi chưa đẩy lên:
+  /// danh sách được cộng dồn; [keepLocalSettings] giữ cài đặt của máy này.
+  void applySync(Map<String, dynamic> r, {required bool merge, required bool keepLocalSettings}) {
+    _applying = true;
+    try {
+      final st = r['settings'];
+      if (st is Map<String, dynamic> && !keepLocalSettings) {
+        searchEngine = SearchEngine.values.firstWhere((e) => e.name == st['engine'],
+            orElse: () => searchEngine);
+        themeMode.value = ThemeMode.values.firstWhere((e) => e.name == st['theme'],
+            orElse: () => themeMode.value);
+        trackingPrevention = st['tracking'] as bool? ?? trackingPrevention;
+        sidebarVisible = st['sidebar'] as bool? ?? sidebarVisible;
+        showFavoritesBar = st['favbar'] as bool? ?? showFavoritesBar;
+        backgroundMode = BackgroundMode.values.firstWhere((e) => e.name == st['bgmode'],
+            orElse: () => backgroundMode);
+        final hidden = (st['sidebarHidden'] as List?)?.cast<String>() ?? const <String>[];
+        final bgs = (st['bgcustom'] as List?)?.cast<String>() ?? const <String>[];
+        if (!merge) {
+          hiddenSidebarApps.clear();
+          customBackgrounds.clear();
+        }
+        hiddenSidebarApps.addAll(hidden);
+        for (final b in bgs) {
+          if (!customBackgrounds.contains(b)) customBackgrounds.add(b);
+        }
+      }
+
+      List<SavedPage> pages(Object? v) => v is List
+          ? [for (final e in v) if (e is Map<String, dynamic>) SavedPage.fromJson(e)]
+          : <SavedPage>[];
+      void mergePages(List<SavedPage> local, List<SavedPage> remote) {
+        if (!merge) {
+          local
+            ..clear()
+            ..addAll(remote);
+          return;
+        }
+        for (final p in remote) {
+          if (!local.any((l) => l.url == p.url)) local.add(p);
+        }
+      }
+
+      final ql = r['quickLinks'];
+      if (ql is List) {
+        final remote = [for (final e in ql) if (e is Map<String, dynamic>) Shortcut.fromJson(e)];
+        if (!merge) quickLinks.clear();
+        for (final q in remote) {
+          if (!quickLinks.any((l) => l.url == q.url)) quickLinks.add(q);
+        }
+      }
+      if (r.containsKey('bookmarks')) mergePages(bookmarks, pages(r['bookmarks']));
+      if (r.containsKey('history') && syncHistory) {
+        mergePages(history, pages(r['history']));
+        history.sort((a, b) => b.time.compareTo(a.time));
+      }
+      final col = r['collections'];
+      if (col is Map<String, dynamic>) {
+        if (!merge) collections.clear();
+        col.forEach((k, v) => mergePages(collections.putIfAbsent(k, () => []), pages(v)));
+      }
+      _persistAll();
+    } finally {
+      _applying = false;
+    }
+    notifyListeners();
+  }
+
+  void _persistAll() {
+    final p = _prefs;
+    if (p == null) return;
+    p.setString('engine', searchEngine.name);
+    p.setString('theme', themeMode.value.name);
+    p.setBool('tracking', trackingPrevention);
+    p.setBool('sidebar', sidebarVisible);
+    p.setBool('favbar', showFavoritesBar);
+    p.setStringList('sidebar_hidden', hiddenSidebarApps.toList());
+    p.setString('bgmode', backgroundMode.name);
+    p.setStringList('bgcustom', customBackgrounds);
+    _saveQuickLinks();
+    _saveList('bookmarks', bookmarks);
+    _saveList('history', history);
+    _saveCollections();
   }
 
   Future<void> clearBrowsingData() async {
@@ -318,6 +477,9 @@ class BrowserState extends ChangeNotifier {
         orElse: () => ThemeMode.system);
     trackingPrevention = p.getBool('tracking') ?? true;
     sidebarVisible = p.getBool('sidebar') ?? true;
+    showFavoritesBar = p.getBool('favbar') ?? true;
+    syncHistory = p.getBool('sync_history') ?? false;
+    hiddenSidebarApps.addAll(p.getStringList('sidebar_hidden') ?? const <String>[]);
     backgroundMode = BackgroundMode.values.firstWhere(
         (e) => e.name == p.getString('bgmode'),
         orElse: () => BackgroundMode.bing);
@@ -371,9 +533,12 @@ class BrowserState extends ChangeNotifier {
   void _saveList(String key, List<SavedPage> list) =>
       _prefs?.setString(key, jsonEncode([for (final p in list) p.toJson()]));
 
-  void _saveCollections() => _prefs?.setString(
+  void _saveCollections() {
+    _dirty();
+    _prefs?.setString(
       'collections',
       jsonEncode({
         for (final e in collections.entries) e.key: [for (final p in e.value) p.toJson()]
       }));
+  }
 }
