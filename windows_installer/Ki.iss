@@ -1,8 +1,8 @@
-; Inno Setup 6 – tạo bộ cài KiBrowser-Setup-x.y.z.exe
-; Biên dịch: ISCC.exe windows_installer\KiBrowser.iss  (sau khi chạy: flutter build windows --release)
+; Inno Setup 6 – tạo bộ cài Ki-Setup-x.y.z.exe
+; Biên dịch: ISCC.exe windows_installer\Ki.iss  (sau khi chạy: flutter build windows --release)
 
-#define MyAppName "KiBrowser"
-#define MyAppExe "ki_browser.exe"
+#define MyAppName "Ki"
+#define MyAppExe "Ki.exe"
 #define MyAppVersion GetEnv("KI_VERSION")
 #if MyAppVersion == ""
   #undef MyAppVersion
@@ -16,12 +16,12 @@ AppId={{6F1B7C2A-4E8D-4B6A-9C3F-2D7E8A1B5C90}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
-AppPublisher=KiBrowser
+AppPublisher=Ki
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 OutputDir=..\dist
-OutputBaseFilename=KiBrowser-Setup-{#MyAppVersion}
+OutputBaseFilename=Ki-Setup-{#MyAppVersion}
 SetupIconFile=..\assets\icon\app_icon.ico
 UninstallDisplayIcon={app}\{#MyAppExe}
 UninstallDisplayName={#MyAppName}

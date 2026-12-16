@@ -6,7 +6,7 @@ ios = pathlib.Path(__file__).resolve().parent.parent / "ios"
 
 p = ios / "Runner" / "Info.plist"
 info = plistlib.loads(p.read_bytes())
-info["CFBundleDisplayName"] = "KiBrowser"
+info["CFBundleDisplayName"] = "Ki"
 info["NSAppTransportSecurity"] = {"NSAllowsArbitraryLoadsInWebContent": True}
 info["LSApplicationQueriesSchemes"] = ["tel", "mailto", "zalo", "momo", "https"]
 info["ITSAppUsesNonExemptEncryption"] = False  # chỉ dùng HTTPS chuẩn -> khỏi hỏi về mã hóa

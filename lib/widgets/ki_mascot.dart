@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 
-/// "Kai" – nhân vật linh vật GỐC của KiBrowser (tóc xanh dựng, băng đô đỏ,
+/// "Kai" – nhân vật linh vật GỐC của trình duyệt Ki (tóc xanh dựng, băng đô đỏ,
 /// võ phục xanh viền vàng, hào quang khí màu cam). Được vẽ hoàn toàn bằng code
 /// nên không dùng hình ảnh có bản quyền của bên thứ ba.
 class KiMascot extends StatefulWidget {

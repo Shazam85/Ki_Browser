@@ -1,4 +1,4 @@
-# KiBrowser 🔥 – trình duyệt mã nguồn mở phong cách anime võ thuật
+# Ki 🔥 – trình duyệt mã nguồn mở phong cách anime võ thuật
 
 Trình duyệt di động (Android + iOS) viết bằng **Flutter**, gộp các tính năng quen thuộc của
 Chrome và Edge, giao diện "khí năng lượng" cam–xanh với linh vật gốc **Kai**.
@@ -79,21 +79,21 @@ và trong `ios/Podfile` đặt `platform :ios, '13.0'`.
 gói `flutter_launcher_icons` để sinh icon cho cả hai nền tảng.
 
 ## Mở rộng gợi ý
-- KiBrowser Pro (mua trong ứng dụng): thêm linh vật/skin, bộ chặn quảng cáo EasyList đầy đủ – dùng gói `in_app_purchase`.
+- Ki Pro (mua trong ứng dụng): thêm linh vật/skin, bộ chặn quảng cáo EasyList đầy đủ – dùng gói `in_app_purchase`.
 - Đồng bộ dấu trang qua tài khoản (Firebase/Supabase).
 - Gợi ý tìm kiếm khi gõ, trình quản lý tải xuống riêng (`flutter_downloader`).
 
 ## Giấy phép
 Mã nguồn của bạn: chọn MIT/Apache-2.0 tùy ý. Các thư viện dùng: flutter_inappwebview (Apache-2.0),
 shared_preferences, url_launcher (BSD-3), flutter_tts (MIT) – đều cho phép dùng thương mại;
-màn hình "Về KiBrowser" đã hiển thị danh sách giấy phép theo yêu cầu.
+màn hình "Về Ki" đã hiển thị danh sách giấy phép theo yêu cầu.
 
 Xem **HUONG_DAN_PHAT_HANH.md** để đưa app lên App Store / Google Play và nhận tiền.
 
 ## Bộ cài Windows (.exe) & build tự động
-- `.github/workflows/build.yml` – GitHub Actions build **KiBrowser-Setup.exe** (Inno Setup, kèm WebView2 offline),
+- `.github/workflows/build.yml` – GitHub Actions build **Ki-Setup.exe** (Inno Setup, kèm WebView2 offline),
   bản portable `.zip` và **APK demo** Android.
-- `windows_installer/KiBrowser.iss` – script Inno Setup.
+- `windows_installer/Ki.iss` – script Inno Setup.
 - `codemagic.yaml` – build iOS và gửi TestFlight không cần máy Mac.
 - `tools/patch_android.py`, `tools/patch_ios.py` – vá cấu hình sau `flutter create`.
 - `assets/icon/` – icon linh vật Kai (PNG 1024, ICO cho Windows).

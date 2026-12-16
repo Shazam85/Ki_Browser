@@ -11,7 +11,7 @@ Future<void> main() async {
     await state.load();
   } catch (e, st) {
     // Không để lỗi đọc dữ liệu cũ làm app không mở được.
-    debugPrint('KiBrowser: load() failed: $e\n$st');
+    debugPrint('Ki: load() failed: $e\n$st');
     state.ensureTab();
   }
   runApp(KiBrowserApp(state: state));
@@ -26,7 +26,7 @@ class KiBrowserApp extends StatelessWidget {
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: state.themeMode,
       builder: (context, mode, _) => MaterialApp(
-        title: 'KiBrowser',
+        title: 'Ki',
         debugShowCheckedModeBanner: false,
         theme: KiTheme.light(),
         darkTheme: KiTheme.dark(),

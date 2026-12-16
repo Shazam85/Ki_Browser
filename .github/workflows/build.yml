@@ -1,8 +1,8 @@
-# Tự động build KiBrowser trên máy chủ của GitHub (miễn phí):
-#  - Windows: bộ cài KiBrowser-Setup-x.y.z.exe (kèm WebView2 offline) + bản portable .zip
-#  - Android: KiBrowser-demo.apk (cài thử offline) + .aab (nộp Google Play khi đã cấu hình khóa ký)
-# Chạy: tab "Actions" -> "Build KiBrowser" -> "Run workflow". Tải kết quả ở mục "Artifacts".
-name: Build KiBrowser
+# Tự động build Ki trên máy chủ của GitHub (miễn phí):
+#  - Windows: bộ cài Ki-Setup-x.y.z.exe (kèm WebView2 offline) + bản portable .zip
+#  - Android: Ki-demo.apk (cài thử offline) + .aab (nộp Google Play khi đã cấu hình khóa ký)
+# Chạy: tab "Actions" -> "Build Ki" -> "Run workflow". Tải kết quả ở mục "Artifacts".
+name: Build Ki
 
 on:
   workflow_dispatch:
@@ -20,7 +20,7 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Không dùng subosito/flutter-action trên Windows: máy chủ Windows của GitHub
       # không còn lệnh `unzip` nên action báo lỗi "unzip: command not found".
@@ -42,8 +42,11 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item assets/icon/app_icon.ico windows/runner/resources/app_icon.ico -Force
-          (Get-Content windows/runner/main.cpp -Raw) -replace 'L"ki_browser"', 'L"KiBrowser"' | Set-Content windows/runner/main.cpp -NoNewline
-          (Get-Content windows/runner/Runner.rc -Raw) -replace '"ki_browser"', '"KiBrowser"' | Set-Content windows/runner/Runner.rc -NoNewline
+          (Get-Content windows/runner/main.cpp -Raw) -replace 'L"ki_browser"', 'L"Ki"' | Set-Content windows/runner/main.cpp -NoNewline
+          (Get-Content windows/runner/Runner.rc -Raw) -replace 'ki_browser\.exe', 'Ki.exe' -replace '"ki_browser"', '"Ki"' | Set-Content windows/runner/Runner.rc -NoNewline
+          # Tên file chạy: Ki.exe
+          (Get-Content windows/CMakeLists.txt -Raw) -replace 'set\(BINARY_NAME "ki_browser"\)', 'set(BINARY_NAME "Ki")' | Set-Content windows/CMakeLists.txt -NoNewline
+          Select-String -Path windows/CMakeLists.txt -Pattern 'BINARY_NAME "'
 
       # Visual Studio 2026 (bản 18) chặn <experimental/coroutine> mà flutter_inappwebview_windows còn dùng.
       - name: Cho phép thư viện WebView biên dịch với Visual Studio mới
@@ -93,26 +96,26 @@ jobs:
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
-          & $iscc windows_installer/KiBrowser.iss
+          & $iscc windows_installer/Ki.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Bản portable (giải nén là chạy)
         shell: pwsh
-        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath dist/KiBrowser-Portable-Windows.zip
+        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath dist/Ki-Portable-Windows.zip
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
-          name: KiBrowser-Windows
+          name: Ki-Windows
           path: dist/*
 
-      # Cài bằng bộ cài thật rồi mở app: nếu KiBrowser tắt ngay khi khởi động, bước này báo lỗi.
-      - name: Thử cài và mở KiBrowser
+      # Cài bằng bộ cài thật rồi mở app: nếu Ki tắt ngay khi khởi động, bước này báo lỗi.
+      - name: Thử cài và mở Ki
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force smoke | Out-Null
-          $setup = Get-ChildItem dist/KiBrowser-Setup-*.exe | Select-Object -First 1
+          $setup = Get-ChildItem dist/Ki-Setup-*.exe | Select-Object -First 1
           Start-Process $setup.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TASKS=desktopicon' -Wait
-          $exe = "$env:ProgramFiles\KiBrowser\ki_browser.exe"
+          $exe = "$env:ProgramFiles\Ki\Ki.exe"
           if (-not (Test-Path $exe)) { "Bộ cài không tạo ra $exe" | Tee-Object smoke/result.txt; exit 1 }
           $start = Get-Date
           $p = Start-Process $exe -PassThru
@@ -132,18 +135,18 @@ jobs:
           if ($running) { Stop-Process -Id $p.Id -Force }
           else { "exit code: $($p.ExitCode)" | Tee-Object -Append smoke/result.txt; Get-Content smoke/events.txt; exit 1 }
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: KiBrowser-Windows-kiem-tra
+          name: Ki-Windows-kiem-tra
           path: smoke/
 
   android:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -173,9 +176,9 @@ jobs:
         run: |
           flutter build apk --release --build-name "$KI_VERSION"
           mkdir -p dist
-          cp build/app/outputs/flutter-apk/app-release.apk "dist/KiBrowser-demo-$KI_VERSION.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/Ki-demo-$KI_VERSION.apk"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
-          name: KiBrowser-Android
+          name: Ki-Android
           path: dist/*

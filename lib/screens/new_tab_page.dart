@@ -50,7 +50,7 @@ class NewTabPage extends StatelessWidget {
           ShaderMask(
             shaderCallback: (r) => KiTheme.kiGradient.createShader(r),
             child: Text(
-              incognito ? 'InPrivate' : 'KiBrowser',
+              incognito ? 'InPrivate' : 'Ki',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                   fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 1),

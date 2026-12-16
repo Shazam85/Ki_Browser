@@ -6,7 +6,7 @@ root = pathlib.Path(__file__).resolve().parent.parent / "android" / "app"
 
 m = root / "src" / "main" / "AndroidManifest.xml"
 xml = m.read_text(encoding="utf-8")
-xml = re.sub(r'android:label="[^"]*"', 'android:label="KiBrowser"', xml, count=1)
+xml = re.sub(r'android:label="[^"]*"', 'android:label="Ki"', xml, count=1)
 if "android.permission.INTERNET" not in xml:
     extra = '''    <uses-permission android:name="android.permission.INTERNET"/>
     <queries>

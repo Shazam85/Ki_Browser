@@ -79,14 +79,14 @@ class SettingsScreen extends StatelessWidget {
           const _Header('Giới thiệu'),
           ListTile(
             leading: const Icon(Icons.info_outline),
-            title: const Text('Về KiBrowser & giấy phép mã nguồn mở'),
+            title: const Text('Về Ki & giấy phép mã nguồn mở'),
             onTap: () => showAboutDialog(
               context: context,
-              applicationName: 'KiBrowser',
+              applicationName: 'Ki',
               applicationVersion: '1.0.0',
               applicationIcon: const KiMascot(size: 56),
               applicationLegalese:
-                  'Nhân vật "Kai" là linh vật gốc của KiBrowser.\n'
+                  'Nhân vật "Kai" là linh vật gốc của trình duyệt Ki.\n'
                   'Xây dựng bằng Flutter và các thư viện mã nguồn mở.',
             ),
           ),

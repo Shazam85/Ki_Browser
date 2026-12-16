@@ -1,8 +1,8 @@
-# Chính sách quyền riêng tư – KiBrowser
+# Chính sách quyền riêng tư – Ki
 
 Cập nhật: [ngày]
 
-KiBrowser ("ứng dụng") do [Họ tên của bạn] phát triển. Chúng tôi tôn trọng quyền riêng tư của bạn.
+Ki ("ứng dụng") do [Họ tên của bạn] phát triển. Chúng tôi tôn trọng quyền riêng tư của bạn.
 
 1. **Dữ liệu chúng tôi thu thập:** Không. Ứng dụng không có máy chủ riêng và không gửi dữ liệu cá nhân của bạn
    cho chúng tôi.
