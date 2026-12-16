@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../browser_state.dart';
+import '../models.dart';
+import '../platform/webview_env.dart';
 import '../theme.dart';
 import '../widgets/ki_mascot.dart';
 
@@ -39,6 +41,85 @@ class SettingsScreen extends StatelessWidget {
                 state.refresh();
               },
             ),
+          ),
+          const _Header('Trang thẻ mới'),
+          for (final m in BackgroundMode.values)
+            ListTile(
+              leading: Icon(switch (m) {
+                BackgroundMode.bing => Icons.landscape_outlined,
+                BackgroundMode.custom => Icons.photo_library_outlined,
+                BackgroundMode.none => Icons.gradient,
+              }),
+              title: Text(switch (m) {
+                BackgroundMode.bing => 'Ảnh nền: Ảnh của ngày (Bing), đổi mỗi tab mới',
+                BackgroundMode.custom => 'Ảnh nền: Ảnh của tôi',
+                BackgroundMode.none => 'Không ảnh nền (màu Ki)',
+              }),
+              trailing: state.backgroundMode == m
+                  ? const Icon(Icons.check_circle, color: KiColors.orange)
+                  : null,
+              onTap: () => state.setBackgroundMode(m),
+            ),
+          for (final c in state.customBackgrounds)
+            ListTile(
+              dense: true,
+              contentPadding: const EdgeInsets.only(left: 56, right: 8),
+              title: Text(c, maxLines: 1, overflow: TextOverflow.ellipsis),
+              trailing: IconButton(
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () => state.removeCustomBackground(c),
+              ),
+            ),
+          ListTile(
+            leading: const Icon(Icons.add_photo_alternate_outlined),
+            title: const Text('Thêm ảnh nền của tôi'),
+            subtitle: const Text(
+                'Dán đường dẫn ảnh (https://…) hoặc đường dẫn file trên máy, vd C:\\Anh\\nen.jpg'),
+            onTap: () async {
+              final c = TextEditingController();
+              final v = await showDialog<String>(
+                context: context,
+                builder: (d) => AlertDialog(
+                  title: const Text('Thêm ảnh nền'),
+                  content: TextField(
+                      controller: c,
+                      autofocus: true,
+                      decoration: const InputDecoration(labelText: 'Đường dẫn ảnh')),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(d), child: const Text('Hủy')),
+                    FilledButton(
+                        onPressed: () => Navigator.pop(d, c.text), child: const Text('Thêm')),
+                  ],
+                ),
+              );
+              c.dispose();
+              if (v != null && v.trim().isNotEmpty) {
+                state.addCustomBackground(v);
+                state.setBackgroundMode(BackgroundMode.custom);
+              }
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.restart_alt),
+            title: const Text('Khôi phục liên kết nhanh mặc định'),
+            subtitle: Text('Đang có ${state.quickLinks.length} liên kết'),
+            onTap: state.resetQuickLinks,
+          ),
+          const _Header('Thanh bên & tiện ích'),
+          SwitchListTile(
+            title: const Text('Hiện thanh bên (máy tính)'),
+            subtitle: const Text('Google Dịch Việt→Anh, Copilot, Claude, Gmail, Mailtrack, Messenger, Zalo'),
+            value: state.sidebarVisible,
+            onChanged: (_) => state.toggleSidebar(),
+          ),
+          ListTile(
+            leading: const Icon(Icons.spellcheck),
+            title: const Text('Kiểm tra chính tả khi gõ'),
+            subtitle: Text(isMobile
+                ? 'Dùng bộ kiểm tra chính tả của bàn phím (Gboard / bàn phím iOS). '
+                    'Thêm cả tiếng Việt và tiếng Anh trong cài đặt bàn phím để được gạch chân lỗi.'
+                : 'Ô nhập trên trang web được gạch chân lỗi, nhấp chuột phải để chọn từ đúng. '
+                    'Để kiểm tra tiếng Việt: Windows Cài đặt → Thời gian & ngôn ngữ → Ngôn ngữ → thêm Tiếng Việt.'),
           ),
           const _Header('Quyền riêng tư & bảo mật'),
           SwitchListTile(

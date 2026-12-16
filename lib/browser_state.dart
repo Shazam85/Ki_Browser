@@ -36,16 +36,26 @@ class BrowserState extends ChangeNotifier {
   final List<SavedPage> history = [];
   final Map<String, List<SavedPage>> collections = {};
 
-  final List<Shortcut> shortcuts = const [
+  /// Liên kết nhanh trên trang thẻ mới (giống Edge: thêm/xóa được).
+  static const defaultQuickLinks = [
     Shortcut('Google', 'https://www.google.com'),
-    Shortcut('YouTube', 'https://m.youtube.com'),
-    Shortcut('Facebook', 'https://m.facebook.com'),
-    Shortcut('Wikipedia', 'https://vi.wikipedia.org'),
-    Shortcut('VnExpress', 'https://vnexpress.net'),
-    Shortcut('GitHub', 'https://github.com'),
+    Shortcut('YouTube', 'https://www.youtube.com'),
+    Shortcut('Facebook', 'https://www.facebook.com'),
     Shortcut('Gmail', 'https://mail.google.com'),
-    Shortcut('Maps', 'https://maps.google.com'),
+    Shortcut('Outlook', 'https://outlook.live.com'),
+    Shortcut('Copilot', 'https://copilot.microsoft.com'),
+    Shortcut('Claude', 'https://claude.ai'),
+    Shortcut('Google Dịch', 'https://translate.google.com/?sl=vi&tl=en'),
+    Shortcut('VnExpress', 'https://vnexpress.net'),
+    Shortcut('Wikipedia', 'https://vi.wikipedia.org'),
+    Shortcut('Shopee', 'https://shopee.vn'),
+    Shortcut('Zalo', 'https://chat.zalo.me'),
   ];
+  final List<Shortcut> quickLinks = [];
+
+  BackgroundMode backgroundMode = BackgroundMode.bing;
+  final List<String> customBackgrounds = [];
+  bool sidebarVisible = true;
 
   SharedPreferences? _prefs;
 
@@ -54,8 +64,9 @@ class BrowserState extends ChangeNotifier {
   List<BrowserTab> get allTabs => [...tabs, ...privateTabs];
   BrowserTab get current => privateMode ? _currentPrivate! : _currentNormal!;
 
-  BrowserTab _createTab(bool private, {String? url}) {
-    final tab = BrowserTab(id: 'tab${_nextId++}', url: url, incognito: private);
+  BrowserTab _createTab(bool private, {String? url, int? windowId}) {
+    final tab = BrowserTab(
+        id: 'tab${_nextId++}', url: url, incognito: private, windowId: windowId);
     // "Tìm trong trang" chỉ có trên Android/iOS. Trên Windows, thư viện WebView ném
     // UnimplementedError khi tạo controller này -> app tắt ngay lúc khởi động.
     if (Platform.isAndroid || Platform.isIOS) {
@@ -80,8 +91,8 @@ class BrowserState extends ChangeNotifier {
     return tab;
   }
 
-  BrowserTab newTab({bool private = false, String? url}) {
-    final tab = _createTab(private, url: url);
+  BrowserTab newTab({bool private = false, String? url, int? windowId}) {
+    final tab = _createTab(private, url: url, windowId: windowId);
     privateMode = private;
     saveTabs();
     notifyListeners();
@@ -233,6 +244,57 @@ class BrowserState extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ------------------------------------------------- trang thẻ mới & thanh bên
+  void addQuickLink(String name, String url) {
+    final u = resolveInput(url);
+    quickLinks.add(Shortcut(name.trim().isEmpty ? (Uri.tryParse(u)?.host ?? u) : name.trim(), u));
+    _saveQuickLinks();
+    notifyListeners();
+  }
+
+  void removeQuickLink(Shortcut sc) {
+    quickLinks.remove(sc);
+    _saveQuickLinks();
+    notifyListeners();
+  }
+
+  void resetQuickLinks() {
+    quickLinks
+      ..clear()
+      ..addAll(defaultQuickLinks);
+    _saveQuickLinks();
+    notifyListeners();
+  }
+
+  void _saveQuickLinks() =>
+      _prefs?.setString('quicklinks', jsonEncode([for (final q in quickLinks) q.toJson()]));
+
+  void setBackgroundMode(BackgroundMode m) {
+    backgroundMode = m;
+    _prefs?.setString('bgmode', m.name);
+    notifyListeners();
+  }
+
+  void addCustomBackground(String source) {
+    final v = source.trim().replaceAll('"', '');
+    if (v.isEmpty || customBackgrounds.contains(v)) return;
+    customBackgrounds.add(v);
+    _prefs?.setStringList('bgcustom', customBackgrounds);
+    notifyListeners();
+  }
+
+  void removeCustomBackground(String source) {
+    customBackgrounds.remove(source);
+    _prefs?.setStringList('bgcustom', customBackgrounds);
+    notifyListeners();
+  }
+
+  void toggleSidebar() {
+    sidebarVisible = !sidebarVisible;
+    _prefs?.setBool('sidebar', sidebarVisible);
+    notifyListeners();
+  }
+
   Future<void> clearBrowsingData() async {
     history.clear();
     _saveList('history', history);
@@ -255,6 +317,20 @@ class BrowserState extends ChangeNotifier {
         (e) => e.name == p.getString('theme'),
         orElse: () => ThemeMode.system);
     trackingPrevention = p.getBool('tracking') ?? true;
+    sidebarVisible = p.getBool('sidebar') ?? true;
+    backgroundMode = BackgroundMode.values.firstWhere(
+        (e) => e.name == p.getString('bgmode'),
+        orElse: () => BackgroundMode.bing);
+    customBackgrounds.addAll(p.getStringList('bgcustom') ?? const <String>[]);
+    final ql = p.getString('quicklinks');
+    if (ql != null) {
+      try {
+        quickLinks.addAll((jsonDecode(ql) as List)
+            .map((e) => Shortcut.fromJson(e as Map<String, dynamic>)));
+      } catch (_) {}
+    } else {
+      quickLinks.addAll(defaultQuickLinks);
+    }
     bookmarks.addAll(_decodeList(p.getString('bookmarks')));
     history.addAll(_decodeList(p.getString('history')));
     final col = p.getString('collections');

@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
 import 'browser_state.dart';
+import 'platform/webview_env.dart';
 import 'screens/browser_screen.dart';
 import 'theme.dart';
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Phải tạo môi trường WebView2 TRƯỚC khi có WebView nào được dựng.
+  await initWebViewEnvironment();
   final state = BrowserState();
   try {
     await state.load();
@@ -13,6 +16,11 @@ Future<void> main() async {
     // Không để lỗi đọc dữ liệu cũ làm app không mở được.
     debugPrint('Ki: load() failed: $e\n$st');
     state.ensureTab();
+  }
+  // "Ki.exe https://..." hoặc mở bằng Ki từ liên kết -> mở trong tab mới.
+  final urls = args.where((a) => !a.startsWith('-')).toList();
+  if (urls.isNotEmpty) {
+    state.newTab(url: state.resolveInput(urls.first));
   }
   runApp(KiBrowserApp(state: state));
 }

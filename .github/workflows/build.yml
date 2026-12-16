@@ -118,8 +118,11 @@ jobs:
           $exe = "$env:ProgramFiles\Ki\Ki.exe"
           if (-not (Test-Path $exe)) { "Bộ cài không tạo ra $exe" | Tee-Object smoke/result.txt; exit 1 }
           $start = Get-Date
-          $p = Start-Process $exe -PassThru
-          Start-Sleep -Seconds 25
+          # Mở Ki với một trang web thật; Ki ghi "tiêu đề|địa chỉ" vào file này khi tải xong.
+          $env:KI_SMOKE_FILE = "$PWD\smoke\loaded.txt"
+          $p = Start-Process $exe -ArgumentList 'https://example.com/' -PassThru
+          for ($i = 0; $i -lt 60 -and -not (Test-Path $env:KI_SMOKE_FILE); $i++) { Start-Sleep -Seconds 1 }
+          Start-Sleep -Seconds 3
           $p.Refresh()
           try {
             Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -132,8 +135,14 @@ jobs:
             Format-List TimeCreated, ProviderName, Message | Out-File smoke/events.txt
           $running = -not $p.HasExited
           "running=$running window='$($p.MainWindowTitle)'" | Tee-Object smoke/result.txt
+          $loaded = if (Test-Path $env:KI_SMOKE_FILE) { Get-Content $env:KI_SMOKE_FILE -Raw } else { '' }
+          "loaded='$loaded'" | Tee-Object -Append smoke/result.txt
+          $dataDir = Join-Path $env:LOCALAPPDATA 'Ki\WebView2'
+          "webview2-data=$(Test-Path $dataDir) ($dataDir)" | Tee-Object -Append smoke/result.txt
+          "data-in-program-files=$(Test-Path "$env:ProgramFiles\Ki\Ki.exe.WebView2")" | Tee-Object -Append smoke/result.txt
           if ($running) { Stop-Process -Id $p.Id -Force }
           else { "exit code: $($p.ExitCode)" | Tee-Object -Append smoke/result.txt; Get-Content smoke/events.txt; exit 1 }
+          if ($loaded -notmatch 'Example Domain') { "Ki mở được nhưng KHÔNG tải được trang web" | Tee-Object -Append smoke/result.txt; exit 1 }
 
       - uses: actions/upload-artifact@v7
         if: always()

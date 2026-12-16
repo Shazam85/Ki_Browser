@@ -4,10 +4,14 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 /// Một tab trình duyệt. [url] == null nghĩa là đang ở Trang tab mới.
 class BrowserTab {
-  BrowserTab({required this.id, this.url, this.incognito = false});
+  BrowserTab({required this.id, this.url, this.incognito = false, this.windowId});
 
   final String id;
   final bool incognito;
+
+  /// Khi trang mở cửa sổ mới (target=_blank, popup đăng nhập) trên Windows,
+  /// WebView của tab mới phải gắn vào yêu cầu đó qua [windowId].
+  int? windowId;
   String? url;
   String title = 'Tab mới';
   double progress = 1;
@@ -43,4 +47,11 @@ class Shortcut {
   const Shortcut(this.name, this.url);
   final String name;
   final String url;
+
+  Map<String, dynamic> toJson() => {'n': name, 'u': url};
+  factory Shortcut.fromJson(Map<String, dynamic> j) =>
+      Shortcut(j['n'] as String? ?? '', j['u'] as String? ?? '');
 }
+
+/// Nguồn ảnh nền trang thẻ mới.
+enum BackgroundMode { bing, custom, none }

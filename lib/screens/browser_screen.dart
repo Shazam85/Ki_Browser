@@ -2,25 +2,24 @@ import 'dart:convert';
 import 'dart:io' show Platform;
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../adblock.dart';
 import '../browser_state.dart';
 import '../models.dart';
+import '../platform/webview_env.dart';
 import '../theme.dart';
 import '../widgets/ki_progress_bar.dart';
+import '../widgets/sidebar.dart';
 import 'library_screen.dart';
 import 'new_tab_page.dart';
 import 'reader_screen.dart';
 import 'settings_screen.dart';
 import 'tab_switcher.dart';
-
-const _desktopUA =
-    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
 /// Lấy nội dung chính của trang cho "Trình đọc" và "Đọc to".
 const _extractJs = r'''(function(){
@@ -32,6 +31,22 @@ const _extractJs = r'''(function(){
   if (parts.length < 3) parts = [(root.innerText || '').trim()];
   return JSON.stringify({title: document.title, text: parts.join('\n\n')});
 })();''';
+
+/// "Tìm trong trang" bằng JavaScript – dùng trên Windows, nơi thư viện WebView
+/// chưa có FindInteractionController. Trả về số kết quả.
+const _findJs = r'''(function(q, back){
+  if (!q) { if (window.getSelection) window.getSelection().removeAllRanges(); return 0; }
+  var ok = window.find(q, false, back, true, false, false, false);
+  var text = ((document.body && document.body.innerText) || '').toLowerCase();
+  var ql = q.toLowerCase(), n = 0, i = 0;
+  while ((i = text.indexOf(ql, i)) !== -1) { n++; i += ql.length; }
+  return ok ? n : 0;
+})(__Q__, __B__);''';
+
+String _favicon(String url) {
+  final host = Uri.tryParse(url)?.host ?? '';
+  return 'https://www.google.com/s2/favicons?domain=$host&sz=32';
+}
 
 class BrowserScreen extends StatefulWidget {
   const BrowserScreen({super.key, required this.state});
@@ -49,6 +64,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
   final _tts = FlutterTts();
   bool _finding = false;
   bool _speaking = false;
+
+  // Giữ nguyên WebView của từng tab khi giao diện đổi bố cục (rộng/hẹp).
+  final Map<String, GlobalKey> _tabKeys = {};
+  final _sidebarKey = GlobalKey();
 
   @override
   void initState() {
@@ -101,10 +120,13 @@ class _BrowserScreenState extends State<BrowserScreen> {
     }
   }
 
+  void _openInNewTab(String url) => s.newTab(private: s.privateMode, url: url);
+
   void _goHome(BrowserTab t) {
     t
       ..url = null
       ..controller = null
+      ..windowId = null
       ..title = 'Tab mới'
       ..progress = 1
       ..canGoBack = false
@@ -113,6 +135,15 @@ class _BrowserScreenState extends State<BrowserScreen> {
     _finding = false;
     s.saveTabs();
     s.refresh();
+  }
+
+  void _reload(BrowserTab t) {
+    if (t.url == null) return;
+    if (t.progress < 1) {
+      t.controller?.stopLoading();
+    } else {
+      t.controller?.reload();
+    }
   }
 
   Future<void> _handleBack() async {
@@ -126,7 +157,14 @@ class _BrowserScreenState extends State<BrowserScreen> {
     }
   }
 
-  /// Gọi API có thể chưa hỗ trợ trên một số nền tảng (vd Windows) mà không làm crash app.
+  void _cycleTab(int delta) {
+    final list = s.activeTabs;
+    if (list.length < 2) return;
+    final i = list.indexOf(s.current);
+    s.selectTab(list[(i + delta) % list.length]);
+  }
+
+  /// Gọi API có thể chưa hỗ trợ trên một số nền tảng mà không làm crash app.
   void _safe(Future<void>? Function() call) {
     try {
       call()?.catchError((Object _) {});
@@ -140,6 +178,59 @@ class _BrowserScreenState extends State<BrowserScreen> {
       ..showSnackBar(SnackBar(content: Text(msg)));
   }
 
+  /// Dịch cả trang bằng Google Dịch (mở bản dịch trong tab mới).
+  void _translatePage(BrowserTab t, String to) {
+    final url = t.url;
+    if (url == null) {
+      _openInNewTab('https://translate.google.com/?sl=vi&tl=en&op=translate');
+      return;
+    }
+    _openInNewTab('https://translate.google.com/translate?sl=auto&tl=$to&u=${Uri.encodeComponent(url)}');
+  }
+
+  // ------------------------------------------------------------ find
+  void _startFind() {
+    if (s.current.url == null) return;
+    setState(() => _finding = true);
+  }
+
+  Future<void> _find(BrowserTab t, String q, {bool backwards = false, bool next = false}) async {
+    final native = t.find;
+    if (native != null) {
+      if (q.isEmpty) {
+        _safe(() => native.clearMatches());
+        t.findStatus = '';
+        s.refresh();
+      } else if (next) {
+        _safe(() => native.findNext(forward: !backwards));
+      } else {
+        _safe(() => native.findAll(find: q));
+      }
+      return;
+    }
+    final c = t.controller;
+    if (c == null) return;
+    try {
+      final js = _findJs
+          .replaceAll('__Q__', jsonEncode(q))
+          .replaceAll('__B__', backwards ? 'true' : 'false');
+      final r = await c.evaluateJavascript(source: js);
+      final n = r is num ? r.toInt() : int.tryParse('$r') ?? 0;
+      t.findStatus = q.isEmpty ? '' : (n == 0 ? 'Không thấy' : '$n kết quả');
+    } catch (_) {
+      t.findStatus = '';
+    }
+    s.refresh();
+  }
+
+  void _closeFind(BrowserTab t) {
+    _find(t, '');
+    t.findStatus = '';
+    _findText.clear();
+    setState(() => _finding = false);
+  }
+
+  // ------------------------------------------------------- page tools
   Future<void> _toggleDesktop(BrowserTab t) async {
     t.desktopMode = !t.desktopMode;
     await t.controller?.setSettings(settings: _settingsFor(t));
@@ -199,6 +290,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
     if (url != null) _open(url);
   }
 
+  void _openSettings() => Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => SettingsScreen(state: s)));
+
   Future<void> _addToCollection(BrowserTab t) async {
     final ctrl = TextEditingController();
     final name = await showDialog<String>(
@@ -232,43 +326,55 @@ class _BrowserScreenState extends State<BrowserScreen> {
     }
   }
 
-  void _openMenu(BrowserTab t) {
+  // ---------------------------------------------------------------- menu
+  List<_MenuItem> _menuItems(BrowserTab t, {required bool wide}) {
     final onPage = t.url != null;
-    final items = <_MenuItem>[
-      _MenuItem(Icons.add_box_outlined, 'Tab mới', () => s.newTab()),
-      _MenuItem(Icons.privacy_tip_outlined, 'Tab InPrivate', () => s.newTab(private: true)),
+    return [
+      _MenuItem(Icons.add_box_outlined, 'Tab mới', () => s.newTab(), 'Ctrl+T'),
+      _MenuItem(Icons.privacy_tip_outlined, 'Tab InPrivate', () => s.newTab(private: true),
+          'Ctrl+Shift+N'),
       _MenuItem(
           onPage && s.isBookmarked(t.url!) ? Icons.star : Icons.star_border,
           'Dấu trang',
-          onPage ? () => s.toggleBookmark(t) : null),
+          onPage ? () => s.toggleBookmark(t) : null,
+          'Ctrl+D'),
       _MenuItem(Icons.bookmarks_outlined, 'Yêu thích', () => _openLibrary(0)),
-      _MenuItem(Icons.history, 'Lịch sử', () => _openLibrary(1)),
+      _MenuItem(Icons.history, 'Lịch sử', () => _openLibrary(1), 'Ctrl+H'),
       _MenuItem(Icons.collections_bookmark_outlined, 'Bộ sưu tập', () => _openLibrary(2)),
       _MenuItem(Icons.library_add_outlined, 'Thêm vào\nbộ sưu tập',
           onPage ? () => _addToCollection(t) : null),
+      _MenuItem(Icons.translate, 'Dịch trang\nsang tiếng Anh', () => _translatePage(t, 'en')),
+      _MenuItem(Icons.g_translate, 'Dịch trang\nsang tiếng Việt',
+          onPage ? () => _translatePage(t, 'vi') : null),
+      if (!wide)
+        _MenuItem(Icons.view_sidebar_outlined, 'Thanh bên\n(AI, Dịch, Mail)',
+            () => showMobileSidebar(context, _openInNewTab)),
       _MenuItem(Icons.find_in_page_outlined, 'Tìm trong trang',
-          onPage && t.find != null ? () => setState(() => _finding = true) : null),
+          onPage ? _startFind : null, 'Ctrl+F'),
       _MenuItem(_speaking ? Icons.stop_circle_outlined : Icons.record_voice_over_outlined,
           _speaking ? 'Dừng đọc' : 'Đọc to', onPage ? () => _readAloud(t) : null),
       _MenuItem(Icons.chrome_reader_mode_outlined, 'Trình đọc',
           onPage ? () => _openReader(t) : null),
-      _MenuItem(t.desktopMode ? Icons.phone_android : Icons.desktop_windows_outlined,
-          t.desktopMode ? 'Trang di động' : 'Trang máy tính',
-          onPage ? () => _toggleDesktop(t) : null),
+      if (!wide)
+        _MenuItem(t.desktopMode ? Icons.phone_android : Icons.desktop_windows_outlined,
+            t.desktopMode ? 'Trang di động' : 'Trang máy tính',
+            onPage ? () => _toggleDesktop(t) : null),
       _MenuItem(Icons.link, 'Sao chép\nliên kết', onPage
           ? () {
               Clipboard.setData(ClipboardData(text: t.url!));
               _toast('Đã sao chép liên kết');
             }
           : null),
-      _MenuItem(Icons.settings_outlined, 'Cài đặt', () {
-        Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => SettingsScreen(state: s)));
-      }),
+      _MenuItem(Icons.settings_outlined, 'Cài đặt', _openSettings),
     ];
+  }
+
+  void _openMobileMenu(BrowserTab t) {
+    final items = _menuItems(t, wide: false);
     showModalBottomSheet(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (ctx) => SafeArea(
         child: GridView.count(
           crossAxisCount: 4,
@@ -302,42 +408,53 @@ class _BrowserScreenState extends State<BrowserScreen> {
     );
   }
 
+  Widget _desktopMenuButton(BrowserTab t) {
+    final items = _menuItems(t, wide: true);
+    return PopupMenuButton<int>(
+      tooltip: 'Cài đặt và hơn thế nữa (Alt+F)',
+      icon: const Icon(Icons.more_horiz),
+      onSelected: (i) => items[i].onTap?.call(),
+      itemBuilder: (_) => [
+        for (var i = 0; i < items.length; i++)
+          PopupMenuItem<int>(
+            value: i,
+            enabled: items[i].onTap != null,
+            height: 40,
+            child: Row(children: [
+              Icon(items[i].icon, size: 20, color: KiColors.orange),
+              const SizedBox(width: 12),
+              Expanded(child: Text(items[i].label.replaceAll('\n', ' '))),
+              if (items[i].shortcut != null)
+                Text(items[i].shortcut!,
+                    style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12)),
+            ]),
+          ),
+      ],
+    );
+  }
+
   // --------------------------------------------------------------- webview
-  InAppWebViewSettings _settingsFor(BrowserTab t) => InAppWebViewSettings(
+  InAppWebViewSettings _settingsFor(BrowserTab t) => kiWebViewSettings(
         incognito: t.incognito,
-        cacheEnabled: !t.incognito,
-        javaScriptEnabled: true,
-        useShouldOverrideUrlLoading: true,
-        useOnDownloadStart: true,
-        mediaPlaybackRequiresUserGesture: true,
-        allowsInlineMediaPlayback: true,
-        allowsBackForwardNavigationGestures: true,
-        isFraudulentWebsiteWarningEnabled: true,
-        safeBrowsingEnabled: true,
-        supportZoom: true,
-        builtInZoomControls: true,
-        displayZoomControls: false,
-        useWideViewPort: true,
-        loadWithOverviewMode: t.desktopMode,
-        preferredContentMode: t.desktopMode
-            ? UserPreferredContentMode.DESKTOP
-            : UserPreferredContentMode.RECOMMENDED,
-        userAgent: t.desktopMode ? _desktopUA : '',
-        // Content blocker chỉ có trên Android/iOS (WebView2 trên Windows bỏ qua).
-        contentBlockers: s.trackingPrevention && (Platform.isAndroid || Platform.isIOS)
-            ? AdBlock.rules
-            : <ContentBlocker>[],
+        desktopMode: t.desktopMode,
+        trackingPrevention: s.trackingPrevention,
       );
 
   Widget _tabBody(BrowserTab t) {
-    if (t.url == null) {
+    if (t.url == null && t.windowId == null) {
       return NewTabPage(state: s, incognito: t.incognito, onOpen: _open);
     }
+    final popup = t.windowId != null;
     return InAppWebView(
-      initialUrlRequest: URLRequest(url: WebUri(t.url!)),
+      webViewEnvironment: kiWebViewEnvironment,
+      windowId: t.windowId,
+      initialUrlRequest: popup ? null : URLRequest(url: WebUri(t.url!)),
       initialSettings: _settingsFor(t),
       findInteractionController: t.find,
-      onWebViewCreated: (c) => t.controller = c,
+      onWebViewCreated: (c) {
+        t.controller = c;
+        t.windowId = null; // chỉ dùng một lần lúc tạo
+      },
       onLoadStart: (c, url) {
         if (url != null) t.url = url.toString();
         t.progress = 0.05;
@@ -364,12 +481,17 @@ class _BrowserScreenState extends State<BrowserScreen> {
         t.canGoForward = await c.canGoForward();
         final title = await c.getTitle();
         if (title != null && title.isNotEmpty) t.title = title;
-        if (url != null) s.addHistory(t, url.toString(), t.title);
-        try {
-          t.thumbnail = await c.takeScreenshot(
-              screenshotConfiguration: ScreenshotConfiguration(
-                  compressFormat: CompressFormat.JPEG, quality: 30));
-        } catch (_) {}
+        if (url != null) {
+          s.addHistory(t, url.toString(), t.title);
+          SmokeTest.report(t.title, url.toString());
+        }
+        if (isMobile) {
+          try {
+            t.thumbnail = await c.takeScreenshot(
+                screenshotConfiguration: ScreenshotConfiguration(
+                    compressFormat: CompressFormat.JPEG, quality: 30));
+          } catch (_) {}
+        }
         s.saveTabs();
         s.refresh();
       },
@@ -379,36 +501,94 @@ class _BrowserScreenState extends State<BrowserScreen> {
           s.refresh();
         }
       },
-      shouldOverrideUrlLoading: (c, action) async {
-        final uri = action.request.url;
-        if (uri == null) return NavigationActionPolicy.ALLOW;
-        const web = {'http', 'https', 'about', 'data', 'javascript', 'blob', 'file'};
-        if (!web.contains(uri.scheme)) {
-          // tel:, mailto:, intent:, zalo:, momo:… -> mở bằng ứng dụng tương ứng
-          try {
-            await launchUrl(uri, mode: LaunchMode.externalApplication);
-          } catch (_) {}
-          return NavigationActionPolicy.CANCEL;
-        }
-        return NavigationActionPolicy.ALLOW;
+      // Liên kết target=_blank / cửa sổ bật lên (vd đăng nhập Google, Microsoft)
+      // -> mở trong tab mới, vẫn giữ liên kết với trang gốc.
+      onCreateWindow: (c, action) async {
+        s.newTab(
+          private: t.incognito,
+          url: action.request.url?.toString() ?? 'about:blank',
+          windowId: action.windowId,
+        );
+        return true;
       },
-      onDownloadStartRequest: (c, req) async {
-        _toast('Đang tải xuống: ${req.suggestedFilename ?? req.url.toString()}');
-        try {
-          await launchUrl(req.url, mode: LaunchMode.externalApplication);
-        } catch (_) {}
-      },
+      onCloseWindow: (c) => s.closeTab(t),
+      shouldOverrideUrlLoading: isMobile
+          ? (c, action) async {
+              final uri = action.request.url;
+              if (uri == null) return NavigationActionPolicy.ALLOW;
+              const web = {'http', 'https', 'about', 'data', 'javascript', 'blob', 'file'};
+              if (!web.contains(uri.scheme)) {
+                // tel:, mailto:, intent:, zalo:, momo:… -> mở bằng ứng dụng tương ứng
+                try {
+                  await launchUrl(uri, mode: LaunchMode.externalApplication);
+                } catch (_) {}
+                return NavigationActionPolicy.CANCEL;
+              }
+              return NavigationActionPolicy.ALLOW;
+            }
+          : null,
+      onDownloadStartRequest: isMobile
+          ? (c, req) async {
+              _toast('Đang tải xuống: ${req.suggestedFilename ?? req.url.toString()}');
+              try {
+                await launchUrl(req.url, mode: LaunchMode.externalApplication);
+              } catch (_) {}
+            }
+          : null, // Windows: dùng trình tải xuống có sẵn của Edge WebView2
+    );
+  }
+
+  Widget _tabStack(BrowserTab tab) {
+    final all = s.allTabs;
+    final ids = {for (final t in all) t.id};
+    _tabKeys.removeWhere((id, _) => !ids.contains(id));
+    return IndexedStack(
+      index: math.max(0, all.indexOf(tab)),
+      children: [
+        for (final t in all)
+          KeyedSubtree(
+            key: _tabKeys.putIfAbsent(t.id, () => GlobalKey()),
+            child: _tabBody(t),
+          ),
+      ],
     );
   }
 
   // -------------------------------------------------------------------- UI
+  Map<ShortcutActivator, VoidCallback> get _shortcuts => {
+        const SingleActivator(LogicalKeyboardKey.keyT, control: true): () =>
+            s.newTab(private: s.privateMode),
+        const SingleActivator(LogicalKeyboardKey.keyN, control: true, shift: true): () =>
+            s.newTab(private: true),
+        const SingleActivator(LogicalKeyboardKey.keyW, control: true): () =>
+            s.closeTab(s.current),
+        const SingleActivator(LogicalKeyboardKey.keyL, control: true): () =>
+            _omniFocus.requestFocus(),
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true): _startFind,
+        const SingleActivator(LogicalKeyboardKey.keyD, control: true): () =>
+            s.toggleBookmark(s.current),
+        const SingleActivator(LogicalKeyboardKey.keyH, control: true): () => _openLibrary(1),
+        const SingleActivator(LogicalKeyboardKey.keyR, control: true): () => _reload(s.current),
+        const SingleActivator(LogicalKeyboardKey.f5): () => _reload(s.current),
+        const SingleActivator(LogicalKeyboardKey.tab, control: true): () => _cycleTab(1),
+        const SingleActivator(LogicalKeyboardKey.tab, control: true, shift: true): () =>
+            _cycleTab(-1),
+        const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): () =>
+            s.current.controller?.goBack(),
+        const SingleActivator(LogicalKeyboardKey.arrowRight, alt: true): () =>
+            s.current.controller?.goForward(),
+        const SingleActivator(LogicalKeyboardKey.escape): () {
+          if (_finding) _closeFind(s.current);
+        },
+      };
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: s,
       builder: (context, _) {
         final tab = s.current;
-        final all = s.allTabs;
+        final wide = MediaQuery.sizeOf(context).width >= 900;
         return PopScope(
           canPop: false,
           onPopInvokedWithResult: (didPop, _) {
@@ -418,25 +598,16 @@ class _BrowserScreenState extends State<BrowserScreen> {
             data: tab.incognito ? KiTheme.private() : Theme.of(context),
             child: Builder(builder: (context) {
               final scheme = Theme.of(context).colorScheme;
-              return Scaffold(
-                body: SafeArea(
-                  bottom: false,
-                  child: Column(children: [
-                    _topBar(tab, scheme),
-                    if (tab.url != null && tab.progress < 1)
-                      KiProgressBar(progress: tab.progress),
-                    if (_finding && tab.url != null) _findBar(tab),
-                    Expanded(
-                      child: IndexedStack(
-                        index: math.max(0, all.indexOf(tab)),
-                        children: [
-                          for (final t in all)
-                            KeyedSubtree(key: ValueKey(t.id), child: _tabBody(t)),
-                        ],
-                      ),
+              return CallbackShortcuts(
+                bindings: _shortcuts,
+                child: Focus(
+                  autofocus: true,
+                  child: Scaffold(
+                    body: SafeArea(
+                      bottom: false,
+                      child: wide ? _desktopLayout(tab, scheme) : _mobileLayout(tab, scheme),
                     ),
-                    _bottomBar(tab, scheme),
-                  ]),
+                  ),
                 ),
               );
             }),
@@ -446,10 +617,296 @@ class _BrowserScreenState extends State<BrowserScreen> {
     );
   }
 
-  Widget _topBar(BrowserTab tab, ColorScheme scheme) {
+  Widget? _errorBanner() {
+    final e = kiWebViewError;
+    if (e == null) return null;
+    return Material(
+      color: KiColors.red,
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Row(children: [
+          const Icon(Icons.error_outline, color: Colors.white),
+          const SizedBox(width: 8),
+          Expanded(child: Text(e, style: const TextStyle(color: Colors.white))),
+        ]),
+      ),
+    );
+  }
+
+  Widget _mobileLayout(BrowserTab tab, ColorScheme scheme) {
+    final banner = _errorBanner();
+    return Column(children: [
+      if (banner != null) banner,
+      _mobileTopBar(tab, scheme),
+      if (tab.url != null && tab.progress < 1) KiProgressBar(progress: tab.progress),
+      if (_finding && tab.url != null) _findBar(tab),
+      Expanded(key: const ValueKey('body'), child: _tabStack(tab)),
+      _bottomBar(tab, scheme),
+    ]);
+  }
+
+  Widget _desktopLayout(BrowserTab tab, ColorScheme scheme) {
+    final banner = _errorBanner();
+    return Column(children: [
+      _tabStrip(tab, scheme),
+      _desktopToolbar(tab, scheme),
+      if (s.bookmarks.isNotEmpty && !tab.incognito) _favoritesBar(scheme),
+      if (banner != null) banner,
+      SizedBox(
+        height: 2,
+        child: tab.url != null && tab.progress < 1
+            ? LinearProgressIndicator(value: tab.progress, color: KiColors.orange, minHeight: 2)
+            : null,
+      ),
+      if (_finding && tab.url != null) _findBar(tab),
+      Expanded(
+        key: const ValueKey('body'),
+        child: Row(children: [
+          Expanded(child: _tabStack(tab)),
+          if (s.sidebarVisible)
+            DesktopSidebar(
+              key: _sidebarKey,
+              onOpenInTab: _openInNewTab,
+              onHide: s.toggleSidebar,
+            ),
+        ]),
+      ),
+    ]);
+  }
+
+  // ---------------------------------------------------- desktop widgets
+  Widget _tabStrip(BrowserTab current, ColorScheme scheme) {
+    final list = s.activeTabs;
+    return Container(
+      height: 40,
+      color: current.incognito ? const Color(0xFF1E1433) : scheme.surfaceContainerHighest,
+      child: Row(children: [
+        const SizedBox(width: 4),
+        IconButton(
+          tooltip: s.privateMode ? 'Về tab thường' : 'Các tab InPrivate',
+          iconSize: 18,
+          icon: Icon(s.privateMode ? Icons.privacy_tip : Icons.privacy_tip_outlined,
+              color: s.privateMode ? KiColors.privatePurple : null),
+          onPressed: () => s.switchMode(!s.privateMode),
+        ),
+        Expanded(
+          child: LayoutBuilder(builder: (context, box) {
+            final w = ((box.maxWidth - 44) / math.max(1, list.length)).clamp(60.0, 240.0).toDouble();
+            return ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.only(top: 6),
+              children: [
+                for (final t in list) _tabChip(t, t == current, w, scheme),
+                IconButton(
+                  tooltip: 'Tab mới (Ctrl+T)',
+                  iconSize: 20,
+                  icon: const Icon(Icons.add),
+                  onPressed: () => s.newTab(private: s.privateMode),
+                ),
+              ],
+            );
+          }),
+        ),
+      ]),
+    );
+  }
+
+  Widget _tabChip(BrowserTab t, bool selected, double width, ColorScheme scheme) {
+    final loading = t.url != null && t.progress < 1;
+    return Listener(
+      onPointerDown: (e) {
+        if (e.buttons == kMiddleMouseButton) s.closeTab(t);
+      },
+      child: Tooltip(
+        message: '${t.title}\n${t.url ?? ''}',
+        waitDuration: const Duration(milliseconds: 700),
+        child: InkWell(
+          onTap: () => s.selectTab(t),
+          child: Container(
+            width: width,
+            margin: const EdgeInsets.only(right: 2),
+            padding: const EdgeInsets.only(left: 10),
+            decoration: BoxDecoration(
+              color: selected ? scheme.surface : Colors.transparent,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+            ),
+            child: Row(children: [
+              if (loading)
+                const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: KiColors.orange))
+              else if (t.url == null)
+                const Icon(Icons.auto_awesome, size: 16, color: KiColors.orange)
+              else
+                Image.network(_favicon(t.url!),
+                    width: 16,
+                    height: 16,
+                    errorBuilder: (_, __, ___) => const Icon(Icons.public, size: 16)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(t.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall),
+              ),
+              if (width > 90)
+                InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => s.closeTab(t),
+                  child: const Padding(
+                    padding: EdgeInsets.all(4),
+                    child: Icon(Icons.close, size: 14),
+                  ),
+                ),
+              const SizedBox(width: 4),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _desktopToolbar(BrowserTab tab, ColorScheme scheme) {
+    final onPage = tab.url != null;
+    return Material(
+      color: scheme.surface,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        child: Row(children: [
+          IconButton(
+              tooltip: 'Quay lại (Alt+←)',
+              icon: const Icon(Icons.arrow_back),
+              onPressed: tab.canGoBack ? () => tab.controller?.goBack() : null),
+          IconButton(
+              tooltip: 'Tiến (Alt+→)',
+              icon: const Icon(Icons.arrow_forward),
+              onPressed: tab.canGoForward ? () => tab.controller?.goForward() : null),
+          IconButton(
+              tooltip: tab.progress < 1 ? 'Dừng' : 'Tải lại (F5)',
+              icon: Icon(onPage && tab.progress < 1 ? Icons.close : Icons.refresh),
+              onPressed: onPage ? () => _reload(tab) : null),
+          IconButton(
+              tooltip: 'Trang chủ',
+              icon: const Icon(Icons.home_outlined),
+              onPressed: () => _goHome(tab)),
+          Expanded(child: _omniboxField(tab, scheme, height: 38)),
+          PopupMenuButton<String>(
+            tooltip: 'Dịch trang (Google Dịch)',
+            icon: const Icon(Icons.translate),
+            onSelected: (to) => _translatePage(tab, to),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'en', child: Text('Dịch trang sang tiếng Anh')),
+              PopupMenuItem(value: 'vi', child: Text('Dịch trang sang tiếng Việt')),
+            ],
+          ),
+          IconButton(
+              tooltip: _speaking ? 'Dừng đọc' : 'Đọc to',
+              icon: Icon(_speaking ? Icons.stop_circle_outlined : Icons.record_voice_over_outlined),
+              onPressed: onPage ? () => _readAloud(tab) : null),
+          IconButton(
+              tooltip: 'Bộ sưu tập',
+              icon: const Icon(Icons.collections_bookmark_outlined),
+              onPressed: () => _openLibrary(2)),
+          IconButton(
+              tooltip: s.sidebarVisible ? 'Ẩn thanh bên' : 'Hiện thanh bên (AI, Dịch, Mail)',
+              icon: Icon(s.sidebarVisible ? Icons.view_sidebar : Icons.view_sidebar_outlined,
+                  color: s.sidebarVisible ? KiColors.orange : null),
+              onPressed: s.toggleSidebar),
+          _desktopMenuButton(tab),
+        ]),
+      ),
+    );
+  }
+
+  Widget _favoritesBar(ColorScheme scheme) => Container(
+        height: 32,
+        color: scheme.surface,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: [
+            for (final b in s.bookmarks.take(30))
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: scheme.onSurface,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  textStyle: const TextStyle(fontSize: 12),
+                ),
+                onPressed: () => _open(b.url),
+                icon: Image.network(_favicon(b.url),
+                    width: 14,
+                    height: 14,
+                    errorBuilder: (_, __, ___) => const Icon(Icons.public, size: 14)),
+                label: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 160),
+                  child: Text(b.title.isEmpty ? b.url : b.title,
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+              ),
+          ],
+        ),
+      );
+
+  // ----------------------------------------------------- shared widgets
+  Widget _omniboxField(BrowserTab tab, ColorScheme scheme, {double height = 44}) {
     final url = tab.url;
     final secure = url?.startsWith('https://') ?? false;
     final bookmarked = url != null && s.isBookmarked(url);
+    return Container(
+      height: height,
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(height / 2),
+        border: Border.all(
+            color: _omniFocus.hasFocus ? KiColors.orange : Colors.transparent, width: 2),
+      ),
+      child: Row(children: [
+        const SizedBox(width: 12),
+        Icon(
+          tab.incognito
+              ? Icons.privacy_tip
+              : (url == null ? Icons.search : (secure ? Icons.lock : Icons.info_outline)),
+          size: 18,
+          color: tab.incognito
+              ? KiColors.privatePurple
+              : (secure ? Colors.green : scheme.onSurfaceVariant),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: TextField(
+            controller: _omnibox,
+            focusNode: _omniFocus,
+            keyboardType: TextInputType.url,
+            textInputAction: TextInputAction.go,
+            autocorrect: false,
+            maxLines: 1,
+            decoration: InputDecoration(
+              border: InputBorder.none,
+              isDense: true,
+              hintText: tab.incognito
+                  ? 'Tìm kiếm InPrivate…'
+                  : 'Tìm với ${s.searchEngine.label} hoặc nhập địa chỉ',
+            ),
+            onSubmitted: _open,
+          ),
+        ),
+        if (_omniFocus.hasFocus)
+          IconButton(
+              iconSize: 18, icon: const Icon(Icons.close), onPressed: _omnibox.clear)
+        else if (url != null)
+          IconButton(
+            tooltip: 'Thêm vào Yêu thích (Ctrl+D)',
+            iconSize: 20,
+            icon: Icon(bookmarked ? Icons.star : Icons.star_border,
+                color: bookmarked ? KiColors.gold : null),
+            onPressed: () => s.toggleBookmark(tab),
+          ),
+      ]),
+    );
+  }
+
+  Widget _mobileTopBar(BrowserTab tab, ColorScheme scheme) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
       child: Row(children: [
@@ -457,72 +914,11 @@ class _BrowserScreenState extends State<BrowserScreen> {
             tooltip: 'Trang chủ',
             icon: const Icon(Icons.home_outlined),
             onPressed: () => _goHome(tab)),
-        Expanded(
-          child: Container(
-            height: 44,
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(
-                  color: _omniFocus.hasFocus ? KiColors.orange : Colors.transparent,
-                  width: 2),
-            ),
-            child: Row(children: [
-              const SizedBox(width: 12),
-              Icon(
-                tab.incognito
-                    ? Icons.privacy_tip
-                    : (url == null
-                        ? Icons.search
-                        : (secure ? Icons.lock : Icons.info_outline)),
-                size: 18,
-                color: tab.incognito
-                    ? KiColors.privatePurple
-                    : (secure ? Colors.green : scheme.onSurfaceVariant),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: TextField(
-                  controller: _omnibox,
-                  focusNode: _omniFocus,
-                  keyboardType: TextInputType.url,
-                  textInputAction: TextInputAction.go,
-                  autocorrect: false,
-                  maxLines: 1,
-                  decoration: InputDecoration(
-                    border: InputBorder.none,
-                    isDense: true,
-                    hintText: tab.incognito
-                        ? 'Tìm kiếm InPrivate…'
-                        : 'Tìm với ${s.searchEngine.label} hoặc nhập địa chỉ',
-                  ),
-                  onSubmitted: _open,
-                ),
-              ),
-              if (_omniFocus.hasFocus)
-                IconButton(icon: const Icon(Icons.close), onPressed: _omnibox.clear)
-              else if (url != null)
-                IconButton(
-                  tooltip: 'Thêm vào Yêu thích',
-                  icon: Icon(bookmarked ? Icons.star : Icons.star_border,
-                      color: bookmarked ? KiColors.gold : null),
-                  onPressed: () => s.toggleBookmark(tab),
-                ),
-            ]),
-          ),
-        ),
+        Expanded(child: _omniboxField(tab, scheme)),
         IconButton(
           tooltip: tab.progress < 1 ? 'Dừng' : 'Tải lại',
-          icon: Icon(tab.progress < 1 ? Icons.close : Icons.refresh),
-          onPressed: url == null
-              ? null
-              : () {
-                  if (tab.progress < 1) {
-                    tab.controller?.stopLoading();
-                  } else {
-                    tab.controller?.reload();
-                  }
-                },
+          icon: Icon(tab.url != null && tab.progress < 1 ? Icons.close : Icons.refresh),
+          onPressed: tab.url == null ? null : () => _reload(tab),
         ),
       ]),
     );
@@ -541,32 +937,23 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 autofocus: true,
                 decoration: const InputDecoration(
                     hintText: 'Tìm trong trang', border: InputBorder.none),
-                onChanged: (v) {
-                  if (v.isEmpty) {
-                    _safe(() => t.find?.clearMatches());
-                    t.findStatus = '';
-                    s.refresh();
-                  } else {
-                    _safe(() => t.find?.findAll(find: v));
-                  }
-                },
+                onChanged: (v) => _find(t, v),
+                onSubmitted: (v) => _find(t, v, next: true),
               ),
             ),
             Text(t.findStatus),
             IconButton(
+                tooltip: 'Kết quả trước',
                 icon: const Icon(Icons.keyboard_arrow_up),
-                onPressed: () => _safe(() => t.find?.findNext(forward: false))),
+                onPressed: () => _find(t, _findText.text, backwards: true, next: true)),
             IconButton(
+                tooltip: 'Kết quả sau',
                 icon: const Icon(Icons.keyboard_arrow_down),
-                onPressed: () => _safe(() => t.find?.findNext(forward: true))),
+                onPressed: () => _find(t, _findText.text, next: true)),
             IconButton(
+              tooltip: 'Đóng (Esc)',
               icon: const Icon(Icons.close),
-              onPressed: () {
-                _safe(() => t.find?.clearMatches());
-                t.findStatus = '';
-                _findText.clear();
-                setState(() => _finding = false);
-              },
+              onPressed: () => _closeFind(t),
             ),
           ]),
         ),
@@ -598,7 +985,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
             IconButton(
                 tooltip: 'Menu',
                 icon: const Icon(Icons.more_horiz),
-                onPressed: () => _openMenu(tab)),
+                onPressed: () => _openMobileMenu(tab)),
           ]),
         ),
       ),
@@ -607,10 +994,11 @@ class _BrowserScreenState extends State<BrowserScreen> {
 }
 
 class _MenuItem {
-  _MenuItem(this.icon, this.label, this.onTap);
+  _MenuItem(this.icon, this.label, this.onTap, [this.shortcut]);
   final IconData icon;
   final String label;
   final VoidCallback? onTap;
+  final String? shortcut;
 }
 
 /// Nút "+" hình quả cầu năng lượng phát sáng.
