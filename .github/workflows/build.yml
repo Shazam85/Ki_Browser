@@ -7,13 +7,13 @@ name: Build KiBrowser
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'claude/**']
 
 permissions:
   contents: read
 
 env:
-  APP_ID: com.Shazam.kibrowser   # <-- ĐỔI thành định danh của bạn (chỉ chữ thường, số, dấu chấm)
+  APP_ID: com.tenban.kibrowser   # <-- ĐỔI thành định danh của bạn (chỉ chữ thường, số, dấu chấm)
   KI_VERSION: 1.0.0
 
 jobs:
@@ -22,6 +22,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Không dùng subosito/flutter-action trên Windows: máy chủ Windows của GitHub
+      # không còn lệnh `unzip` nên action báo lỗi "unzip: command not found".
       - name: Cài Flutter (git clone, không cần unzip)
         shell: pwsh
         run: |
@@ -32,6 +34,7 @@ jobs:
         run: |
           flutter config --no-analytics
           flutter --version
+
       - name: Tạo thư mục nền tảng Windows
         run: flutter create . --org com.tenban --project-name ki_browser --platforms=windows
 
@@ -42,8 +45,20 @@ jobs:
           (Get-Content windows/runner/main.cpp -Raw) -replace 'L"ki_browser"', 'L"KiBrowser"' | Set-Content windows/runner/main.cpp -NoNewline
           (Get-Content windows/runner/Runner.rc -Raw) -replace '"ki_browser"', '"KiBrowser"' | Set-Content windows/runner/Runner.rc -NoNewline
 
+      # Visual Studio 2026 (bản 18) chặn <experimental/coroutine> mà flutter_inappwebview_windows còn dùng.
+      - name: Cho phép thư viện WebView biên dịch với Visual Studio mới
+        shell: pwsh
+        run: |
+          $cm = Get-Content windows/CMakeLists.txt -Raw
+          $cm = $cm -replace '(project\([^)]*\))', ('$1' + "`n" + 'add_compile_definitions(_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)')
+          Set-Content windows/CMakeLists.txt $cm -NoNewline
+          Select-String -Path windows/CMakeLists.txt -Pattern 'project\(|SILENCE'
+
       - run: flutter pub get
-      - run: flutter build windows --release
+      - name: Build ứng dụng Windows
+        env:
+          CL: /D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS
+        run: flutter build windows --release
 
       - name: Tải WebView2 Runtime bản offline (để cài trên máy không có mạng)
         shell: pwsh
@@ -90,7 +105,8 @@ jobs:
           python3 tools/patch_android.py "$APP_ID"
 
       - run: flutter pub get
-      - run: dart run flutter_launcher_icons
+      - name: Tạo icon Android
+        run: dart run flutter_launcher_icons -f icons_android.yaml
 
       - name: Build APK demo (ký bằng khóa debug – chỉ để cài thử)
         run: |
