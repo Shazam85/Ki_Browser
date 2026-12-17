@@ -3,24 +3,28 @@
 Mở: **Cài đặt → Nhập dữ liệu từ trình duyệt khác** (hoặc Menu → *Nhập dữ liệu từ Chrome/Edge*).
 Trên Windows, lần đầu mở Ki, trang thẻ mới cũng hiện thẻ **"Chuyển Yêu thích và mật khẩu sang Ki"**.
 
-| Dữ liệu | Chrome / Edge / Cốc Cốc / Brave / Opera / Vivaldi | Firefox, Safari |
-|---|---|---|
-| Yêu thích (dấu trang) | **Tự động** trên Windows: bấm *Nhập Yêu thích* | Xuất file HTML rồi nhập |
-| Mật khẩu | Xuất file CSV rồi nhập | Firefox: xuất CSV rồi nhập |
-| Lịch sử, cookie, tiện ích | Chưa hỗ trợ | Chưa hỗ trợ |
+| Dữ liệu | Chrome / Edge / Cốc Cốc / Brave / Opera / Vivaldi | Firefox | Safari |
+|---|---|---|---|
+| Yêu thích (dấu trang) | **Tự động** trên Windows | **Tự động** trên Windows | File HTML |
+| Lịch sử duyệt web | **Tự động** trên Windows (3000 trang gần nhất) | **Tự động** trên Windows | – |
+| Mật khẩu | Xuất file CSV rồi nhập | Xuất file CSV rồi nhập | – |
+| Cookie, phiên đăng nhập, tiện ích | Không chuyển (giống Chrome/Edge khi nhập từ trình duyệt khác) | | |
 
 Ki sắp xếp như Edge: dấu trang ở **thanh dấu trang** và ngoài gốc vào **Yêu thích** (hiện trên thanh
 Yêu thích). Mỗi **thư mục** trở thành một **Bộ sưu tập** cùng tên (thư mục con: `Công việc / Học`).
 Trang đã có trong Ki được bỏ qua, nên nhập lại nhiều lần không bị trùng.
 
-## 1. Yêu thích – tự động (Windows)
+## 1. Yêu thích và lịch sử – tự động (Windows)
 
-1. Mở **Nhập dữ liệu từ trình duyệt khác**. Ki liệt kê các trình duyệt và từng hồ sơ người dùng
-   (vd *Google Chrome – Công việc*, *Microsoft Edge – Cá nhân*) kèm số dấu trang.
-2. Bấm **Nhập Yêu thích** ở trình duyệt muốn chuyển (hoặc **Nhập Yêu thích từ tất cả**).
-3. Không cần đóng trình duyệt kia. Mới thêm dấu trang ở trình duyệt cũ thì bấm 🔄 để tìm lại.
+1. Mở **Nhập dữ liệu từ trình duyệt khác**. Ki liệt kê các trình duyệt (Chrome, Edge, Cốc Cốc,
+   Firefox, Brave, Opera, Vivaldi) và từng hồ sơ người dùng, kèm số dấu trang.
+2. Bấm **Nhập…** → chọn **Yêu thích** và/hoặc **Lịch sử duyệt web** → **Nhập**.
+   Hoặc bấm **Nhập Yêu thích và lịch sử từ tất cả**.
+3. Thường không cần đóng trình duyệt kia. Nếu Ki báo *"Trình duyệt đang khóa file dữ liệu"*, hãy đóng
+   trình duyệt đó rồi bấm lại. Mới thêm dấu trang ở trình duyệt cũ thì bấm 🔄 để tìm lại.
 
-Ki chỉ **đọc** file `Bookmarks` trong thư mục hồ sơ, không sửa gì ở trình duyệt cũ.
+Ki chỉ **đọc bản sao** của file dữ liệu (`Bookmarks`, `History`, `places.sqlite`), không sửa gì ở
+trình duyệt cũ.
 
 ## 2. Yêu thích – từ file (mọi trình duyệt, cả điện thoại)
 

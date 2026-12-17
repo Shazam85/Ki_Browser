@@ -255,12 +255,6 @@ const kiSpellJs = r'''(function(){
   window.addEventListener('scroll', closeMenu, true);
 })();''';
 
-final kiSpellScript = UserScript(
-  source: kiSpellJs,
-  injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
-  forMainFrameOnly: true,
-);
-
 /// Cài đặt + từ điển riêng của người dùng.
 class SpellSettings {
   static SharedPreferences? _prefs;

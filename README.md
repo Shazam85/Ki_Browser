@@ -13,6 +13,9 @@ Chrome và Edge, giao diện "khí năng lượng" cam–xanh với linh vật g
 | **Dịch cả trang** sang tiếng Anh / tiếng Việt (Google Dịch) | Chrome |
 | **Nhập dữ liệu**: Yêu thích tự động từ Chrome/Edge/Cốc Cốc/Brave/Opera/Vivaldi (Windows), file HTML (mọi trình duyệt), mật khẩu CSV – xem `HUONG_DAN_NHAP_DU_LIEU.md` | Edge |
 | **Trình quản lý mật khẩu**: lưu, tự điền, đồng bộ mã hóa đầu-cuối, kiểm tra rò rỉ | Chrome / Cốc Cốc |
+| **Đăng nhập Google / Microsoft**: đồng bộ Yêu thích, cài đặt, tab đang mở giữa các thiết bị | Chrome / Edge |
+| **Kiểm tra chính tả tiếng Việt** khi gõ trên Windows (gạch đỏ, chuột phải để sửa) | Cốc Cốc |
+| **Tự cập nhật**: báo và cài bản mới từ GitHub Releases | Chrome / Edge |
 | Kiểm tra chính tả khi gõ (bộ kiểm tra của Windows / bàn phím điện thoại) | Cả hai |
 | Tab **InPrivate** giao diện tím, không lưu lịch sử/cookie | Edge (Ẩn danh của Chrome) |
 | **Bộ sưu tập** (Collections) | Edge |
@@ -107,3 +110,18 @@ Xem **HUONG_DAN_PHAT_HANH.md** để đưa app lên App Store / Google Play và 
 - `assets/icon/` – icon linh vật Kai (PNG 1024, ICO cho Windows).
 
 👉 Người mới bắt đầu: đọc **HUONG_DAN_TUNG_BUOC.md**.
+
+## Phát hành bản mới (cho người phát triển)
+
+1. Sửa dòng `version:` trong `pubspec.yaml` (vd `1.2.0+3`; số sau dấu `+` tự tăng trên GitHub).
+2. Đẩy lên `main`, chờ **Actions → Build Ki** xanh (có bước tự kiểm tra cài đặt, mở web, mật khẩu,
+   nhập dữ liệu, chính tả).
+3. Tạo tag cùng số phiên bản:
+   ```
+   git tag v1.2.0
+   git push origin v1.2.0
+   ```
+4. GitHub tự tạo trang **Releases** kèm `Ki-Setup-1.2.0.exe`, bản portable, APK và `SHA256SUMS.txt`.
+   Ki đã cài trên Windows/Android tự báo **"Đã có Ki 1.2.0"** trong vòng một ngày.
+5. Google Play: tải `Ki-1.2.0-GooglePlay.aab` (chỉ có khi đã thêm khóa ký `KEYSTORE_BASE64`…) lên Play Console.
+   iOS: chạy Codemagic.

@@ -15,7 +15,7 @@ và (nếu bật) 500 trang lịch sử gần nhất.
 **Mật khẩu:** đồng bộ được, mã hóa đầu-cuối bằng "mật khẩu đồng bộ" riêng (xem Phần E).
 
 **Chưa đồng bộ:** cookie/phiên đăng nhập các trang web, tab đang mở.
-Hiện Ki chưa đăng nhập được trên iPhone/iPad (sẽ làm ở bản sau).
+Đăng nhập chạy trên Windows, Android và iPhone/iPad (iPhone cần thêm mã riêng, xem Phần F).
 
 Để nút đăng nhập hoạt động, bạn cần tạo **mã ứng dụng (Client ID)**, miễn phí, chỉ làm
 một lần, rồi dán vào **GitHub Secrets**. Không có mã thì Ki vẫn chạy bình thường, nút đăng
@@ -124,6 +124,20 @@ biểu tượng 🔑 trong ô địa chỉ để chọn. Trang đăng ký: Menu 
 Trên máy, kho mật khẩu được mã hóa AES-256-GCM. Khóa nằm trong kho bảo mật của hệ điều hành
 (Windows DPAPI / Android Keystore). Nếu cài lại Windows mà mất khóa, kho cũ không mở được, nhưng
 bản đồng bộ trên mây vẫn lấy lại được bằng mật khẩu đồng bộ.
+
+## Phần F – iPhone / iPad (khi build bằng Codemagic)
+
+iOS không cho dùng địa chỉ `localhost` như máy tính. Ki dùng cửa sổ đăng nhập an toàn của Apple
+(ASWebAuthenticationSession), nên cần thêm mã riêng cho iOS:
+
+1. **Google:** Google Cloud Console → Clients → **Create client** → Application type **iOS** →
+   Bundle ID: `com.tenban.kibrowser` (giống `BUNDLE_ID` trong `codemagic.yaml`) → Create.
+   Ghi lại **Client ID** (loại iOS không có secret).
+2. **Microsoft:** Entra → App registrations → Ki → **Authentication → Add a platform → iOS / macOS**
+   → Bundle ID `com.tenban.kibrowser` → Configure. Microsoft tự tạo địa chỉ `msauth.com.tenban.kibrowser://auth`.
+3. **Codemagic:** App settings → **Environment variables** → tạo nhóm (group) tên `ki_secrets`, thêm
+   `KI_GOOGLE_IOS_CLIENT_ID` (mã ở bước 1) và `KI_MS_CLIENT_ID` (giống Phần B), tick **Secure**.
+4. Build lại trên Codemagic → TestFlight → thử đăng nhập trên iPhone.
 
 ## Bảo mật
 

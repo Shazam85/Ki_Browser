@@ -104,11 +104,14 @@ const _js = r'''(function(){
   window.addEventListener('flutterInAppWebViewPlatformReady', later);
 })();''';
 
-/// Script của trình quản lý mật khẩu cho một tab (gắn khóa bí mật của tab đó).
-UnmodifiableListView<UserScript> kiPasswordScripts(PasswordBridge bridge) =>
+/// Script của Ki cho một tab: trình quản lý mật khẩu (gắn khóa bí mật của tab) + [extra].
+///
+/// Gộp thành MỘT script vì flutter_inappwebview_windows 0.6 chỉ chạy script "cuối trang"
+/// đầu tiên (các script dùng chung một cờ đã-chạy).
+UnmodifiableListView<UserScript> kiPasswordScripts(PasswordBridge bridge, {String extra = ''}) =>
     UnmodifiableListView<UserScript>([
       UserScript(
-        source: _js.replaceFirst('__KI_KEY__', bridge.key),
+        source: '${_js.replaceFirst('__KI_KEY__', bridge.key)}\n$extra',
         injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
         forMainFrameOnly: true,
       ),

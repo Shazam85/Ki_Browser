@@ -1,4 +1,3 @@
-import 'dart:collection';
 import 'dart:convert';
 import 'dart:io' show Platform;
 import 'dart:math' as math;
@@ -633,11 +632,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
       initialUrlRequest: popup ? null : URLRequest(url: WebUri(t.url!)),
       initialSettings: _settingsFor(t),
       findInteractionController: t.find,
-      initialUserScripts: UnmodifiableListView([
-        ...kiPasswordScripts(_bridgeFor(t)),
-        // Chính tả tiếng Việt: Windows chưa có sẵn; Android/iOS dùng bàn phím của máy.
-        if (!isMobile && SpellSettings.enabled) kiSpellScript,
-      ]),
+      // Chính tả tiếng Việt: Windows chưa có sẵn; Android/iOS dùng bàn phím của máy.
+      initialUserScripts: kiPasswordScripts(_bridgeFor(t),
+          extra: !isMobile && SpellSettings.enabled ? kiSpellJs : ''),
       onWebViewCreated: (c) {
         t.controller = c;
         _bridgeFor(t).attach(c);

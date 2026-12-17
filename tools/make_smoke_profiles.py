@@ -54,4 +54,4 @@ db.executemany("INSERT INTO moz_bookmarks(id, type, fk, parent, position, title,
     (5, 1, 2, 3, 0, "Firefox 2", now_us, "kibookmark02"),
 ])
 db.commit(); db.close()
-print("Đã tạo hồ sơ thử:", cc, ff)
+print("Smoke profiles created")
