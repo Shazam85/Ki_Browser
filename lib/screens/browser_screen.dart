@@ -14,6 +14,7 @@ import '../models.dart';
 import '../passwords/vault.dart';
 import '../passwords/web_integration.dart';
 import '../platform/webview_env.dart';
+import '../services/updater.dart';
 import '../theme.dart';
 import '../widgets/account_panel.dart';
 import '../widgets/ki_progress_bar.dart';
@@ -330,6 +331,45 @@ class _BrowserScreenState extends State<BrowserScreen> {
     }
     _toast('Đã điền mật khẩu mạnh và sao chép vào bộ nhớ tạm');
   }
+
+  /// Thanh "Đã có Ki x.y.z" (giống Edge báo cập nhật).
+  Widget _updateBar(ColorScheme scheme) => ListenableBuilder(
+        listenable: kiUpdater,
+        builder: (context, _) {
+          final u = kiUpdater.available;
+          if (u == null) return const SizedBox.shrink();
+          final p = kiUpdater.progress;
+          return Material(
+            color: scheme.tertiaryContainer,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Row(children: [
+                const Icon(Icons.system_update_alt, color: KiColors.orange),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    kiUpdater.error ??
+                        (p != null
+                            ? 'Đang tải Ki ${u.version}… ${(p * 100).round()}%'
+                            : 'Đã có Ki ${u.version}. Cập nhật để có tính năng và bản vá bảo mật mới.'),
+                  ),
+                ),
+                if (p != null)
+                  SizedBox(width: 120, child: LinearProgressIndicator(value: p))
+                else ...[
+                  TextButton(
+                    onPressed: () => launchUrl(Uri.parse(u.pageUrl),
+                        mode: LaunchMode.externalApplication),
+                    child: const Text('Có gì mới'),
+                  ),
+                  TextButton(onPressed: kiUpdater.skip, child: const Text('Bỏ qua bản này')),
+                  FilledButton(onPressed: kiUpdater.install, child: const Text('Cập nhật')),
+                ],
+              ]),
+            ),
+          );
+        },
+      );
 
   Widget _saveBar(PendingSave p, ColorScheme scheme) {
     final host = Uri.tryParse(p.origin)?.host ?? p.origin;
@@ -782,6 +822,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
     return Column(children: [
       if (banner != null) banner,
       _mobileTopBar(tab, scheme),
+      _updateBar(scheme),
       if (_pendingSave?.tabId == tab.id) _saveBar(_pendingSave!, scheme),
       if (tab.url != null && tab.progress < 1) KiProgressBar(progress: tab.progress),
       if (_finding && tab.url != null) _findBar(tab),
@@ -795,6 +836,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
     return Column(children: [
       _tabStrip(tab, scheme),
       _desktopToolbar(tab, scheme),
+      _updateBar(scheme),
       if (_pendingSave?.tabId == tab.id) _saveBar(_pendingSave!, scheme),
       if (s.showFavoritesBar && s.bookmarks.isNotEmpty && !tab.incognito) _favoritesBar(scheme),
       if (banner != null) banner,

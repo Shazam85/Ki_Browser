@@ -9,6 +9,7 @@ import 'passwords/vault.dart';
 import 'platform/webview_env.dart';
 import 'screens/browser_screen.dart';
 import 'services/auth.dart';
+import 'services/updater.dart';
 import 'services/sync.dart';
 import 'theme.dart';
 
@@ -60,6 +61,8 @@ Future<void> main(List<String> args) async {
     state.newTab(url: state.resolveInput(urls.first));
   }
   runApp(KiBrowserApp(state: state));
+  // Kiểm tra bản mới sau khi đã mở xong, không làm chậm lúc khởi động.
+  Future<void>.delayed(const Duration(seconds: 8), () => kiUpdater.check());
 }
 
 class KiBrowserApp extends StatelessWidget {

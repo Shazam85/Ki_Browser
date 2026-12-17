@@ -27,6 +27,35 @@ for name in ("build.gradle.kts", "build.gradle"):
                      f'applicationId = "{app_id}"' if name.endswith("kts") else f'applicationId "{app_id}"',
                      src, count=1)
         g.write_text(src, encoding="utf-8")
+# Ký bản phát hành bằng khóa của bạn khi có android/key.properties (tạo từ GitHub Secrets).
+key_props = root.parent / "key.properties"
+kts = root / "build.gradle.kts"
+if key_props.exists() and kts.exists():
+    src = kts.read_text(encoding="utf-8")
+    if "keystoreProperties" not in src:
+        src = "import java.io.FileInputStream\nimport java.util.Properties\n\n" + src
+        src = re.sub(r"(plugins\s*\{.*?\n\})", r"""\1
+
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+}""", src, count=1, flags=re.S)
+        src = re.sub(r"(\n\s*buildTypes\s*\{)", r"""
+    signingConfigs {
+        create("release") {
+            keyAlias = keystoreProperties["keyAlias"] as String
+            keyPassword = keystoreProperties["keyPassword"] as String
+            storeFile = file(keystoreProperties["storeFile"] as String)
+            storePassword = keystoreProperties["storePassword"] as String
+        }
+    }
+\1""", src, count=1)
+        src = src.replace('signingConfig = signingConfigs.getByName("debug")',
+                          'signingConfig = signingConfigs.getByName("release")')
+        kts.write_text(src, encoding="utf-8")
+        print("Ký bản phát hành: bật")
+
 # local_auth (xác minh vân tay / khóa màn hình trước khi xem mật khẩu) cần FragmentActivity.
 for act in list((root / "src" / "main").rglob("MainActivity.kt")) + list((root / "src" / "main").rglob("MainActivity.java")):
     code = act.read_text(encoding="utf-8")

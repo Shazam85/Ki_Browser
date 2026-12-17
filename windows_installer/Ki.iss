@@ -17,6 +17,10 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher=Ki
+VersionInfoVersion={#MyAppVersion}
+VersionInfoProductName={#MyAppName}
+VersionInfoDescription=Ki – trình duyệt
+CloseApplications=yes
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
@@ -56,6 +60,8 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExe}"; Tasks: deskto
 Filename: "{tmp}\MicrosoftEdgeWebView2RuntimeInstallerX64.exe"; Parameters: "/silent /install"; StatusMsg: "Installing Microsoft Edge WebView2 Runtime..."; Check: NeedsWebView2; Flags: waituntilterminated
 #endif
 Filename: "{app}\{#MyAppExe}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
+; Cập nhật từ bên trong Ki (cài im lặng): mở lại Ki bằng tài khoản người dùng, không phải quyền admin.
+Filename: "{app}\{#MyAppExe}"; Flags: nowait runasoriginaluser; Check: IsAutoUpdate
 
 [Code]
 const
@@ -66,6 +72,11 @@ var
   V: String;
 begin
   Result := RegQueryStringValue(Root, Key, 'pv', V) and (V <> '') and (V <> '0.0.0.0');
+end;
+
+function IsAutoUpdate: Boolean;
+begin
+  Result := WizardSilent and (Pos('/KIUPDATE', Uppercase(GetCmdTail)) > 0);
 end;
 
 { WebView2 có sẵn trên Windows 11 và hầu hết Windows 10 đã cập nhật }

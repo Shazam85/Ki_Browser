@@ -7,7 +7,9 @@ import '../widgets/account_panel.dart';
 import 'import_screen.dart';
 import 'passwords_screen.dart';
 import '../widgets/sidebar.dart';
+import '../services/updater.dart';
 import '../theme.dart';
+import '../version.dart';
 import '../widgets/ki_mascot.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -194,13 +196,31 @@ class SettingsScreen extends StatelessWidget {
             },
           ),
           const _Header('Giới thiệu'),
+          if (Updater.enabled)
+            ListenableBuilder(
+              listenable: kiUpdater,
+              builder: (context, _) => ListTile(
+                leading: const Icon(Icons.system_update_alt),
+                title: Text('Phiên bản $kiVersion'),
+                subtitle: Text(kiUpdater.available == null
+                    ? 'Bấm để kiểm tra bản mới'
+                    : 'Đã có bản ${kiUpdater.available!.version} – xem thanh thông báo phía trên'),
+                onTap: () async {
+                  await kiUpdater.check(force: true);
+                  if (context.mounted && kiUpdater.available == null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Bạn đang dùng bản Ki mới nhất')));
+                  }
+                },
+              ),
+            ),
           ListTile(
             leading: const Icon(Icons.info_outline),
             title: const Text('Về Ki & giấy phép mã nguồn mở'),
             onTap: () => showAboutDialog(
               context: context,
               applicationName: 'Ki',
-              applicationVersion: '1.0.0',
+              applicationVersion: kiVersion,
               applicationIcon: const KiMascot(size: 56),
               applicationLegalese:
                   'Nhân vật "Kai" là linh vật gốc của trình duyệt Ki.\n'
