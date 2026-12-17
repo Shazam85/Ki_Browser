@@ -10,6 +10,7 @@ import 'platform/webview_env.dart';
 import 'screens/browser_screen.dart';
 import 'services/auth.dart';
 import 'services/updater.dart';
+import 'spell/spell_js.dart';
 import 'services/sync.dart';
 import 'theme.dart';
 
@@ -29,16 +30,24 @@ Future<void> main(List<String> args) async {
   if (Platform.environment['KI_SMOKE_FILE'] != null) {
     try {
       final profiles = BrowserImport.detect();
-      var n = 0;
+      var n = 0, h = 0;
+      final errors = <String>[];
       for (final p in profiles) {
-        final r = state.importBookmarks(BrowserImport.readProfile(p));
-        n += r.favorites + r.inCollections;
+        try {
+          final r = state.importBookmarks(await BrowserImport.readBookmarks(p));
+          n += r.favorites + r.inCollections;
+          h += state.importHistory(await BrowserImport.readHistory(p));
+        } catch (e) {
+          errors.add('${p.browser}: $e');
+        }
       }
-      SmokeTest.importResult = 'profiles=${profiles.length},items=$n';
+      SmokeTest.importResult = 'profiles=${profiles.length},items=$n,history=$h'
+          '${errors.isEmpty ? '' : ',errors=${errors.join(';')}'}';
     } catch (e) {
       SmokeTest.importResult = 'error:$e';
     }
   }
+  await SpellSettings.load();
   kiAuth = AuthService();
   await kiAuth.load();
   kiSync = SyncService(kiAuth, state);

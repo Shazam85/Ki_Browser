@@ -9,7 +9,10 @@ info = plistlib.loads(p.read_bytes())
 info["CFBundleDisplayName"] = "Ki"
 info["NSAppTransportSecurity"] = {"NSAllowsArbitraryLoadsInWebContent": True}
 info["LSApplicationQueriesSchemes"] = ["tel", "mailto", "zalo", "momo", "https"]
-info["ITSAppUsesNonExemptEncryption"] = False  # chỉ dùng HTTPS chuẩn -> khỏi hỏi về mã hóa
+# Mã hóa chỉ dùng cho HTTPS và để bảo vệ mật khẩu của chính người dùng (được miễn khai báo).
+info["ITSAppUsesNonExemptEncryption"] = False
+# Bắt buộc khi dùng Face ID (xác minh trước khi xem mật khẩu) – thiếu dòng này app sẽ bị đóng.
+info["NSFaceIDUsageDescription"] = "Ki dùng Face ID để xác minh bạn trước khi hiện hoặc sao chép mật khẩu đã lưu."
 p.write_bytes(plistlib.dumps(info))
 
 pbx = ios / "Runner.xcodeproj" / "project.pbxproj"
@@ -17,12 +20,12 @@ src = pbx.read_text(encoding="utf-8")
 ids = re.findall(r"PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);", src)
 main = next(i for i in ids if not i.endswith("RunnerTests"))
 src = src.replace(main, bundle_id)
-src = re.sub(r"IPHONEOS_DEPLOYMENT_TARGET = [\d.]+;", "IPHONEOS_DEPLOYMENT_TARGET = 13.0;", src)
+src = re.sub(r"IPHONEOS_DEPLOYMENT_TARGET = [\d.]+;", "IPHONEOS_DEPLOYMENT_TARGET = 15.0;", src)
 pbx.write_text(src, encoding="utf-8")
 
 podfile = ios / "Podfile"
 if podfile.exists():
     pf = podfile.read_text(encoding="utf-8")
-    pf = re.sub(r"#?\s*platform :ios, '[\d.]+'", "platform :ios, '13.0'", pf, count=1)
+    pf = re.sub(r"#?\s*platform :ios, '[\d.]+'", "platform :ios, '15.0'", pf, count=1)
     podfile.write_text(pf, encoding="utf-8")
 print("iOS OK ->", bundle_id)

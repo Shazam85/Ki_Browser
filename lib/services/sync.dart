@@ -210,7 +210,9 @@ class SyncService extends ChangeNotifier {
         }
       }
       final remoteStamp = remote?['updatedAt'] as String?;
-      var push = dirty || remote == null;
+      if (remote != null) state.readRemoteDevices(remote);
+      // Tab đang mở thay đổi liên tục nên không đẩy ngay; chỉ gửi kèm khi đồng bộ định kỳ.
+      var push = dirty || remote == null || state.tabsChangedSinceSync;
 
       if (remote != null && remoteStamp != lastSeen) {
         // Máy khác đã cập nhật.

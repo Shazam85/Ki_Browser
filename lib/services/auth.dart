@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Nhà cung cấp tài khoản.
@@ -26,13 +27,23 @@ class OAuthConfig {
   static const googleClientSecret = String.fromEnvironment('KI_GOOGLE_CLIENT_SECRET');
   static const microsoftClientId = String.fromEnvironment('KI_MS_CLIENT_ID');
 
+  /// iPhone/iPad: Google cấp riêng mã ứng dụng loại "iOS" (không có secret).
+  static const googleIosClientId = String.fromEnvironment('KI_GOOGLE_IOS_CLIENT_ID');
+
+  /// Bundle ID của app iOS (dùng cho địa chỉ quay về msauth.<bundle>://auth của Microsoft).
+  static const iosBundleId =
+      String.fromEnvironment('KI_IOS_BUNDLE_ID', defaultValue: 'com.tenban.kibrowser');
+
+  static String get googleId => Platform.isIOS ? googleIosClientId : googleClientId;
+
   static bool configured(AuthProvider p) => switch (p) {
-        AuthProvider.google => googleClientId.isNotEmpty,
+        AuthProvider.google => googleId.isNotEmpty,
         AuthProvider.microsoft => microsoftClientId.isNotEmpty,
       };
 
-  /// iOS tạm dừng app khi chuyển sang trình duyệt nên không nhận được mã qua localhost.
-  static bool get platformSupported => !Platform.isIOS;
+  /// iOS dùng ASWebAuthenticationSession (cửa sổ đăng nhập an toàn của Apple),
+  /// các nền tảng khác dùng trình duyệt hệ thống + địa chỉ loopback.
+  static bool get platformSupported => true;
 }
 
 class Account {
@@ -106,6 +117,7 @@ class AuthService extends ChangeNotifier {
       throw AuthException('Đăng nhập trên iPhone/iPad sẽ có ở bản sau.');
     }
     await _pending?.close(force: true);
+    if (Platform.isIOS) return _signInIOS(p);
 
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     _pending = server;
@@ -197,6 +209,72 @@ class AuthService extends ChangeNotifier {
     }
   }
 
+  /// iPhone/iPad: ASWebAuthenticationSession. Địa chỉ quay về:
+  /// - Google:    com.googleusercontent.apps.<mã>:/oauthredirect
+  /// - Microsoft: msauth.<bundle id>://auth
+  Future<Account> _signInIOS(AuthProvider p) async {
+    final verifier = _randomString(64);
+    final challenge = base64UrlEncode(sha256.convert(ascii.encode(verifier)).bytes)
+        .replaceAll('=', '');
+    final state = _randomString(24);
+    late final String scheme, redirect;
+    late final Uri authUrl;
+    if (p == AuthProvider.google) {
+      final prefix = OAuthConfig.googleIosClientId.replaceAll('.apps.googleusercontent.com', '');
+      scheme = 'com.googleusercontent.apps.$prefix';
+      redirect = '$scheme:/oauthredirect';
+      authUrl = Uri.https('accounts.google.com', '/o/oauth2/v2/auth', {
+        'client_id': OAuthConfig.googleIosClientId,
+        'redirect_uri': redirect,
+        'response_type': 'code',
+        'scope': _scopesGoogle,
+        'code_challenge': challenge,
+        'code_challenge_method': 'S256',
+        'state': state,
+        'access_type': 'offline',
+        'prompt': 'consent select_account',
+      });
+    } else {
+      scheme = 'msauth.${OAuthConfig.iosBundleId}';
+      redirect = '$scheme://auth';
+      authUrl = Uri.https('login.microsoftonline.com', '/common/oauth2/v2.0/authorize', {
+        'client_id': OAuthConfig.microsoftClientId,
+        'redirect_uri': redirect,
+        'response_type': 'code',
+        'response_mode': 'query',
+        'scope': _scopesMs,
+        'code_challenge': challenge,
+        'code_challenge_method': 'S256',
+        'state': state,
+        'prompt': 'select_account',
+      });
+    }
+    final String result;
+    try {
+      result = await FlutterWebAuth2.authenticate(url: authUrl.toString(), callbackUrlScheme: scheme);
+    } catch (e) {
+      throw AuthException('Đăng nhập bị hủy hoặc lỗi: $e');
+    }
+    final q = Uri.parse(result).queryParameters;
+    if (q['error'] != null) {
+      throw AuthException('Đăng nhập bị hủy hoặc lỗi: ${q['error_description'] ?? q['error']}');
+    }
+    if (q['state'] != state || q['code'] == null) {
+      throw AuthException('Phản hồi đăng nhập không hợp lệ.');
+    }
+    final tok = await _tokenRequest(p, {
+      'grant_type': 'authorization_code',
+      'code': q['code']!,
+      'redirect_uri': redirect,
+      'code_verifier': verifier,
+    });
+    _saveTokens(tok);
+    account = await _fetchProfile(p);
+    await _store.write(key: 'ki_account', value: jsonEncode(account!.toJson()));
+    notifyListeners();
+    return account!;
+  }
+
   Future<void> signOut() async {
     account = null;
     _accessToken = null;
@@ -239,10 +317,9 @@ class AuthService extends ChangeNotifier {
         : Uri.https('login.microsoftonline.com', '/common/oauth2/v2.0/token');
     final form = {
       ...body,
-      'client_id': p == AuthProvider.google
-          ? OAuthConfig.googleClientId
-          : OAuthConfig.microsoftClientId,
-      if (p == AuthProvider.google && OAuthConfig.googleClientSecret.isNotEmpty)
+      'client_id': p == AuthProvider.google ? OAuthConfig.googleId : OAuthConfig.microsoftClientId,
+      // Mã loại iOS không có secret; mã "Ứng dụng máy tính" (Windows/Android) có.
+      if (p == AuthProvider.google && !Platform.isIOS && OAuthConfig.googleClientSecret.isNotEmpty)
         'client_secret': OAuthConfig.googleClientSecret,
     };
     final r = await Http.send('POST', url,

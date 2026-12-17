@@ -211,7 +211,7 @@ class BrowserState extends ChangeNotifier {
     if (t.incognito || !url.startsWith('http')) return; // InPrivate: không lưu
     if (history.isNotEmpty && history.first.url == url) history.removeAt(0);
     history.insert(0, SavedPage(title: title, url: url));
-    if (history.length > 1000) history.removeRange(1000, history.length);
+    if (history.length > maxHistory) history.removeRange(maxHistory, history.length);
     _saveList('history', history);
     if (syncHistory) _dirty();
   }
@@ -384,6 +384,81 @@ class BrowserState extends ChangeNotifier {
     return (favorites: fav, inCollections: inCol, collections: touched.length);
   }
 
+  static const maxHistory = 3000;
+
+  // ------------------------------------------- tab từ thiết bị khác
+  /// Tab đang mở của các thiết bị khác cùng tài khoản: id -> {n: tên, t: thời gian, tabs}.
+  final Map<String, Map<String, dynamic>> remoteDevices = {};
+  String? _deviceId;
+  String _lastTabsSent = '';
+
+  String get deviceId {
+    var id = _deviceId ?? _prefs?.getString('device_id');
+    if (id == null) {
+      id = '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}'
+          '${Object().hashCode.toRadixString(36)}';
+      _prefs?.setString('device_id', id);
+    }
+    return _deviceId = id;
+  }
+
+  static String get deviceName {
+    final os = Platform.isWindows
+        ? 'Windows'
+        : Platform.isAndroid
+            ? 'Android'
+            : Platform.isIOS
+                ? 'iPhone/iPad'
+                : Platform.operatingSystem;
+    try {
+      return '$os – ${Platform.localHostname}';
+    } catch (_) {
+      return os;
+    }
+  }
+
+  List<Map<String, String>> get _openTabsForSync => [
+        for (final t in tabs)
+          if (t.url != null && t.url!.startsWith('http')) {'t': t.title, 'u': t.url!},
+      ];
+
+  /// Tab của máy này đã đổi so với lần đồng bộ trước?
+  bool get tabsChangedSinceSync => jsonEncode(_openTabsForSync) != _lastTabsSent;
+
+  /// Đọc danh sách thiết bị trong file đồng bộ (gọi mỗi lần đồng bộ).
+  void readRemoteDevices(Map<String, dynamic> remote) {
+    final d = remote['devices'];
+    remoteDevices.clear();
+    if (d is Map) {
+      final cutoff = DateTime.now().subtract(const Duration(days: 30)).millisecondsSinceEpoch;
+      d.forEach((k, v) {
+        if (k != deviceId && v is Map<String, dynamic> && ((v['t'] as num?) ?? 0) > cutoff) {
+          remoteDevices['$k'] = v;
+        }
+      });
+    }
+    notifyListeners();
+  }
+
+  /// Nhập lịch sử từ trình duyệt khác; gộp với lịch sử của Ki theo thời gian.
+  /// Trả về số trang mới.
+  int importHistory(List<ImportedVisit> visits) {
+    final known = {for (final h in history) h.url};
+    var added = 0;
+    for (final v in visits) {
+      if (known.add(v.url)) {
+        history.add(SavedPage(title: v.title.isEmpty ? v.url : v.title, url: v.url, time: v.time));
+        added++;
+      }
+    }
+    history.sort((a, b) => b.time.compareTo(a.time));
+    if (history.length > maxHistory) history.removeRange(maxHistory, history.length);
+    _saveList('history', history);
+    if (syncHistory) _dirty();
+    notifyListeners();
+    return added;
+  }
+
   /// HTML dấu trang của Ki (Yêu thích + Bộ sưu tập) để nhập vào trình duyệt khác.
   String exportBookmarksHtml() => BrowserImport.exportNetscapeHtml(
         [for (final b in bookmarks) (title: b.title, url: b.url, time: b.time)],
@@ -421,7 +496,21 @@ class BrowserState extends ChangeNotifier {
           for (final e in collections.entries) e.key: [for (final p in e.value) p.toJson()]
         },
         if (syncHistory) 'history': [for (final h in history.take(500)) h.toJson()],
+        'devices': {
+          ...remoteDevices,
+          deviceId: {
+            'n': deviceName,
+            't': DateTime.now().millisecondsSinceEpoch,
+            'tabs': _markTabsSent(),
+          },
+        },
       };
+
+  List<Map<String, String>> _markTabsSent() {
+    final t = _openTabsForSync;
+    _lastTabsSent = jsonEncode(t);
+    return t;
+  }
 
   /// Nhận dữ liệu từ máy khác. [merge] = máy này cũng có thay đổi chưa đẩy lên:
   /// danh sách được cộng dồn; [keepLocalSettings] giữ cài đặt của máy này.

@@ -1,5 +1,6 @@
 import 'dart:collection';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
@@ -12,6 +13,9 @@ import 'vault.dart';
 ///   đã lưu cho đúng trang này không rồi tự điền.
 const _js = r'''(function(){
   if (window.__kiPw) return; window.__kiPw = true;
+  // Khóa bí mật của tab, chỉ script của Ki ở khung chính biết: iframe (quảng cáo của bên
+  // thứ ba...) không thể xin mật khẩu từ Ki.
+  var KEY = '__KI_KEY__';
   var H = function(){ return window.flutter_inappwebview; };
   function vis(e){ return !!(e && (e.offsetWidth || e.offsetHeight || e.getClientRects().length)); }
   function pwFields(){ return Array.prototype.filter.call(document.querySelectorAll('input[type=password]'), vis); }
@@ -32,7 +36,7 @@ const _js = r'''(function(){
     return document.querySelector('input[autocomplete~=username], input[type=email], input[name*=user i], input[name*=email i], input[name*=login i], input[id*=user i], input[id*=email i], input[id*=login i], input[id=identifierId]');
   }
   var lastUser = '', sentAt = 0;
-  function send(name, data){ try { H().callHandler(name, data); } catch(e) {} }
+  function send(name, data){ data.k = KEY; try { H().callHandler(name, data); } catch(e) {} }
   function capture(){
     var pws = pwFields().filter(function(p){ return p.value; });
     if (!pws.length) {
@@ -89,7 +93,7 @@ const _js = r'''(function(){
     lastN = n;
     if (!n) return;
     try {
-      H().callHandler('kiPwFill', {origin: location.origin}).then(function(c){
+      H().callHandler('kiPwFill', {k: KEY}).then(function(c){
         if (c && c.u !== undefined) window.__kiFill(c.u, c.p, false);
       });
     } catch(e) { lastN = 0; }
@@ -100,13 +104,15 @@ const _js = r'''(function(){
   window.addEventListener('flutterInAppWebViewPlatformReady', later);
 })();''';
 
-final kiPasswordScripts = UnmodifiableListView<UserScript>([
-  UserScript(
-    source: _js,
-    injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
-    forMainFrameOnly: true,
-  ),
-]);
+/// Script của trình quản lý mật khẩu cho một tab (gắn khóa bí mật của tab đó).
+UnmodifiableListView<UserScript> kiPasswordScripts(PasswordBridge bridge) =>
+    UnmodifiableListView<UserScript>([
+      UserScript(
+        source: _js.replaceFirst('__KI_KEY__', bridge.key),
+        injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
+        forMainFrameOnly: true,
+      ),
+    ]);
 
 /// Yêu cầu lưu đang chờ người dùng trả lời (thanh "Lưu mật khẩu?").
 class PendingSave {
@@ -120,9 +126,14 @@ class PendingSave {
 
 /// Gắn trình quản lý mật khẩu vào một WebView.
 class PasswordBridge {
-  PasswordBridge({required this.tabId, required this.onAskSave});
+  PasswordBridge({required this.tabId, required this.onAskSave})
+      : key = List.generate(24, (_) => _rnd.nextInt(16).toRadixString(16)).join();
 
+  static final _rnd = Random.secure();
   final String tabId;
+
+  /// Khóa bí mật của tab (xem script ở trên).
+  final String key;
   final void Function(PendingSave) onAskSave;
   String _pendingUser = '';
   String _pendingUserOrigin = '';
@@ -133,21 +144,38 @@ class PasswordBridge {
       origin.startsWith('http://localhost') ||
       origin.startsWith('http://127.0.0.1');
 
+  /// Đối số từ JavaScript nếu đúng khóa bí mật, ngược lại null (bỏ qua lời gọi).
+  Map? _args(List<dynamic> args) {
+    final m = args.isNotEmpty && args.first is Map ? args.first as Map : null;
+    return m != null && m['k'] == key ? m : null;
+  }
+
+  /// Origin THẬT của trang (lấy từ WebView), không tin giá trị do trang gửi lên.
+  static Future<String> _origin(InAppWebViewController c) async {
+    try {
+      return originOf('${await c.getUrl()}') ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
   void attach(InAppWebViewController c) {
     c.addJavaScriptHandler(
       handlerName: 'kiPwUser',
-      callback: (args) {
-        final m = args.isNotEmpty && args.first is Map ? args.first as Map : const {};
+      callback: (args) async {
+        final m = _args(args);
+        if (m == null) return null;
         _pendingUser = '${m['username'] ?? ''}';
-        _pendingUserOrigin = '${m['origin'] ?? ''}';
+        _pendingUserOrigin = await _origin(c);
         return null;
       },
     );
     c.addJavaScriptHandler(
       handlerName: 'kiPwCapture',
-      callback: (args) {
-        final m = args.isNotEmpty && args.first is Map ? args.first as Map : const {};
-        final origin = '${m['origin'] ?? ''}';
+      callback: (args) async {
+        final m = _args(args);
+        if (m == null) return null;
+        final origin = await _origin(c);
         var user = '${m['username'] ?? ''}';
         final pass = '${m['password'] ?? ''}';
         if (pass.isEmpty || !_allowed(origin) || !kiVault.offerToSave) return null;
@@ -171,9 +199,9 @@ class PasswordBridge {
     );
     c.addJavaScriptHandler(
       handlerName: 'kiPwFill',
-      callback: (args) {
-        final m = args.isNotEmpty && args.first is Map ? args.first as Map : const {};
-        final origin = '${m['origin'] ?? ''}';
+      callback: (args) async {
+        if (_args(args) == null) return null;
+        final origin = await _origin(c);
         if (!kiVault.autoFill || !_allowed(origin)) return null;
         final list = kiVault.forOrigin(origin);
         if (list.isEmpty) return null;

@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io' show Platform;
 import 'dart:math' as math;
@@ -15,6 +16,7 @@ import '../passwords/vault.dart';
 import '../passwords/web_integration.dart';
 import '../platform/webview_env.dart';
 import '../services/updater.dart';
+import '../spell/spell_js.dart';
 import '../theme.dart';
 import '../widgets/account_panel.dart';
 import '../widgets/ki_progress_bar.dart';
@@ -71,6 +73,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   bool _finding = false;
   bool _speaking = false;
   PendingSave? _pendingSave;
+  final Map<String, PasswordBridge> _bridges = {};
 
   // Giữ nguyên WebView của từng tab khi giao diện đổi bố cục (rộng/hẹp).
   final Map<String, GlobalKey> _tabKeys = {};
@@ -300,6 +303,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
   void _openPasswords() => Navigator.of(context)
       .push(MaterialPageRoute(builder: (_) => const PasswordsScreen()));
 
+  PasswordBridge _bridgeFor(BrowserTab t) =>
+      _bridges.putIfAbsent(t.id, () => PasswordBridge(tabId: t.id, onAskSave: _askSave));
+
   void _askSave(PendingSave p) {
     if (mounted) setState(() => _pendingSave = p);
   }
@@ -507,6 +513,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
       _MenuItem(Icons.bookmarks_outlined, 'Yêu thích', () => _openLibrary(0)),
       _MenuItem(Icons.history, 'Lịch sử', () => _openLibrary(1), 'Ctrl+H'),
       _MenuItem(Icons.collections_bookmark_outlined, 'Bộ sưu tập', () => _openLibrary(2)),
+      _MenuItem(Icons.devices_other, 'Tab từ\nthiết bị khác', () => _openLibrary(3)),
       _MenuItem(Icons.library_add_outlined, 'Thêm vào\nbộ sưu tập',
           onPage ? () => _addToCollection(t) : null),
       _MenuItem(Icons.translate, 'Dịch trang\nsang tiếng Anh', () => _translatePage(t, 'en')),
@@ -626,10 +633,15 @@ class _BrowserScreenState extends State<BrowserScreen> {
       initialUrlRequest: popup ? null : URLRequest(url: WebUri(t.url!)),
       initialSettings: _settingsFor(t),
       findInteractionController: t.find,
-      initialUserScripts: kiPasswordScripts,
+      initialUserScripts: UnmodifiableListView([
+        ...kiPasswordScripts(_bridgeFor(t)),
+        // Chính tả tiếng Việt: Windows chưa có sẵn; Android/iOS dùng bàn phím của máy.
+        if (!isMobile && SpellSettings.enabled) kiSpellScript,
+      ]),
       onWebViewCreated: (c) {
         t.controller = c;
-        PasswordBridge(tabId: t.id, onAskSave: _askSave).attach(c);
+        _bridgeFor(t).attach(c);
+        if (!isMobile) SpellSettings.attach(c);
         t.windowId = null; // chỉ dùng một lần lúc tạo
       },
       onLoadStart: (c, url) {

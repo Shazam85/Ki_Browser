@@ -13,7 +13,7 @@ class LibraryScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 3,
+      length: 4,
       initialIndex: initialTab,
       child: Scaffold(
         appBar: AppBar(
@@ -24,6 +24,7 @@ class LibraryScreen extends StatelessWidget {
               Tab(icon: Icon(Icons.star_border), text: 'Yêu thích'),
               Tab(icon: Icon(Icons.history), text: 'Lịch sử'),
               Tab(icon: Icon(Icons.collections_bookmark_outlined), text: 'Bộ sưu tập'),
+              Tab(icon: Icon(Icons.devices_other), text: 'Thiết bị khác'),
             ],
           ),
         ),
@@ -42,6 +43,7 @@ class LibraryScreen extends StatelessWidget {
               showTime: true,
             ),
             _Collections(state: state),
+            _OtherDevices(state: state),
           ]),
         ),
       ),
@@ -145,5 +147,60 @@ class _Collections extends StatelessWidget {
           ],
         ),
     ]);
+  }
+}
+
+
+/// "Tab từ thiết bị khác" (giống Chrome): tab đang mở trên máy khác cùng tài khoản.
+class _OtherDevices extends StatelessWidget {
+  const _OtherDevices({required this.state});
+  final BrowserState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final devices = state.remoteDevices.entries.toList()
+      ..sort((a, b) => ((b.value['t'] as num?) ?? 0).compareTo((a.value['t'] as num?) ?? 0));
+    if (devices.isEmpty) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text(
+            'Đăng nhập cùng tài khoản Google/Microsoft trên máy khác để thấy các tab đang mở ở đó.\n'
+            'Tab được cập nhật mỗi khi Ki đồng bộ (khoảng 10 phút một lần).',
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+    }
+    return ListView(children: [
+      for (final d in devices) ...[
+        ListTile(
+          leading: Icon(
+            '${d.value['n']}'.startsWith('Windows') ? Icons.laptop_windows : Icons.phone_android,
+            color: KiColors.orange,
+          ),
+          title: Text('${d.value['n'] ?? 'Thiết bị'}', style: const TextStyle(fontWeight: FontWeight.bold)),
+          subtitle: Text('Cập nhật ${_when((d.value['t'] as num?)?.toInt() ?? 0)}'),
+        ),
+        for (final t in (d.value['tabs'] as List? ?? const []))
+          if (t is Map)
+            ListTile(
+              dense: true,
+              contentPadding: const EdgeInsets.only(left: 56, right: 16),
+              title: Text('${t['t'] ?? t['u']}', maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: Text('${t['u']}', maxLines: 1, overflow: TextOverflow.ellipsis),
+              onTap: () => Navigator.of(context).pop('${t['u']}'),
+            ),
+        const Divider(),
+      ],
+    ]);
+  }
+
+  static String _when(int ms) {
+    final d = DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(ms));
+    if (d.inMinutes < 1) return 'vừa xong';
+    if (d.inHours < 1) return '${d.inMinutes} phút trước';
+    if (d.inDays < 1) return '${d.inHours} giờ trước';
+    return '${d.inDays} ngày trước';
   }
 }

@@ -16,7 +16,10 @@ workflows:
         bundle_identifier: com.tenban.kibrowser   # <-- ĐỔI giống BUNDLE_ID
       vars:
         BUNDLE_ID: com.tenban.kibrowser           # <-- ĐỔI
-        KI_VERSION: 1.0.0
+        # Mã đăng nhập: Codemagic -> App settings -> Environment variables (nhóm "ki_secrets"):
+        #   KI_GOOGLE_IOS_CLIENT_ID, KI_MS_CLIENT_ID  (xem HUONG_DAN_DANG_NHAP.md, phần iPhone)
+      groups:
+        - ki_secrets
       flutter: stable
       xcode: latest
       cocoapods: default
@@ -33,8 +36,13 @@ workflows:
         script: xcode-project use-profiles
       - name: Build IPA
         script: |
+          KI_VERSION=$(grep -m1 '^version:' pubspec.yaml | sed -E 's/version:[[:space:]]*([0-9.]+).*/\1/')
           flutter build ipa --release \
             --build-name "$KI_VERSION" \
+            --dart-define=KI_VERSION="$KI_VERSION" --dart-define=KI_CHANNEL=store \
+            --dart-define=KI_IOS_BUNDLE_ID="$BUNDLE_ID" \
+            --dart-define=KI_GOOGLE_IOS_CLIENT_ID="$KI_GOOGLE_IOS_CLIENT_ID" \
+            --dart-define=KI_MS_CLIENT_ID="$KI_MS_CLIENT_ID" \
             --build-number "$BUILD_NUMBER" \
             --export-options-plist=/Users/builder/export_options.plist
     artifacts:

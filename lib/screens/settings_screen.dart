@@ -8,6 +8,7 @@ import 'import_screen.dart';
 import 'passwords_screen.dart';
 import '../widgets/sidebar.dart';
 import '../services/updater.dart';
+import '../spell/spell_js.dart';
 import '../theme.dart';
 import '../version.dart';
 import '../widgets/ki_mascot.dart';
@@ -150,15 +151,44 @@ class SettingsScreen extends StatelessWidget {
               value: !state.hiddenSidebarApps.contains(app.url),
               onChanged: (v) => state.setSidebarAppVisible(app.url, v ?? true),
             ),
-          ListTile(
-            leading: const Icon(Icons.spellcheck),
-            title: const Text('Kiểm tra chính tả khi gõ'),
-            subtitle: Text(isMobile
-                ? 'Dùng bộ kiểm tra chính tả của bàn phím (Gboard / bàn phím iOS). '
-                    'Thêm cả tiếng Việt và tiếng Anh trong cài đặt bàn phím để được gạch chân lỗi.'
-                : 'Ô nhập trên trang web được gạch chân lỗi, nhấp chuột phải để chọn từ đúng. '
-                    'Để kiểm tra tiếng Việt: Windows Cài đặt → Thời gian & ngôn ngữ → Ngôn ngữ → thêm Tiếng Việt.'),
-          ),
+          if (isMobile)
+            const ListTile(
+              leading: Icon(Icons.spellcheck),
+              title: Text('Kiểm tra chính tả khi gõ'),
+              subtitle: Text('Dùng bộ kiểm tra chính tả của bàn phím (Gboard / bàn phím iOS). '
+                  'Thêm cả tiếng Việt và tiếng Anh trong cài đặt bàn phím để được gạch chân lỗi.'),
+            )
+          else ...[
+            StatefulBuilder(
+              builder: (context, setS) => SwitchListTile(
+                secondary: const Icon(Icons.spellcheck),
+                title: const Text('Kiểm tra chính tả tiếng Việt khi gõ'),
+                subtitle: const Text('Gạch đỏ chữ gõ sai trong ô nhập của trang web; chuột phải vào chữ '
+                    'để chọn từ đúng. Tiếng Anh do bộ kiểm tra của Windows đảm nhiệm. '
+                    'Áp dụng cho tab mở sau khi đổi.'),
+                value: SpellSettings.enabled,
+                onChanged: (v) => setS(() => SpellSettings.setEnabled(v)),
+              ),
+            ),
+            if (SpellSettings.userWords.isNotEmpty)
+              StatefulBuilder(
+                builder: (context, setS) => ExpansionTile(
+                  leading: const Icon(Icons.menu_book_outlined),
+                  title: Text('Từ điển của tôi (${SpellSettings.userWords.length} từ)'),
+                  children: [
+                    for (final w in SpellSettings.userWords.toList()..sort())
+                      ListTile(
+                        dense: true,
+                        title: Text(w),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: () => setS(() => SpellSettings.removeWord(w)),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+          ],
           const _Header('Quyền riêng tư & bảo mật'),
           SwitchListTile(
             title: const Text('Ngăn chặn theo dõi'),

@@ -144,11 +144,8 @@ jobs:
           $exe = "$env:ProgramFiles\Ki\Ki.exe"
           if (-not (Test-Path $exe)) { "Bộ cài không tạo ra $exe" | Tee-Object smoke/result.txt; exit 1 }
           $start = Get-Date
-          # Hồ sơ Cốc Cốc giả (3 dấu trang) để kiểm tra chức năng nhập dữ liệu.
-          $cc = Join-Path $env:LOCALAPPDATA 'CocCoc\Browser\User Data\Default'
-          New-Item -ItemType Directory -Force $cc | Out-Null
-          '{"roots":{"bookmark_bar":{"type":"folder","name":"Bar","children":[{"type":"url","name":"Ki test 1","url":"https://example.org/ki1"},{"type":"folder","name":"Thu muc","children":[{"type":"url","name":"Ki test 2","url":"https://example.org/ki2"}]}]},"other":{"type":"folder","name":"Other","children":[{"type":"url","name":"Ki test 3","url":"https://example.org/ki3"}]},"synced":{"type":"folder","name":"Mobile","children":[]}},"version":1}' |
-            Set-Content -Path (Join-Path $cc 'Bookmarks') -Encoding utf8
+          # Hồ sơ Cốc Cốc + Firefox giả để kiểm tra chức năng nhập dấu trang và lịch sử.
+          python tools/make_smoke_profiles.py
           # Mở Ki với một trang web thật; Ki ghi "tiêu đề|địa chỉ" vào file này khi tải xong.
           $env:KI_SMOKE_FILE = "$PWD\smoke\loaded.txt"
           $p = Start-Process $exe -ArgumentList 'https://example.com/' -PassThru
@@ -174,7 +171,10 @@ jobs:
           if ($running) { Stop-Process -Id $p.Id -Force }
           else { "exit code: $($p.ExitCode)" | Tee-Object -Append smoke/result.txt; Get-Content smoke/events.txt; exit 1 }
           if ($loaded -notmatch 'Example Domain') { "Ki mở được nhưng KHÔNG tải được trang web" | Tee-Object -Append smoke/result.txt; exit 1 }
-          if ($loaded -notmatch 'import=profiles=[1-9]\d*,items=([3-9]|\d\d+)') { "Trình nhập dữ liệu KHÔNG nhập được dấu trang của Cốc Cốc thử" | Tee-Object -Append smoke/result.txt; exit 1 }
+          if ($loaded -notmatch 'import=profiles=([2-9]|\d\d+),items=([5-9]|\d\d+),history=([4-9]|\d\d+)') { "Trình nhập dữ liệu KHÔNG nhập đủ dấu trang/lịch sử từ Cốc Cốc + Firefox thử" | Tee-Object -Append smoke/result.txt; exit 1 }
+          if ($loaded -notmatch 'spell=([2-9]|\d\d+)') { "Kiểm tra chính tả tiếng Việt KHÔNG gạch chân được chữ sai" | Tee-Object -Append smoke/result.txt; exit 1 }
+          if ($loaded -notmatch 'attack=blocked') { "LỖI BẢO MẬT: cầu nối mật khẩu trả dữ liệu cho lời gọi không có khóa" | Tee-Object -Append smoke/result.txt; exit 1 }
+          if ($loaded -notmatch 'autofill=true') { "Tự điền mật khẩu KHÔNG điền được vào form đăng nhập thử" | Tee-Object -Append smoke/result.txt; exit 1 }
           if ($loaded -notmatch 'pw=true') { "Trình quản lý mật khẩu KHÔNG bắt được lần đăng nhập thử" | Tee-Object -Append smoke/result.txt; exit 1 }
 
       - uses: actions/upload-artifact@v7
@@ -213,8 +213,8 @@ jobs:
 
       - run: flutter pub get
 
-      - name: Kiểm thử trình nhập dữ liệu (Chrome, Edge, Firefox, CSV)
-        run: flutter test test/importers_test.dart
+      - name: Kiểm thử trình nhập dữ liệu và chính tả tiếng Việt
+        run: flutter test test/importers_test.dart test/vi_spell_test.dart
 
       # Plugin cũ (vd flutter_inappwebview_android) còn dùng proguard-android.txt mà Android Gradle Plugin mới đã cấm.
       - name: Vá cấu hình ProGuard của các plugin cũ

@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'sqlite_import.dart';
+export 'sqlite_import.dart' show ImportedVisit, SqliteImport;
+
 /// Một dấu trang đọc được từ trình duyệt khác.
 class ImportedBookmark {
   ImportedBookmark(this.title, this.url, this.folders, {this.added});
@@ -15,10 +18,23 @@ class ImportedBookmark {
 
 /// Một hồ sơ (profile) trình duyệt tìm thấy trên máy.
 class BrowserProfile {
-  BrowserProfile(this.browser, this.profileName, this.bookmarksFile);
+  BrowserProfile(this.browser, this.profileName, this.dir, {this.firefox = false});
   final String browser;
   final String profileName;
-  final String bookmarksFile;
+  final String dir;
+
+  /// Firefox lưu dấu trang + lịch sử trong places.sqlite; các trình duyệt
+  /// nhân Chromium dùng file "Bookmarks" (JSON) và "History" (SQLite).
+  final bool firefox;
+
+  String _f(String name) => '$dir${Platform.pathSeparator}$name';
+  String get bookmarksFile => firefox ? _f('places.sqlite') : _f('Bookmarks');
+  String get historyFile => firefox ? _f('places.sqlite') : _f('History');
+  bool get hasBookmarks => File(bookmarksFile).existsSync();
+  bool get hasHistory => File(historyFile).existsSync();
+
+  /// Khóa duy nhất cho mỗi hồ sơ.
+  String get id => dir;
 
   String get label => profileName.isEmpty ? browser : '$browser – $profileName';
 }
@@ -190,10 +206,8 @@ class BrowserImport {
       } catch (_) {}
       final sorted = dirs.toList()..sort((a, b) => a == 'Default' ? -1 : (b == 'Default' ? 1 : a.compareTo(b)));
       for (final d in sorted) {
-        final f = File(j([userData, d, 'Bookmarks']));
-        if (f.existsSync()) {
-          found.add(BrowserProfile(browser, sorted.length > 1 ? (names[d] ?? d) : '', f.path));
-        }
+        final p = BrowserProfile(browser, sorted.length > 1 ? (names[d] ?? d) : '', j([userData, d]));
+        if (p.hasBookmarks || p.hasHistory) found.add(p);
       }
     }
 
@@ -204,19 +218,36 @@ class BrowserImport {
     chromium('Vivaldi', j([local, 'Vivaldi', 'User Data']));
     chromium('Chromium', j([local, 'Chromium', 'User Data']));
     for (final opera in [('Opera', 'Opera Stable'), ('Opera GX', 'Opera GX Stable')]) {
-      final f = File(j([roaming, 'Opera Software', opera.$2, 'Bookmarks']));
-      if (f.existsSync()) found.add(BrowserProfile(opera.$1, '', f.path));
+      final p = BrowserProfile(opera.$1, '', j([roaming, 'Opera Software', opera.$2]));
+      if (p.hasBookmarks || p.hasHistory) found.add(p);
+    }
+    // Firefox: mỗi thư mục trong Profiles có places.sqlite là một hồ sơ.
+    final ff = Directory(j([roaming, 'Mozilla', 'Firefox', 'Profiles']));
+    if (ff.existsSync()) {
+      final dirs = ff.listSync().whereType<Directory>()
+          .where((d) => File(j([d.path, 'places.sqlite'])).existsSync())
+          .toList();
+      for (final d in dirs) {
+        final raw = d.path.split(sep).last; // vd "abcd1234.default-release"
+        final name = raw.contains('.') ? raw.substring(raw.indexOf('.') + 1) : raw;
+        found.add(BrowserProfile('Firefox', dirs.length > 1 ? name : '', d.path, firefox: true));
+      }
     }
     return _cache = found;
   }
 
-  /// Firefox lưu dấu trang trong cơ sở dữ liệu riêng -> hướng dẫn xuất file HTML.
-  static bool get firefoxInstalled {
-    if (!Platform.isWindows) return false;
-    final roaming = Platform.environment['APPDATA'] ?? '';
-    return Directory('$roaming\\Mozilla\\Firefox\\Profiles').existsSync();
+  /// Dấu trang của một hồ sơ (Chromium: đọc JSON; Firefox: đọc places.sqlite).
+  static Future<List<ImportedBookmark>> readBookmarks(BrowserProfile p) async {
+    if (!p.hasBookmarks) return const [];
+    if (p.firefox) return SqliteImport.firefoxBookmarks(p.bookmarksFile);
+    return parseChromiumBookmarks(await File(p.bookmarksFile).readAsString());
   }
 
-  static List<ImportedBookmark> readProfile(BrowserProfile p) =>
-      parseChromiumBookmarks(File(p.bookmarksFile).readAsStringSync());
+  /// Lịch sử của một hồ sơ (tối đa [SqliteImport.maxHistory] trang gần nhất).
+  static Future<List<ImportedVisit>> readHistory(BrowserProfile p) async {
+    if (!p.hasHistory) return const [];
+    return p.firefox
+        ? SqliteImport.firefoxHistory(p.historyFile)
+        : SqliteImport.chromiumHistory(p.historyFile);
+  }
 }

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../adblock.dart';
+import '../passwords/vault.dart';
 
 /// Môi trường WebView2 dùng chung cho mọi tab trên Windows.
 ///
@@ -84,9 +85,14 @@ class SmokeTest {
 
   /// Ghi nhận trình quản lý mật khẩu đã bắt được một lần đăng nhập (kiểm tra cầu nối JS).
   static bool pwCaptured = false;
+  static String pwAttack = '';
+  static bool pwAutofill = false;
 
   /// Kết quả tự nhập dấu trang từ trình duyệt khác (kiểm tra trình nhập dữ liệu).
   static String importResult = '';
+
+  /// Số chữ bị gạch chân khi gõ thử "nguời" vào một ô nhập (kiểm tra chính tả).
+  static String spellResult = '';
 
   static Future<void> report(InAppWebViewController c, String title, String url) async {
     final f = _file;
@@ -115,9 +121,54 @@ class SmokeTest {
       for (var i = 0; i < 20 && !pwCaptured; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 250));
       }
+      // Lưu sẵn 1 mật khẩu cho trang này để phép thử có ý nghĩa.
+      await kiVault.upsert(
+          origin: 'https://example.com', username: 'fill@example.com', password: 'Fill-Test-2');
+      // 1) Giả làm trang độc hại: gọi thẳng cầu nối, không có khóa -> phải bị từ chối.
+      await c.evaluateJavascript(source: r'''
+        window.__kiAttack = 'pending';
+        window.flutter_inappwebview.callHandler('kiPwFill', {origin: 'https://example.com'})
+          .then(function(r){ window.__kiAttack = r == null ? 'blocked' : 'LEAKED'; });
+      ''');
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+      pwAttack = '${await c.evaluateJavascript(source: 'window.__kiAttack')}';
+      // 2) Tự điền thật: form đăng nhập mới xuất hiện -> Ki phải điền đúng mật khẩu.
+      await c.evaluateJavascript(source: r'''(function(){
+        var f = document.createElement('form');
+        f.innerHTML = '<input id="fu" type="email"><input id="fp" type="password">';
+        document.body.appendChild(f);
+      })();''');
+      for (var i = 0; i < 12; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+        final v = await c.evaluateJavascript(source: "document.getElementById('fp').value");
+        if (v == 'Fill-Test-2') {
+          pwAutofill = true;
+          break;
+        }
+      }
     } catch (_) {}
+    // Thử kiểm tra chính tả tiếng Việt: gõ chữ sai vào ô nhập, chờ gạch chân.
     try {
-      File(f).writeAsStringSync('$title|$url|$page|pw=$pwCaptured|import=$importResult');
+      await c.evaluateJavascript(source: r'''(function(){
+        var t = document.createElement('textarea');
+        t.id = 'kispell'; t.style.width = '400px'; t.style.height = '60px';
+        document.body.appendChild(t); t.focus();
+        t.value = 'Xin chào, nguời Việt đươc ';
+        t.dispatchEvent(new Event('input', {bubbles: true}));
+      })();''');
+      for (var i = 0; i < 16; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+        final r = await c.evaluateJavascript(
+            source: "document.querySelectorAll('[data-ki-mirror] [data-ki-bad]').length");
+        spellResult = '$r';
+        if (r is num && r >= 2) break;
+      }
+    } catch (e) {
+      spellResult = 'error:$e';
+    }
+    try {
+      File(f).writeAsStringSync(
+          '$title|$url|$page|pw=$pwCaptured|attack=$pwAttack|autofill=$pwAutofill|import=$importResult|spell=$spellResult');
     } catch (_) {}
   }
 }
