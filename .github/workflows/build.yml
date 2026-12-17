@@ -115,6 +115,31 @@ jobs:
           }
           Get-ChildItem "$rel\*.dll" | ForEach-Object { $_.Name }
 
+      # Gói MSIX cho Microsoft Store (Store tự ký -> không còn cảnh báo SmartScreen).
+      # Mã định danh lấy ở Partner Center -> Product identity, lưu trong Settings -> Secrets and
+      # variables -> Actions -> tab Variables: MSIX_IDENTITY_NAME, MSIX_PUBLISHER, MSIX_PUBLISHER_NAME.
+      - name: Đóng gói MSIX (Microsoft Store)
+        shell: pwsh
+        env:
+          MSIX_IDENTITY_NAME: ${{ vars.MSIX_IDENTITY_NAME }}
+          MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
+          MSIX_PUBLISHER_NAME: ${{ vars.MSIX_PUBLISHER_NAME }}
+        run: |
+          $real = [bool]$env:MSIX_IDENTITY_NAME
+          $id   = if ($real) { $env:MSIX_IDENTITY_NAME } else { 'KiBrowser.ThuNghiem' }
+          $pub  = if ($real) { $env:MSIX_PUBLISHER } else { 'CN=00000000-0000-0000-0000-000000000000' }
+          $name = if ($real) { $env:MSIX_PUBLISHER_NAME } else { 'Ki (thu nghiem)' }
+          $out  = if ($real) { "Ki-$env:KI_VERSION-MicrosoftStore" } else { "Ki-$env:KI_VERSION-MicrosoftStore-chi-de-kiem-tra" }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          dart run msix:create --store --build-windows false --architecture x64 `
+            --display-name Ki --identity-name $id --publisher $pub --publisher-display-name $name `
+            --version "$env:KI_VERSION.0" --logo-path assets/icon/app_icon_1024.png `
+            --capabilities "internetClient,privateNetworkClientServer" --languages "vi-vn,en-us" `
+            --output-path dist --output-name $out
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem dist/*.msix | ForEach-Object { "$($_.Name) $([int]($_.Length/1MB)) MB" }
+          if (-not $real) { "Chưa có mã Partner Center: gói này chỉ để kiểm tra, KHÔNG nộp Store" }
+
       - name: Tải WebView2 Runtime bản offline (để cài trên máy không có mạng)
         shell: pwsh
         continue-on-error: true
@@ -153,6 +178,8 @@ jobs:
           python tools/make_smoke_profiles.py
           # Mở Ki với một trang web thật; Ki ghi "tiêu đề|địa chỉ" vào file này khi tải xong.
           $env:KI_SMOKE_FILE = "$PWD\smoke\loaded.txt"
+          # Tiện ích thử: đánh dấu trang example.com nếu tiện ích chạy được trong Ki.
+          $env:KI_SMOKE_EXT = "$PWD\test\fixtures\ki_test_extension"
           $p = Start-Process $exe -ArgumentList 'https://example.com/' -PassThru
           for ($i = 0; $i -lt 75 -and -not (Test-Path $env:KI_SMOKE_FILE); $i++) { Start-Sleep -Seconds 1 }
           Start-Sleep -Seconds 3
@@ -180,6 +207,7 @@ jobs:
           if ($loaded -notmatch 'spell=([2-9]|\d\d+)') { "Kiểm tra chính tả tiếng Việt KHÔNG gạch chân được chữ sai" | Tee-Object -Append smoke/result.txt; exit 1 }
           if ($loaded -notmatch 'attack=blocked') { "LỖI BẢO MẬT: cầu nối mật khẩu trả dữ liệu cho lời gọi không có khóa" | Tee-Object -Append smoke/result.txt; exit 1 }
           if ($loaded -notmatch 'autofill=true') { "Tự điền mật khẩu KHÔNG điền được vào form đăng nhập thử" | Tee-Object -Append smoke/result.txt; exit 1 }
+          if ($loaded -notmatch 'ext=added=Ki test extension,dom=ok') { "Tiện ích thử KHÔNG chạy được trong Ki" | Tee-Object -Append smoke/result.txt; exit 1 }
           if ($loaded -notmatch 'pw=true') { "Trình quản lý mật khẩu KHÔNG bắt được lần đăng nhập thử" | Tee-Object -Append smoke/result.txt; exit 1 }
 
       # Giống lúc Ki tự cập nhật: Ki đang mở -> chạy bộ cài im lặng -> Ki phải được đóng,
@@ -243,7 +271,7 @@ jobs:
       - run: flutter pub get
 
       - name: Kiểm thử trình nhập dữ liệu và chính tả tiếng Việt
-        run: flutter test test/importers_test.dart test/vi_spell_test.dart
+        run: flutter test test/importers_test.dart test/vi_spell_test.dart test/extensions_test.dart
 
       # Plugin cũ (vd flutter_inappwebview_android) còn dùng proguard-android.txt mà Android Gradle Plugin mới đã cấm.
       - name: Vá cấu hình ProGuard của các plugin cũ

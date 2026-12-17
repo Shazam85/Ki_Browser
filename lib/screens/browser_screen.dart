@@ -21,6 +21,8 @@ import '../widgets/account_panel.dart';
 import '../widgets/ki_progress_bar.dart';
 import '../widgets/sidebar.dart';
 import 'library_screen.dart';
+import '../extensions/extensions.dart';
+import 'extensions_screen.dart';
 import 'import_screen.dart';
 import 'new_tab_page.dart';
 import 'passwords_screen.dart';
@@ -461,6 +463,16 @@ class _BrowserScreenState extends State<BrowserScreen> {
         },
       );
 
+  /// Đang xem trang một tiện ích trên Chrome Web Store / Edge Add-ons?
+  static bool _isStoreDetail(String? url) {
+    if (url == null) return false;
+    final host = Uri.tryParse(url)?.host ?? '';
+    final store = host == 'chromewebstore.google.com' ||
+        host == 'chrome.google.com' ||
+        host == 'microsoftedge.microsoft.com';
+    return store && url.contains('/detail/') && KiExtensions.parseStoreLink(url) != null;
+  }
+
   void _openSettings() => Navigator.of(context)
       .push(MaterialPageRoute(builder: (_) => SettingsScreen(state: s)));
 
@@ -542,6 +554,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
         _MenuItem(Icons.account_circle_outlined, 'Tài khoản\n& đồng bộ',
             () => showAccountDialog(context, s)),
       _MenuItem(Icons.key_outlined, 'Mật khẩu', _openPasswords),
+      if (wide && KiExtensions.supported)
+        _MenuItem(Icons.extension_outlined, 'Tiện ích', () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => ExtensionsScreen(onOpen: _openInNewTab)))),
       _MenuItem(Icons.move_down, 'Nhập dữ liệu\ntừ Chrome/Edge', () => Navigator.of(context)
           .push(MaterialPageRoute(builder: (_) => ImportScreen(state: s)))),
       _MenuItem(Icons.password, 'Đề xuất\nmật khẩu mạnh',
@@ -989,6 +1004,23 @@ class _BrowserScreenState extends State<BrowserScreen> {
               icon: const Icon(Icons.home_outlined),
               onPressed: () => _goHome(tab)),
           Expanded(child: _omniboxField(tab, scheme, height: 38)),
+          if (KiExtensions.supported && _isStoreDetail(tab.url))
+            Padding(
+              padding: const EdgeInsets.only(left: 6),
+              child: FilledButton.tonalIcon(
+                icon: const Icon(Icons.extension, size: 18),
+                label: const Text('Cài vào Ki'),
+                onPressed: () async {
+                  _toast('Đang tải tiện ích…');
+                  try {
+                    final e = await kiExtensions.installFromStore(tab.url!);
+                    _toast('Đã cài "${e.name}". Tải lại các trang để tiện ích chạy.');
+                  } catch (err) {
+                    _toast('$err');
+                  }
+                },
+              ),
+            ),
           PopupMenuButton<String>(
             tooltip: 'Dịch trang (Google Dịch)',
             icon: const Icon(Icons.translate),

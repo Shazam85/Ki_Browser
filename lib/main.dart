@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'dart:io' show Platform;
 
 import 'browser_state.dart';
+import 'extensions/extensions.dart';
 import 'importers/browser_import.dart';
 import 'passwords/password_sync.dart';
 import 'passwords/vault.dart';
@@ -48,6 +49,16 @@ Future<void> main(List<String> args) async {
     }
   }
   await SpellSettings.load();
+  // Bước tự kiểm tra: nạp một tiện ích thử trước khi mở trang.
+  final smokeExt = Platform.environment['KI_SMOKE_EXT'];
+  if (smokeExt != null) {
+    try {
+      final e = await kiExtensions.addFolder(smokeExt);
+      SmokeTest.extResult = 'added=${e.name}';
+    } catch (e) {
+      SmokeTest.extResult = 'error=$e';
+    }
+  }
   kiAuth = AuthService();
   await kiAuth.load();
   kiSync = SyncService(kiAuth, state);

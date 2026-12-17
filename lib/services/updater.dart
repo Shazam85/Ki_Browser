@@ -23,7 +23,11 @@ class Updater extends ChangeNotifier {
   bool _checked = false;
 
   static bool get enabled =>
-      kiChannel == 'github' && (Platform.isWindows || Platform.isAndroid);
+      kiChannel == 'github' && (Platform.isWindows || Platform.isAndroid) && !isStorePackage;
+
+  /// Bản cài từ Microsoft Store (gói MSIX nằm trong thư mục WindowsApps): Store tự cập nhật.
+  static bool get isStorePackage =>
+      Platform.isWindows && Platform.resolvedExecutable.toLowerCase().contains(r'\windowsapps\');
 
   /// So sánh "1.2.10" > "1.2.9".
   static bool isNewer(String a, String b) {

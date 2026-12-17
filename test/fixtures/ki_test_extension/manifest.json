@@ -1,0 +1,7 @@
+{
+  "manifest_version": 3,
+  "name": "Ki test extension",
+  "version": "1.0",
+  "description": "Chỉ dùng cho bước tự kiểm tra của Ki: đánh dấu trang để biết tiện ích đã chạy.",
+  "content_scripts": [{"matches": ["https://example.com/*"], "js": ["content.js"], "run_at": "document_end"}]
+}

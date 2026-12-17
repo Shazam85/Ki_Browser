@@ -16,6 +16,8 @@ Chrome và Edge, giao diện "khí năng lượng" cam–xanh với linh vật g
 | **Đăng nhập Google / Microsoft**: đồng bộ Yêu thích, cài đặt, tab đang mở giữa các thiết bị | Chrome / Edge |
 | **Kiểm tra chính tả tiếng Việt** khi gõ trên Windows (gạch đỏ, chuột phải để sửa) | Cốc Cốc |
 | **Tự cập nhật**: báo và cài bản mới từ GitHub Releases | Chrome / Edge |
+| **Tiện ích Chrome / Edge** (Windows): cài từ Chrome Web Store / Edge Add-ons, bật/tắt, gỡ – Menu → Tiện ích | Chrome / Edge |
+| **Microsoft Store**: gói MSIX tự đóng gói – xem `HUONG_DAN_MICROSOFT_STORE.md` | Edge |
 | Kiểm tra chính tả khi gõ (bộ kiểm tra của Windows / bàn phím điện thoại) | Cả hai |
 | Tab **InPrivate** giao diện tím, không lưu lịch sử/cookie | Edge (Ẩn danh của Chrome) |
 | **Bộ sưu tập** (Collections) | Edge |
@@ -93,6 +95,14 @@ gói `flutter_launcher_icons` để sinh icon cho cả hai nền tảng.
   ứng dụng OAuth (Google Cloud Console, Microsoft Entra) và nơi lưu (Google Drive appData /
   OneDrive) – mật khẩu phải được mã hóa trước khi đồng bộ.
 - Gợi ý tìm kiếm khi gõ, trình quản lý tải xuống riêng (`flutter_downloader`).
+
+## Tiện ích (Windows)
+
+Menu → **Tiện ích**, hoặc mở trang tiện ích trên Chrome Web Store / Edge Add-ons rồi bấm **Cài vào Ki**
+trên thanh công cụ. Tiện ích chạy trên trang web (chặn quảng cáo, chế độ tối, dịch, Mailtrack…) dùng được.
+WebView2 chưa hiển thị nút tiện ích trên thanh công cụ, nên cửa sổ của tiện ích mở bằng nút **Mở** trong
+trang Tiện ích. Một số tiện ích dùng API mà WebView2 chưa hỗ trợ sẽ không chạy hết chức năng.
+Ki dùng bản vá của plugin WebView2 ở `third_party/flutter_inappwebview_windows` (xem `KI_PATCHES.md`).
 
 ## Giấy phép
 Mã nguồn của bạn: chọn MIT/Apache-2.0 tùy ý. Các thư viện dùng: flutter_inappwebview (Apache-2.0),

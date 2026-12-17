@@ -19,14 +19,22 @@ dependencies:
   local_auth: '>=3.0.0 <4.0.0'   # BSD-3 – Windows Hello / vân tay trước khi xem mật khẩu
   file_picker: '>=13.6.0 <14.0.0'  # MIT – nhập/xuất mật khẩu CSV
   flutter_web_auth_2: ^6.1.0     # MIT – đăng nhập an toàn trên iPhone/iPad (ASWebAuthenticationSession)
-  sqlite3: ^3.9.0                # MIT – đọc lịch sử Chrome/Edge/Cốc Cốc và dữ liệu Firefox
+  sqlite3: ^3.9.0
+  archive: ^4.0.0                # MIT – giải nén gói tiện ích .crx                # MIT – đọc lịch sử Chrome/Edge/Cốc Cốc và dữ liệu Firefox
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
   flutter_launcher_icons: ^0.14.3
+  msix: ^3.16.0                  # đóng gói MSIX cho Microsoft Store
 
 
 flutter:
   uses-material-design: true
+
+# Plugin WebView2 cho Windows có vá thêm (bật tiện ích Chrome/Edge, sửa lỗi script) –
+# xem third_party/flutter_inappwebview_windows/KI_PATCHES.md
+dependency_overrides:
+  flutter_inappwebview_windows:
+    path: third_party/flutter_inappwebview_windows

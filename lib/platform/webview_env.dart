@@ -94,6 +94,9 @@ class SmokeTest {
   /// Số chữ bị gạch chân khi gõ thử "nguời" vào một ô nhập (kiểm tra chính tả).
   static String spellResult = '';
 
+  /// Kết quả nạp tiện ích thử (KI_SMOKE_EXT) và dấu vết nó để lại trên trang.
+  static String extResult = '';
+
   static Future<void> report(InAppWebViewController c, String title, String url) async {
     final f = _file;
     if (f == null || _done || !url.startsWith('http')) return;
@@ -147,6 +150,13 @@ class SmokeTest {
         }
       }
     } catch (_) {}
+    // Tiện ích thử (nếu có) đã chạy trên trang chưa?
+    if (extResult.isNotEmpty) {
+      try {
+        final r = await c.evaluateJavascript(source: 'document.documentElement.dataset.kiExt || ""');
+        extResult = '$extResult,dom=$r';
+      } catch (_) {}
+    }
     // Thử kiểm tra chính tả tiếng Việt: gõ chữ sai vào ô nhập, chờ gạch chân.
     try {
       await c.evaluateJavascript(source: r'''(function(){
@@ -168,7 +178,7 @@ class SmokeTest {
     }
     try {
       File(f).writeAsStringSync(
-          '$title|$url|$page|pw=$pwCaptured|attack=$pwAttack|autofill=$pwAutofill|import=$importResult|spell=$spellResult');
+          '$title|$url|$page|pw=$pwCaptured|attack=$pwAttack|autofill=$pwAutofill|import=$importResult|spell=$spellResult|ext=$extResult');
     } catch (_) {}
   }
 }
