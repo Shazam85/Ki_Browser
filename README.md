@@ -126,10 +126,13 @@ Xem **HUONG_DAN_PHAT_HANH.md** để đưa app lên App Store / Google Play và 
 1. Sửa dòng `version:` trong `pubspec.yaml` (vd `1.2.0+3`; số sau dấu `+` tự tăng trên GitHub).
 2. Đẩy lên `main`, chờ **Actions → Build Ki** xanh (có bước tự kiểm tra cài đặt, mở web, mật khẩu,
    nhập dữ liệu, chính tả).
-3. Bấm phát hành (không cần dòng lệnh): repo trên GitHub → **Actions** → **Build Ki** → nút
-   **Run workflow** → nhánh `main` → tick **Phát hành bản này** → **Run workflow**.
-   (Người quen dòng lệnh có thể thay bằng `git tag v1.2.0 && git push origin v1.2.0`.)
-4. GitHub tự tạo trang **Releases** kèm `Ki-Setup-1.2.0.exe`, bản portable, APK và `SHA256SUMS.txt`.
+3. Phát hành – chọn **một** trong hai cách:
+   - **Cách A (dễ nhất, cả trên điện thoại):** trang repo → **Releases** → **Draft a new release** →
+     **Choose a tag** → gõ `v1.2.0` → **Create new tag: v1.2.0 on publish** → Target: `main` →
+     Release title `Ki 1.2.0` → **Publish release**.
+   - **Cách B (máy tính):** **Actions** → bấm **Build Ki** ở cột trái → nút **Run workflow** (góc phải) →
+     Branch `main` → tick **Phát hành bản này** → **Run workflow**.
+4. Khoảng 15 phút sau, trang **Releases** có đủ `Ki-Setup-1.2.0.exe`, bản portable, APK và `SHA256SUMS.txt`.
    Ki đã cài trên Windows/Android tự báo **"Đã có Ki 1.2.0"** trong vòng một ngày.
 5. Google Play: tải `Ki-1.2.0-GooglePlay.aab` (chỉ có khi đã thêm khóa ký `KEYSTORE_BASE64`…) lên Play Console.
    iOS: chạy Codemagic.

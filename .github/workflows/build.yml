@@ -2,9 +2,10 @@
 #  - Windows: bộ cài Ki-Setup-x.y.z.exe (kèm WebView2 offline) + bản portable .zip
 #  - Android: Ki-demo.apk (cài thử offline) + .aab (nộp Google Play khi đã cấu hình khóa ký)
 # Chạy: tab "Actions" -> "Build Ki" -> "Run workflow". Tải kết quả ở mục "Artifacts".
-# Phát hành: đổi "version:" trong pubspec.yaml, rồi tạo tag cùng số, vd:
-#   git tag v1.1.0 && git push origin v1.1.0
-# -> GitHub tự tạo trang Releases kèm bộ cài; Ki đã cài sẽ tự báo có bản mới.
+# Phát hành (chọn 1 trong 2 cách, xem README mục "Phát hành bản mới"):
+#  - Trang Releases -> "Draft a new release" -> tag v1.1.0 (trùng version trong pubspec.yaml) -> Publish.
+#  - Actions -> Build Ki -> Run workflow -> tick "Phát hành bản này".
+# GitHub tự build rồi gắn bộ cài vào bản phát hành; Ki đã cài sẽ tự báo có bản mới.
 name: Build Ki
 
 on:
@@ -14,12 +15,19 @@ on:
         description: 'Phát hành bản này lên trang Releases (đọc số phiên bản trong pubspec.yaml)'
         type: boolean
         default: false
+  # Bấm "Publish release" trên trang Releases (cách dễ nhất, làm được cả trên điện thoại).
+  release:
+    types: [published]
   push:
     branches: [main, 'claude/**']
-    tags: ['v*']
 
 permissions:
   contents: read
+
+# Mỗi nhánh / bản phát hành chỉ chạy một lượt; lượt mới hủy lượt cũ chưa xong.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   APP_ID: com.tenban.kibrowser   # <-- ĐỔI thành định danh của bạn (chỉ chữ thường, số, dấu chấm)
@@ -35,8 +43,11 @@ jobs:
         shell: bash
         run: |
           v=$(grep -m1 '^version:' pubspec.yaml | sed -E 's/version:[[:space:]]*([0-9.]+).*/\1/')
-          if [[ "$GITHUB_REF" == refs/tags/v* && "${GITHUB_REF#refs/tags/v}" != "$v" ]]; then
-            echo "::error::Tag ${GITHUB_REF#refs/tags/} khác version $v trong pubspec.yaml"; exit 1
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            t="${GITHUB_REF#refs/tags/}"; t="${t#v}"
+            if [ "$t" != "$v" ]; then
+              echo "::error::Tag ${GITHUB_REF#refs/tags/} không khớp version $v trong pubspec.yaml – hãy đặt tag là v$v"; exit 1
+            fi
           fi
           echo "KI_VERSION=$v" >> "$GITHUB_ENV"
           echo "Phiên bản: $v"
@@ -249,8 +260,11 @@ jobs:
         shell: bash
         run: |
           v=$(grep -m1 '^version:' pubspec.yaml | sed -E 's/version:[[:space:]]*([0-9.]+).*/\1/')
-          if [[ "$GITHUB_REF" == refs/tags/v* && "${GITHUB_REF#refs/tags/v}" != "$v" ]]; then
-            echo "::error::Tag ${GITHUB_REF#refs/tags/} khác version $v trong pubspec.yaml"; exit 1
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            t="${GITHUB_REF#refs/tags/}"; t="${t#v}"
+            if [ "$t" != "$v" ]; then
+              echo "::error::Tag ${GITHUB_REF#refs/tags/} không khớp version $v trong pubspec.yaml – hãy đặt tag là v$v"; exit 1
+            fi
           fi
           echo "KI_VERSION=$v" >> "$GITHUB_ENV"
           echo "Phiên bản: $v"
@@ -341,8 +355,8 @@ jobs:
 
   # Khi đẩy tag v1.2.3: tạo trang Releases kèm bộ cài Windows, bản portable và APK.
   release:
-    # Phát hành khi: đẩy tag v1.2.3, HOẶC bấm "Run workflow" trên nhánh main và tick "Phát hành".
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.phat_hanh && github.ref == 'refs/heads/main')
+    # Phát hành khi: bấm "Publish release" trên trang Releases, HOẶC "Run workflow" + tick "Phát hành".
+    if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.phat_hanh && github.ref == 'refs/heads/main')
     needs: [windows, android]
     runs-on: ubuntu-latest
     permissions:
