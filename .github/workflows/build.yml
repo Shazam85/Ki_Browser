@@ -286,7 +286,7 @@ jobs:
             --dart-define=KI_GOOGLE_CLIENT_SECRET="$KI_GOOGLE_CLIENT_SECRET"
             --dart-define=KI_MS_CLIENT_ID="$KI_MS_CLIENT_ID")
           # Thử lại tối đa 3 lần khi máy chủ Gradle/Maven lỗi mạng tạm thời.
-          retry() { for i in 1 2 3; do "$@" && return 0; echo "Lần $i lỗi, thử lại sau 30 giây..."; sleep 30; done; return 1; }
+          retry() { for i in 1 2 3; do "$@" && return 0; echo "Lần $i lỗi, thử lại sau $((i * 60)) giây..."; sleep $((i * 60)); done; return 1; }
           # APK cài trực tiếp: tự báo bản mới từ GitHub.
           retry flutter build apk --release "${common[@]}" --dart-define=KI_CHANNEL=github
           # AAB cho Google Play: không tự cập nhật (Play cập nhật hộ).
