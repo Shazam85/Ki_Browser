@@ -3,11 +3,13 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../browser_state.dart';
+import '../importers/browser_import.dart';
 import '../models.dart';
 import '../platform/webview_env.dart';
 import '../services/backgrounds.dart';
 import '../theme.dart';
 import '../widgets/ki_mascot.dart';
+import 'import_screen.dart';
 
 const _quotes = [
   'Mỗi ngày luyện tập một chút, sức mạnh sẽ vượt giới hạn!',
@@ -253,7 +255,10 @@ class _NewTabPageState extends State<NewTabPage> {
                 ),
               ),
             ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 20),
+            if (!widget.incognito && s.showImportOffer && BrowserImport.detect().isNotEmpty)
+              Center(child: _ImportOffer(state: s)),
+            const SizedBox(height: 8),
             if (!widget.incognito)
               Center(
                 child: ConstrainedBox(
@@ -311,6 +316,40 @@ class _NewTabPageState extends State<NewTabPage> {
           ),
         ),
     ]);
+  }
+}
+
+/// Thẻ "Chuyển dữ liệu sang Ki" (giống lời mời nhập dữ liệu của Edge lần đầu chạy).
+class _ImportOffer extends StatelessWidget {
+  const _ImportOffer({required this.state});
+  final BrowserState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final names = {for (final p in BrowserImport.detect()) p.browser}.join(', ');
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 640),
+      child: Card(
+        color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.92),
+        child: ListTile(
+          leading: const Icon(Icons.move_down, color: KiColors.orange),
+          title: const Text('Chuyển Yêu thích và mật khẩu sang Ki'),
+          subtitle: Text('Tìm thấy: $names'),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            FilledButton(
+              onPressed: () => Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => ImportScreen(state: state))),
+              child: const Text('Nhập'),
+            ),
+            IconButton(
+              tooltip: 'Ẩn',
+              icon: const Icon(Icons.close),
+              onPressed: state.dismissImportOffer,
+            ),
+          ]),
+        ),
+      ),
+    );
   }
 }
 

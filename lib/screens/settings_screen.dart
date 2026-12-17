@@ -4,6 +4,7 @@ import '../browser_state.dart';
 import '../models.dart';
 import '../platform/webview_env.dart';
 import '../widgets/account_panel.dart';
+import 'import_screen.dart';
 import 'passwords_screen.dart';
 import '../widgets/sidebar.dart';
 import '../theme.dart';
@@ -22,6 +23,14 @@ class SettingsScreen extends StatelessWidget {
         builder: (context, _) => ListView(children: [
           const _Header('Tài khoản & đồng bộ'),
           AccountPanel(state: state),
+          ListTile(
+            leading: const Icon(Icons.move_down, color: KiColors.orange),
+            title: const Text('Nhập dữ liệu từ trình duyệt khác'),
+            subtitle: const Text('Yêu thích và mật khẩu từ Chrome, Edge, Cốc Cốc, Firefox, Brave, Opera'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => ImportScreen(state: state))),
+          ),
           ListTile(
             leading: const Icon(Icons.key, color: KiColors.orange),
             title: const Text('Trình quản lý mật khẩu'),

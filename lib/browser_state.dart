@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'importers/browser_import.dart';
 import 'models.dart';
 
 enum SearchEngine {
@@ -343,6 +344,59 @@ class BrowserState extends ChangeNotifier {
     syncHistory = v;
     _prefs?.setBool('sync_history', v);
     _dirty();
+    notifyListeners();
+  }
+
+  // ------------------------------------------- nhập từ trình duyệt khác
+  /// Nhập dấu trang: mục ở gốc -> Yêu thích (thanh Yêu thích), mục trong thư mục ->
+  /// Bộ sưu tập cùng tên thư mục. Bỏ qua địa chỉ đã có. Trả về (Yêu thích, mục trong
+  /// Bộ sưu tập, số Bộ sưu tập).
+  ({int favorites, int inCollections, int collections}) importBookmarks(
+      List<ImportedBookmark> items) {
+    var fav = 0, inCol = 0;
+    final touched = <String>{};
+    for (final b in items) {
+      final u = Uri.tryParse(b.url);
+      if (u == null || (u.scheme != 'http' && u.scheme != 'https')) continue;
+      final page = SavedPage(title: b.title.trim().isEmpty ? b.url : b.title.trim(), url: b.url, time: b.added);
+      if (b.folders.isEmpty) {
+        if (!bookmarks.any((x) => x.url == b.url)) {
+          bookmarks.add(page);
+          fav++;
+        }
+      } else {
+        var name = b.folders.where((f) => f.trim().isNotEmpty).join(' / ');
+        if (name.isEmpty) name = 'Đã nhập';
+        if (name.length > 80) name = name.substring(0, 80);
+        final list = collections.putIfAbsent(name, () => []);
+        if (!list.any((x) => x.url == b.url)) {
+          list.add(page);
+          inCol++;
+          touched.add(name);
+        }
+      }
+    }
+    collections.removeWhere((_, v) => v.isEmpty);
+    _saveList('bookmarks', bookmarks);
+    _saveCollections();
+    _dirty();
+    notifyListeners();
+    return (favorites: fav, inCollections: inCol, collections: touched.length);
+  }
+
+  /// HTML dấu trang của Ki (Yêu thích + Bộ sưu tập) để nhập vào trình duyệt khác.
+  String exportBookmarksHtml() => BrowserImport.exportNetscapeHtml(
+        [for (final b in bookmarks) (title: b.title, url: b.url, time: b.time)],
+        {
+          for (final e in collections.entries)
+            e.key: [for (final b in e.value) (title: b.title, url: b.url, time: b.time)]
+        },
+      );
+
+  /// Thẻ "Chuyển dữ liệu từ Chrome/Edge" trên trang thẻ mới (chỉ hiện đến khi bấm ✕ / đã nhập).
+  bool get showImportOffer => !(_prefs?.getBool('import_offer_done') ?? false);
+  void dismissImportOffer() {
+    _prefs?.setBool('import_offer_done', true);
     notifyListeners();
   }
 

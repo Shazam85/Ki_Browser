@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'dart:io' show Platform;
+
 import 'browser_state.dart';
+import 'importers/browser_import.dart';
 import 'passwords/password_sync.dart';
 import 'passwords/vault.dart';
 import 'platform/webview_env.dart';
@@ -20,6 +23,20 @@ Future<void> main(List<String> args) async {
     // Không để lỗi đọc dữ liệu cũ làm app không mở được.
     debugPrint('Ki: load() failed: $e\n$st');
     state.ensureTab();
+  }
+  // Bước tự kiểm tra trên máy build: thử tìm và nhập dấu trang từ trình duyệt khác.
+  if (Platform.environment['KI_SMOKE_FILE'] != null) {
+    try {
+      final profiles = BrowserImport.detect();
+      var n = 0;
+      for (final p in profiles) {
+        final r = state.importBookmarks(BrowserImport.readProfile(p));
+        n += r.favorites + r.inCollections;
+      }
+      SmokeTest.importResult = 'profiles=${profiles.length},items=$n';
+    } catch (e) {
+      SmokeTest.importResult = 'error:$e';
+    }
   }
   kiAuth = AuthService();
   await kiAuth.load();

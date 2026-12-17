@@ -190,20 +190,7 @@ class _PasswordsScreenState extends State<PasswordsScreen> {
     );
   }
 
-  Future<void> _import() async {
-    try {
-      final f = await FilePicker.pickFile(
-          dialogTitle: 'Chọn file mật khẩu .csv (xuất từ Chrome, Cốc Cốc, Edge...)',
-          type: FileType.custom,
-          allowedExtensions: const ['csv']);
-      if (f == null) return;
-      final text = utf8.decode(await f.readAsBytes(), allowMalformed: true);
-      final n = await kiVault.importCsv(text);
-      _toast('Đã nhập $n mật khẩu');
-    } catch (e) {
-      _toast('Không nhập được: $e');
-    }
-  }
+  Future<void> _import() => importPasswordsCsv(context);
 
   Future<void> _export() async {
     if (!await PasswordGuard.verify(context, 'Xác minh để xuất mật khẩu')) return;
@@ -352,6 +339,27 @@ class _Favicon extends StatelessWidget {
         width: 22,
         height: 22,
         errorBuilder: (_, __, ___) => const Icon(Icons.key, size: 22, color: KiColors.orange));
+  }
+}
+
+/// Chọn file CSV mật khẩu (xuất từ Chrome, Edge, Cốc Cốc, Firefox...) và nhập vào Ki.
+/// Trả về số mật khẩu đã nhập, hoặc null nếu hủy / lỗi.
+Future<int?> importPasswordsCsv(BuildContext context) async {
+  void toast(String m) =>
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(m)));
+  try {
+    final f = await FilePicker.pickFile(
+        dialogTitle: 'Chọn file mật khẩu .csv (xuất từ Chrome, Cốc Cốc, Edge, Firefox...)',
+        type: FileType.custom,
+        allowedExtensions: const ['csv']);
+    if (f == null) return null;
+    final text = utf8.decode(await f.readAsBytes(), allowMalformed: true);
+    final n = await kiVault.importCsv(text);
+    toast('Đã nhập $n mật khẩu. Nhớ xóa file CSV vì nó chứa mật khẩu dạng chữ thường.');
+    return n;
+  } catch (e) {
+    toast('Không nhập được: $e');
+    return null;
   }
 }
 

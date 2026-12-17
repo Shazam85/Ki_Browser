@@ -19,6 +19,7 @@ import '../widgets/account_panel.dart';
 import '../widgets/ki_progress_bar.dart';
 import '../widgets/sidebar.dart';
 import 'library_screen.dart';
+import 'import_screen.dart';
 import 'new_tab_page.dart';
 import 'passwords_screen.dart';
 import 'reader_screen.dart';
@@ -495,6 +496,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
         _MenuItem(Icons.account_circle_outlined, 'Tài khoản\n& đồng bộ',
             () => showAccountDialog(context, s)),
       _MenuItem(Icons.key_outlined, 'Mật khẩu', _openPasswords),
+      _MenuItem(Icons.move_down, 'Nhập dữ liệu\ntừ Chrome/Edge', () => Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => ImportScreen(state: s)))),
       _MenuItem(Icons.password, 'Đề xuất\nmật khẩu mạnh',
           onPage ? () => _suggestPassword(t) : null),
       _MenuItem(Icons.settings_outlined, 'Cài đặt', _openSettings),

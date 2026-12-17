@@ -85,6 +85,9 @@ class SmokeTest {
   /// Ghi nhận trình quản lý mật khẩu đã bắt được một lần đăng nhập (kiểm tra cầu nối JS).
   static bool pwCaptured = false;
 
+  /// Kết quả tự nhập dấu trang từ trình duyệt khác (kiểm tra trình nhập dữ liệu).
+  static String importResult = '';
+
   static Future<void> report(InAppWebViewController c, String title, String url) async {
     final f = _file;
     if (f == null || _done || !url.startsWith('http')) return;
@@ -114,7 +117,7 @@ class SmokeTest {
       }
     } catch (_) {}
     try {
-      File(f).writeAsStringSync('$title|$url|$page|pw=$pwCaptured');
+      File(f).writeAsStringSync('$title|$url|$page|pw=$pwCaptured|import=$importResult');
     } catch (_) {}
   }
 }

@@ -11,6 +11,8 @@ Chrome và Edge, giao diện "khí năng lượng" cam–xanh với linh vật g
 | Thanh tab ngang, thanh Yêu thích, phím tắt Ctrl+T/W/L/F/D/H, Ctrl+Tab, F5 (máy tính) | Chrome / Edge |
 | **Thanh bên**: Google Dịch Việt→Anh, Copilot, Claude, Gmail, Mailtrack, Messenger, Zalo | Cốc Cốc / Edge |
 | **Dịch cả trang** sang tiếng Anh / tiếng Việt (Google Dịch) | Chrome |
+| **Nhập dữ liệu**: Yêu thích tự động từ Chrome/Edge/Cốc Cốc/Brave/Opera/Vivaldi (Windows), file HTML (mọi trình duyệt), mật khẩu CSV – xem `HUONG_DAN_NHAP_DU_LIEU.md` | Edge |
+| **Trình quản lý mật khẩu**: lưu, tự điền, đồng bộ mã hóa đầu-cuối, kiểm tra rò rỉ | Chrome / Cốc Cốc |
 | Kiểm tra chính tả khi gõ (bộ kiểm tra của Windows / bàn phím điện thoại) | Cả hai |
 | Tab **InPrivate** giao diện tím, không lưu lịch sử/cookie | Edge (Ẩn danh của Chrome) |
 | **Bộ sưu tập** (Collections) | Edge |
