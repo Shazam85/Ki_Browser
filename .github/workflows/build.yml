@@ -9,6 +9,11 @@ name: Build Ki
 
 on:
   workflow_dispatch:
+    inputs:
+      phat_hanh:
+        description: 'Phát hành bản này lên trang Releases (đọc số phiên bản trong pubspec.yaml)'
+        type: boolean
+        default: false
   push:
     branches: [main, 'claude/**']
     tags: ['v*']
@@ -308,19 +313,22 @@ jobs:
 
   # Khi đẩy tag v1.2.3: tạo trang Releases kèm bộ cài Windows, bản portable và APK.
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    # Phát hành khi: đẩy tag v1.2.3, HOẶC bấm "Run workflow" trên nhánh main và tick "Phát hành".
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.phat_hanh && github.ref == 'refs/heads/main')
     needs: [windows, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v7
         with:
           path: out
       - name: Tạo bản phát hành
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
         run: |
           mkdir -p files
           find out/Ki-Windows out/Ki-Android -type f \( -name '*.exe' -o -name '*.zip' -o -name '*.apk' \) -exec cp {} files/ \;
@@ -336,5 +344,12 @@ jobs:
           bấm **Thông tin thêm → Vẫn chạy**.
           MD
           sed -i 's/^          //' notes.md
-          gh release create "$TAG" files/* --repo "$GITHUB_REPOSITORY" --title "Ki ${TAG#v}" \
-            --notes-file notes.md --generate-notes
+          if [ "$REF_TYPE" = tag ]; then TAG="$REF_NAME"; else
+            TAG="v$(grep -m1 '^version:' pubspec.yaml | sed -E 's/version:[[:space:]]*([0-9.]+).*/\1/')"; fi
+          echo "Phát hành $TAG"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" files/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" files/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "Ki ${TAG#v}" --notes-file notes.md --generate-notes
+          fi

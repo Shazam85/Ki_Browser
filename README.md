@@ -116,11 +116,9 @@ Xem **HUONG_DAN_PHAT_HANH.md** để đưa app lên App Store / Google Play và 
 1. Sửa dòng `version:` trong `pubspec.yaml` (vd `1.2.0+3`; số sau dấu `+` tự tăng trên GitHub).
 2. Đẩy lên `main`, chờ **Actions → Build Ki** xanh (có bước tự kiểm tra cài đặt, mở web, mật khẩu,
    nhập dữ liệu, chính tả).
-3. Tạo tag cùng số phiên bản:
-   ```
-   git tag v1.2.0
-   git push origin v1.2.0
-   ```
+3. Bấm phát hành (không cần dòng lệnh): repo trên GitHub → **Actions** → **Build Ki** → nút
+   **Run workflow** → nhánh `main` → tick **Phát hành bản này** → **Run workflow**.
+   (Người quen dòng lệnh có thể thay bằng `git tag v1.2.0 && git push origin v1.2.0`.)
 4. GitHub tự tạo trang **Releases** kèm `Ki-Setup-1.2.0.exe`, bản portable, APK và `SHA256SUMS.txt`.
    Ki đã cài trên Windows/Android tự báo **"Đã có Ki 1.2.0"** trong vòng một ngày.
 5. Google Play: tải `Ki-1.2.0-GooglePlay.aab` (chỉ có khi đã thêm khóa ký `KEYSTORE_BASE64`…) lên Play Console.
