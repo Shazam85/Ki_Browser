@@ -177,6 +177,26 @@ jobs:
           if ($loaded -notmatch 'autofill=true') { "Tự điền mật khẩu KHÔNG điền được vào form đăng nhập thử" | Tee-Object -Append smoke/result.txt; exit 1 }
           if ($loaded -notmatch 'pw=true') { "Trình quản lý mật khẩu KHÔNG bắt được lần đăng nhập thử" | Tee-Object -Append smoke/result.txt; exit 1 }
 
+      # Giống lúc Ki tự cập nhật: Ki đang mở -> chạy bộ cài im lặng -> Ki phải được đóng,
+      # cài đè, rồi tự mở lại.
+      - name: Thử cập nhật đè khi Ki đang mở
+        shell: pwsh
+        run: |
+          $exe = "$env:ProgramFiles\Ki\Ki.exe"
+          $p = Start-Process $exe -PassThru
+          Start-Sleep -Seconds 12
+          $setup = Get-ChildItem dist/Ki-Setup-*.exe | Select-Object -First 1
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          Start-Process $setup.FullName -ArgumentList '/SILENT','/SUPPRESSMSGBOXES','/NORESTART','/CLOSEAPPLICATIONS','/KIUPDATE' -Wait
+          "Cài đè xong sau $([int]$sw.Elapsed.TotalSeconds) giây"
+          Start-Sleep -Seconds 8
+          $old = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+          $ki = Get-Process -Name Ki -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $p.Id }
+          "ki-cu-da-dong=$(-not $old) ki-moi-dang-chay=$([bool]$ki)" | Tee-Object -Append smoke/result.txt
+          Get-Process -Name Ki -ErrorAction SilentlyContinue | Stop-Process -Force
+          if ($old) { "Bộ cài KHÔNG đóng được Ki đang chạy" ; exit 1 }
+          if (-not $ki) { "Ki KHÔNG tự mở lại sau khi cập nhật"; exit 1 }
+
       - uses: actions/upload-artifact@v7
         if: always()
         with:
