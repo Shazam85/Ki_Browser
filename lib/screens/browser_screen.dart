@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -473,6 +474,85 @@ class _BrowserScreenState extends State<BrowserScreen> {
     return store && url.contains('/detail/') && KiExtensions.parseStoreLink(url) != null;
   }
 
+  /// Menu chuột phải trên tab (giống Edge).
+  Future<void> _tabMenu(BrowserTab t, Offset pos) async {
+    final list = s.activeTabs;
+    final i = list.indexOf(t);
+    final v = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(pos.dx, pos.dy, pos.dx, pos.dy),
+      items: [
+        const PopupMenuItem(value: 'new', child: Text('Tab mới bên phải')),
+        if (t.url != null) const PopupMenuItem(value: 'reload', child: Text('Tải lại')),
+        const PopupMenuItem(value: 'dup', child: Text('Nhân bản tab')),
+        PopupMenuItem(value: 'pin', child: Text(t.pinned ? 'Bỏ ghim tab' : 'Ghim tab')),
+        const PopupMenuDivider(),
+        if (!t.pinned) const PopupMenuItem(value: 'close', child: Text('Đóng tab   (Ctrl+W)')),
+        if (list.length > 1) const PopupMenuItem(value: 'others', child: Text('Đóng các tab khác')),
+        if (i >= 0 && i < list.length - 1)
+          const PopupMenuItem(value: 'right', child: Text('Đóng các tab bên phải')),
+        if (s.closedTabs.isNotEmpty)
+          const PopupMenuItem(value: 'reopen', child: Text('Mở lại tab đã đóng   (Ctrl+Shift+T)')),
+      ],
+    );
+    switch (v) {
+      case 'new':
+        final nt = s.newTab(private: t.incognito);
+        s.moveTab(s.activeTabs.indexOf(nt), i + 1);
+      case 'reload':
+        t.controller?.reload();
+      case 'dup':
+        s.duplicateTab(t);
+      case 'pin':
+        s.setPinned(t, !t.pinned);
+      case 'close':
+        s.closeTab(t);
+      case 'others':
+        s.closeOtherTabs(t);
+      case 'right':
+        s.closeTabsToRight(t);
+      case 'reopen':
+        s.reopenClosedTab();
+    }
+  }
+
+  /// In trang (hộp thoại in của Edge WebView2 / hệ điều hành).
+  Future<void> _print(BrowserTab t) async {
+    try {
+      await t.controller?.evaluateJavascript(source: 'window.print();');
+    } catch (_) {
+      _toast('Trang này không in được');
+    }
+  }
+
+  /// Chụp phần trang đang hiển thị và lưu thành ảnh PNG (giống "Chụp web" của Edge).
+  Future<void> _capture(BrowserTab t) async {
+    final c = t.controller;
+    if (c == null) return;
+    try {
+      final png = await c.takeScreenshot(
+          screenshotConfiguration: ScreenshotConfiguration(compressFormat: CompressFormat.PNG));
+      if (png == null) throw 'no image';
+      final now = DateTime.now();
+      String two(int x) => x.toString().padLeft(2, '0');
+      final uri = await FilePicker.saveFile(
+        fileName: 'Ki chụp ${now.year}-${two(now.month)}-${two(now.day)} ${two(now.hour)}${two(now.minute)}${two(now.second)}.png',
+        bytes: png,
+        mimeType: 'image/png',
+        dialogTitle: 'Lưu ảnh chụp trang',
+      );
+      if (uri != null) _toast('Đã lưu ảnh chụp trang');
+    } catch (e) {
+      _toast('Không chụp được trang này');
+    }
+  }
+
+  void _selectTabNumber(int n) {
+    final list = s.activeTabs;
+    if (list.isEmpty) return;
+    s.selectTab(n >= 9 || n > list.length ? list.last : list[n - 1]);
+  }
+
   void _openSettings() => Navigator.of(context)
       .push(MaterialPageRoute(builder: (_) => SettingsScreen(state: s)));
 
@@ -525,6 +605,11 @@ class _BrowserScreenState extends State<BrowserScreen> {
       _MenuItem(Icons.history, 'Lịch sử', () => _openLibrary(1), 'Ctrl+H'),
       _MenuItem(Icons.collections_bookmark_outlined, 'Bộ sưu tập', () => _openLibrary(2)),
       _MenuItem(Icons.devices_other, 'Tab từ\nthiết bị khác', () => _openLibrary(3)),
+      if (s.closedTabs.isNotEmpty)
+        _MenuItem(Icons.restore_page_outlined, 'Mở lại tab\nđã đóng', s.reopenClosedTab, 'Ctrl+Shift+T'),
+      _MenuItem(Icons.print_outlined, 'In', onPage ? () => _print(t) : null, 'Ctrl+P'),
+      _MenuItem(Icons.screenshot_monitor_outlined, 'Chụp\ntrang web', onPage ? () => _capture(t) : null,
+          'Ctrl+Shift+S'),
       _MenuItem(Icons.library_add_outlined, 'Thêm vào\nbộ sưu tập',
           onPage ? () => _addToCollection(t) : null),
       _MenuItem(Icons.translate, 'Dịch trang\nsang tiếng Anh', () => _translatePage(t, 'en')),
@@ -764,6 +849,12 @@ class _BrowserScreenState extends State<BrowserScreen> {
 
   // -------------------------------------------------------------------- UI
   Map<ShortcutActivator, VoidCallback> get _shortcuts => {
+        const SingleActivator(LogicalKeyboardKey.keyT, control: true, shift: true): s.reopenClosedTab,
+        const SingleActivator(LogicalKeyboardKey.keyP, control: true): () => _print(s.current),
+        const SingleActivator(LogicalKeyboardKey.keyS, control: true, shift: true): () =>
+            _capture(s.current),
+        for (var n = 1; n <= 9; n++)
+          SingleActivator(LogicalKeyboardKey(0x00000000030 + n), control: true): () => _selectTabNumber(n),
         const SingleActivator(LogicalKeyboardKey.keyT, control: true): () =>
             s.newTab(private: s.privateMode),
         const SingleActivator(LogicalKeyboardKey.keyN, control: true, shift: true): () =>
@@ -904,20 +995,36 @@ class _BrowserScreenState extends State<BrowserScreen> {
         ),
         Expanded(
           child: LayoutBuilder(builder: (context, box) {
-            final w = ((box.maxWidth - 44) / math.max(1, list.length)).clamp(60.0, 240.0).toDouble();
-            return ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.only(top: 6),
-              children: [
-                for (final t in list) _tabChip(t, t == current, w, scheme),
-                IconButton(
-                  tooltip: 'Tab mới (Ctrl+T)',
-                  iconSize: 20,
-                  icon: const Icon(Icons.add),
-                  onPressed: () => s.newTab(private: s.privateMode),
+            final pinned = list.where((t) => t.pinned).length;
+            final w = ((box.maxWidth - 44 - pinned * 46) / math.max(1, list.length - pinned))
+                .clamp(60.0, 240.0)
+                .toDouble();
+            return Row(children: [
+              Flexible(
+                child: ReorderableListView(
+                  scrollDirection: Axis.horizontal,
+                  buildDefaultDragHandles: false,
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.only(top: 6),
+                  onReorder: s.moveTab,
+                  proxyDecorator: (child, _, __) => Material(elevation: 4, child: child),
+                  children: [
+                    for (var i = 0; i < list.length; i++)
+                      ReorderableDragStartListener(
+                        key: ValueKey('chip-${list[i].id}'),
+                        index: i,
+                        child: _tabChip(list[i], list[i] == current, list[i].pinned ? 44 : w, scheme),
+                      ),
+                  ],
                 ),
-              ],
-            );
+              ),
+              IconButton(
+                tooltip: 'Tab mới (Ctrl+T)',
+                iconSize: 20,
+                icon: const Icon(Icons.add),
+                onPressed: () => s.newTab(private: s.privateMode),
+              ),
+            ]);
           }),
         ),
       ]),
@@ -928,7 +1035,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
     final loading = t.url != null && t.progress < 1;
     return Listener(
       onPointerDown: (e) {
-        if (e.buttons == kMiddleMouseButton) s.closeTab(t);
+        if (e.buttons == kMiddleMouseButton && !t.pinned) s.closeTab(t);
+        if (e.buttons == kSecondaryMouseButton) _tabMenu(t, e.position);
       },
       child: Tooltip(
         message: '${t.title}\n${t.url ?? ''}',
@@ -938,7 +1046,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
           child: Container(
             width: width,
             margin: const EdgeInsets.only(right: 2),
-            padding: const EdgeInsets.only(left: 10),
+            padding: EdgeInsets.only(left: t.pinned ? 14 : 10),
             decoration: BoxDecoration(
               color: selected ? scheme.surface : Colors.transparent,
               borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
@@ -956,14 +1064,16 @@ class _BrowserScreenState extends State<BrowserScreen> {
                     width: 16,
                     height: 16,
                     errorBuilder: (_, __, ___) => const Icon(Icons.public, size: 16)),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(t.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall),
-              ),
-              if (width > 90)
+              if (!t.pinned) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(t.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall),
+                ),
+              ],
+              if (width > 90 && !t.pinned)
                 InkWell(
                   borderRadius: BorderRadius.circular(10),
                   onTap: () => s.closeTab(t),

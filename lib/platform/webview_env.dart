@@ -96,6 +96,7 @@ class SmokeTest {
 
   /// Kết quả nạp tiện ích thử (KI_SMOKE_EXT) và dấu vết nó để lại trên trang.
   static String extResult = '';
+  static String newsResult = '';
 
   static Future<void> report(InAppWebViewController c, String title, String url) async {
     final f = _file;
@@ -178,7 +179,7 @@ class SmokeTest {
     }
     try {
       File(f).writeAsStringSync(
-          '$title|$url|$page|pw=$pwCaptured|attack=$pwAttack|autofill=$pwAutofill|import=$importResult|spell=$spellResult|ext=$extResult');
+          '$title|$url|$page|pw=$pwCaptured|attack=$pwAttack|autofill=$pwAutofill|import=$importResult|spell=$spellResult|ext=$extResult|news=$newsResult');
     } catch (_) {}
   }
 }

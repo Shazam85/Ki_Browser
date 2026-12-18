@@ -18,6 +18,9 @@ class BrowserTab {
   bool canGoBack = false;
   bool canGoForward = false;
   bool desktopMode = false;
+
+  /// Tab ghim (giống Edge/Chrome): luôn ở đầu, chỉ hiện biểu tượng, không có nút đóng.
+  bool pinned = false;
   Uint8List? thumbnail;
   String findStatus = '';
   InAppWebViewController? controller;

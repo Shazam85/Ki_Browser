@@ -282,10 +282,30 @@ jobs:
       - name: Tạo thư mục nền tảng Android
         run: flutter create . --org com.tenban --project-name ki_browser --platforms=android
 
+      # Kho plugin Gradle (plugins.gradle.org) thỉnh thoảng không trả được thư viện Kotlin
+      # -> cho mọi bản build (kể cả phần Gradle của Flutter) tìm thêm ở Maven Central và Google.
+      - name: Thêm kho dự phòng cho Gradle
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/ki-repos.gradle <<'GRADLE'
+          beforeSettings { settings ->
+              settings.pluginManagement.repositories {
+                  mavenCentral()
+                  google()
+                  gradlePluginPortal()
+              }
+          }
+          allprojects {
+              buildscript.repositories { mavenCentral(); google() }
+          }
+          GRADLE
+          sed -i 's/^          //' ~/.gradle/init.d/ki-repos.gradle
+          cat ~/.gradle/init.d/ki-repos.gradle
+
       - run: flutter pub get
 
       - name: Kiểm thử trình nhập dữ liệu và chính tả tiếng Việt
-        run: flutter test test/importers_test.dart test/vi_spell_test.dart test/extensions_test.dart
+        run: flutter test test/importers_test.dart test/vi_spell_test.dart test/extensions_test.dart test/news_test.dart
 
       # Plugin cũ (vd flutter_inappwebview_android) còn dùng proguard-android.txt mà Android Gradle Plugin mới đã cấm.
       - name: Vá cấu hình ProGuard của các plugin cũ

@@ -10,6 +10,7 @@ import 'passwords/vault.dart';
 import 'platform/webview_env.dart';
 import 'screens/browser_screen.dart';
 import 'services/auth.dart';
+import 'services/news.dart';
 import 'services/updater.dart';
 import 'spell/spell_js.dart';
 import 'services/sync.dart';
@@ -58,6 +59,15 @@ Future<void> main(List<String> args) async {
     } catch (e) {
       SmokeTest.extResult = 'error=$e';
     }
+  }
+  if (Platform.environment['KI_SMOKE_FILE'] != null) {
+    // Tải song song, không chặn lúc mở app.
+    Future.wait([for (final c in newsCategories) News.load(c)]).then((all) {
+      SmokeTest.newsResult = [
+        for (var i = 0; i < all.length; i++)
+          '${newsCategories[i].key}:${all[i].length}/${all[i].where((x) => x.image != null).length}img',
+      ].join(',');
+    });
   }
   kiAuth = AuthService();
   await kiAuth.load();

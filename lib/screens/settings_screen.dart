@@ -138,6 +138,12 @@ class SettingsScreen extends StatelessWidget {
             onChanged: (_) => state.toggleSidebar(),
           ),
           SwitchListTile(
+            title: const Text('Hiện tin tức trên trang thẻ mới'),
+            subtitle: const Text('VnExpress, Tuổi Trẻ, Thanh Niên, Google News – theo chuyên mục'),
+            value: state.showNews,
+            onChanged: state.setShowNews,
+          ),
+          SwitchListTile(
             title: const Text('Hiện thanh Yêu thích (máy tính)'),
             subtitle: const Text('Thanh dưới ô địa chỉ, chứa các trang đã gắn sao'),
             value: state.showFavoritesBar,

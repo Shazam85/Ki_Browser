@@ -59,6 +59,9 @@ class BrowserState extends ChangeNotifier {
   bool sidebarVisible = true;
   bool showFavoritesBar = true;
 
+  /// Bảng tin trên trang thẻ mới (giống Chrome / Edge).
+  bool showNews = true;
+
   /// Ứng dụng thanh bên bị ẩn (theo địa chỉ).
   final Set<String> hiddenSidebarApps = {};
 
@@ -130,10 +133,90 @@ class BrowserState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Tab vừa đóng (để "Mở lại tab đã đóng", Ctrl+Shift+T). InPrivate không lưu.
+  final List<({String url, String title})> closedTabs = [];
+
+  void _rememberClosed(BrowserTab t) {
+    final u = t.url;
+    if (t.incognito || u == null || !u.startsWith('http')) return;
+    closedTabs.add((url: u, title: t.title));
+    if (closedTabs.length > 25) closedTabs.removeAt(0);
+  }
+
+  void reopenClosedTab() {
+    if (closedTabs.isEmpty) return;
+    final c = closedTabs.removeLast();
+    newTab(url: c.url);
+  }
+
+  void duplicateTab(BrowserTab t) {
+    final u = t.url;
+    final list = t.incognito ? privateTabs : tabs;
+    final nt = newTab(private: t.incognito, url: u);
+    // đặt ngay sau tab gốc như Edge
+    list.remove(nt);
+    list.insert(list.indexOf(t) + 1, nt);
+    saveTabs();
+    notifyListeners();
+  }
+
+  void setPinned(BrowserTab t, bool pinned) {
+    final list = t.incognito ? privateTabs : tabs;
+    t.pinned = pinned;
+    list.remove(t);
+    final firstUnpinned = list.indexWhere((x) => !x.pinned);
+    // ghim: đặt cuối nhóm ghim; bỏ ghim: đặt đầu nhóm thường
+    list.insert(firstUnpinned < 0 ? list.length : firstUnpinned, t);
+    saveTabs();
+    notifyListeners();
+  }
+
+  /// Kéo thả sắp xếp tab (không cho tab thường chen vào nhóm ghim và ngược lại).
+  void moveTab(int from, int to) {
+    final list = activeTabs;
+    if (from < 0 || from >= list.length) return;
+    final t = list.removeAt(from);
+    var dest = to > from ? to - 1 : to;
+    final pinnedCount = list.where((x) => x.pinned).length;
+    dest = t.pinned ? dest.clamp(0, pinnedCount) : dest.clamp(pinnedCount, list.length);
+    list.insert(dest, t);
+    saveTabs();
+    notifyListeners();
+  }
+
+  void closeOtherTabs(BrowserTab keep) {
+    final list = keep.incognito ? privateTabs : tabs;
+    for (final t in [...list]) {
+      if (t != keep && !t.pinned) {
+        _rememberClosed(t);
+        list.remove(t);
+      }
+    }
+    selectTab(keep);
+    saveTabs();
+    notifyListeners();
+  }
+
+  void closeTabsToRight(BrowserTab from) {
+    final list = from.incognito ? privateTabs : tabs;
+    final i = list.indexOf(from);
+    if (i < 0) return;
+    for (final t in list.sublist(i + 1)) {
+      if (!t.pinned) {
+        _rememberClosed(t);
+        list.remove(t);
+      }
+    }
+    if (!list.contains(current)) selectTab(from);
+    saveTabs();
+    notifyListeners();
+  }
+
   void closeTab(BrowserTab t) {
     final list = t.incognito ? privateTabs : tabs;
     final i = list.indexOf(t);
     if (i < 0) return;
+    _rememberClosed(t);
     list.removeAt(i);
     if (list.isEmpty) {
       if (t.incognito) {
@@ -322,6 +405,13 @@ class BrowserState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setShowNews(bool v) {
+    showNews = v;
+    _prefs?.setBool('news', v);
+    _dirty();
+    notifyListeners();
+  }
+
   void setShowFavoritesBar(bool v) {
     showFavoritesBar = v;
     _prefs?.setBool('favbar', v);
@@ -486,6 +576,7 @@ class BrowserState extends ChangeNotifier {
           'tracking': trackingPrevention,
           'sidebar': sidebarVisible,
           'favbar': showFavoritesBar,
+          'news': showNews,
           'sidebarHidden': hiddenSidebarApps.toList(),
           'bgmode': backgroundMode.name,
           'bgcustom': customBackgrounds,
@@ -526,6 +617,7 @@ class BrowserState extends ChangeNotifier {
         trackingPrevention = st['tracking'] as bool? ?? trackingPrevention;
         sidebarVisible = st['sidebar'] as bool? ?? sidebarVisible;
         showFavoritesBar = st['favbar'] as bool? ?? showFavoritesBar;
+        showNews = st['news'] as bool? ?? showNews;
         backgroundMode = BackgroundMode.values.firstWhere((e) => e.name == st['bgmode'],
             orElse: () => backgroundMode);
         final hidden = (st['sidebarHidden'] as List?)?.cast<String>() ?? const <String>[];
@@ -588,6 +680,7 @@ class BrowserState extends ChangeNotifier {
     p.setBool('tracking', trackingPrevention);
     p.setBool('sidebar', sidebarVisible);
     p.setBool('favbar', showFavoritesBar);
+    p.setBool('news', showNews);
     p.setStringList('sidebar_hidden', hiddenSidebarApps.toList());
     p.setString('bgmode', backgroundMode.name);
     p.setStringList('bgcustom', customBackgrounds);
@@ -621,6 +714,7 @@ class BrowserState extends ChangeNotifier {
     trackingPrevention = p.getBool('tracking') ?? true;
     sidebarVisible = p.getBool('sidebar') ?? true;
     showFavoritesBar = p.getBool('favbar') ?? true;
+    showNews = p.getBool('news') ?? true;
     syncHistory = p.getBool('sync_history') ?? false;
     hiddenSidebarApps.addAll(p.getStringList('sidebar_hidden') ?? const <String>[]);
     backgroundMode = BackgroundMode.values.firstWhere(
@@ -653,6 +747,12 @@ class BrowserState extends ChangeNotifier {
       _createTab(false, url: u.isEmpty ? null : u);
     }
     if (tabs.isEmpty) _createTab(false);
+    try {
+      for (final idx in (jsonDecode(p.getString('tabs_pinned_idx') ?? '[]') as List)) {
+        final k = (idx as num).toInt();
+        if (k >= 0 && k < tabs.length) tabs[k].pinned = true;
+      }
+    } catch (_) {}
   }
 
   /// Bảo đảm luôn có ít nhất một tab (dùng khi đọc dữ liệu đã lưu bị lỗi).
@@ -660,7 +760,11 @@ class BrowserState extends ChangeNotifier {
     if (tabs.isEmpty) _createTab(false);
   }
 
-  void saveTabs() => _prefs?.setStringList('tabs', [for (final t in tabs) t.url ?? '']);
+  void saveTabs() {
+    _prefs?.setStringList('tabs', [for (final t in tabs) t.url ?? '']);
+    _prefs?.setString('tabs_pinned_idx',
+        jsonEncode([for (var i = 0; i < tabs.length; i++) if (tabs[i].pinned) i]));
+  }
 
   List<SavedPage> _decodeList(String? raw) {
     if (raw == null) return [];

@@ -7,6 +7,7 @@ import '../importers/browser_import.dart';
 import '../models.dart';
 import '../platform/webview_env.dart';
 import '../services/backgrounds.dart';
+import '../services/news.dart';
 import '../theme.dart';
 import '../widgets/ki_mascot.dart';
 import 'import_screen.dart';
@@ -280,6 +281,15 @@ class _NewTabPageState extends State<NewTabPage> {
                   ),
                 ),
               ),
+            if (!widget.incognito && s.showNews) ...[
+              const SizedBox(height: 32),
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1100),
+                  child: _NewsFeed(onOpen: widget.onOpen, onHide: () => s.setShowNews(false)),
+                ),
+              ),
+            ],
           ],
         );
       }),
@@ -316,6 +326,166 @@ class _NewTabPageState extends State<NewTabPage> {
           ),
         ),
     ]);
+  }
+}
+
+/// Bảng tin (giống "Khám phá" của Chrome và tin tức trên trang thẻ mới của Edge).
+class _NewsFeed extends StatefulWidget {
+  const _NewsFeed({required this.onOpen, required this.onHide});
+  final ValueChanged<String> onOpen;
+  final VoidCallback onHide;
+
+  @override
+  State<_NewsFeed> createState() => _NewsFeedState();
+}
+
+class _NewsFeedState extends State<_NewsFeed> {
+  var _cat = newsCategories.first;
+  late Future<List<NewsItem>> _items = News.load(_cat);
+  int _show = 12;
+
+  void _pick(NewsCategory c, {bool refresh = false}) => setState(() {
+        _cat = c;
+        _show = 12;
+        _items = News.load(c, refresh: refresh);
+      });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surface.withValues(alpha: 0.94),
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            const Icon(Icons.newspaper, color: KiColors.orange),
+            const SizedBox(width: 8),
+            Text('Tin tức', style: Theme.of(context).textTheme.titleMedium),
+            const Spacer(),
+            IconButton(
+              tooltip: 'Làm mới',
+              icon: const Icon(Icons.refresh),
+              onPressed: () => _pick(_cat, refresh: true),
+            ),
+            IconButton(
+              tooltip: 'Ẩn tin tức (bật lại trong Cài đặt)',
+              icon: const Icon(Icons.visibility_off_outlined),
+              onPressed: widget.onHide,
+            ),
+          ]),
+          SizedBox(
+            height: 40,
+            child: ListView(scrollDirection: Axis.horizontal, children: [
+              for (final c in newsCategories)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                    label: Text(c.label),
+                    selected: c == _cat,
+                    onSelected: (_) => _pick(c),
+                  ),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 8),
+          FutureBuilder<List<NewsItem>>(
+            future: _items,
+            builder: (context, snap) {
+              if (snap.connectionState != ConnectionState.done) {
+                return const Padding(
+                  padding: EdgeInsets.all(32),
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+              final items = snap.data ?? const <NewsItem>[];
+              if (items.isEmpty) {
+                return Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(children: [
+                    const Text('Chưa tải được tin. Kiểm tra kết nối mạng.'),
+                    TextButton(onPressed: () => _pick(_cat, refresh: true), child: const Text('Thử lại')),
+                  ]),
+                );
+              }
+              return LayoutBuilder(builder: (context, box) {
+                final cols = box.maxWidth >= 900 ? 4 : box.maxWidth >= 620 ? 3 : box.maxWidth >= 400 ? 2 : 1;
+                const gap = 10.0;
+                final w = (box.maxWidth - gap * (cols - 1)) / cols;
+                final shown = items.take(_show).toList();
+                return Column(children: [
+                  Wrap(spacing: gap, runSpacing: gap, children: [
+                    for (var i = 0; i < shown.length; i++)
+                      SizedBox(
+                        // Tin đầu tiên to gấp đôi, như bảng tin của Edge.
+                        width: i == 0 && cols >= 3 ? w * 2 + gap : w,
+                        child: _NewsCard(item: shown[i], big: i == 0 && cols >= 3, onOpen: widget.onOpen),
+                      ),
+                  ]),
+                  if (_show < items.length)
+                    TextButton.icon(
+                      icon: const Icon(Icons.expand_more),
+                      label: const Text('Xem thêm tin'),
+                      onPressed: () => setState(() => _show += 12),
+                    ),
+                ]);
+              });
+            },
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _NewsCard extends StatelessWidget {
+  const _NewsCard({required this.item, required this.big, required this.onOpen});
+  final NewsItem item;
+  final bool big;
+  final ValueChanged<String> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final img = item.image;
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      color: scheme.surfaceContainerLow,
+      child: InkWell(
+        onTap: () => onOpen(item.link),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          AspectRatio(
+            aspectRatio: big ? 2.1 : 16 / 9,
+            child: img == null
+                ? Container(
+                    color: scheme.surfaceContainerHighest,
+                    child: const Icon(Icons.article_outlined, size: 40, color: KiColors.orange),
+                  )
+                : Image.network(img,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(color: scheme.surfaceContainerHighest)),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(item.title,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: (big ? Theme.of(context).textTheme.titleMedium : Theme.of(context).textTheme.bodyMedium)
+                      ?.copyWith(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              Text(
+                [item.source, News.ago(item.time)].where((x) => x.isNotEmpty).join(' · '),
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ]),
+          ),
+        ]),
+      ),
+    );
   }
 }
 
