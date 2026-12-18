@@ -177,6 +177,10 @@ class SmokeTest {
     } catch (e) {
       spellResult = 'error:$e';
     }
+    // Chờ bảng tin tải xong (tối đa 25 giây) để ghi số tin của từng chuyên mục.
+    for (var i = 0; i < 50 && newsResult.isEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
     try {
       File(f).writeAsStringSync(
           '$title|$url|$page|pw=$pwCaptured|attack=$pwAttack|autofill=$pwAutofill|import=$importResult|spell=$spellResult|ext=$extResult|news=$newsResult');
