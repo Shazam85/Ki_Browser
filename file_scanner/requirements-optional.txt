@@ -1,0 +1,3 @@
+# KHÔNG bắt buộc. KiScan chạy offline chỉ với Python chuẩn.
+pypdf>=4.0        # đọc & tóm tắt file PDF
+anthropic>=1.0    # tóm tắt bằng AI Claude (cần Internet + API key)

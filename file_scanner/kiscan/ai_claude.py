@@ -1,0 +1,67 @@
+"""Tóm tắt bằng Claude (tùy chọn, cần mạng + API key). Cài: pip install anthropic
+
+Khóa API: điền trong Cài đặt, hoặc đặt biến môi trường ANTHROPIC_API_KEY.
+"""
+import os
+import re
+
+PROMPT = """Bạn là trợ lý tóm tắt tài liệu công việc. Hãy đọc tài liệu "{name}" dưới đây và trả lời
+bằng {lang}, ĐÚNG định dạng 2 dòng sau, không thêm gì khác:
+TÓM TẮT: <tóm tắt tối đa {n} câu, nêu mục đích, nội dung chính, số liệu/kết luận quan trọng>
+TỪ KHÓA: <tối đa {k} từ khóa, cách nhau bằng dấu phẩy>
+{note}
+<tai_lieu>
+{text}
+</tai_lieu>"""
+
+
+def claude_summarize(text: str, cfg: dict, file_name: str = "") -> dict | None:
+    import anthropic  # ImportError -> quay về offline
+
+    ccfg = cfg.get("claude", {})
+    scfg = cfg.get("summary", {})
+    key = (ccfg.get("api_key") or "").strip()
+    client = anthropic.Anthropic(api_key=key) if key else anthropic.Anthropic()
+    max_chars = int(scfg.get("max_chars", 200000))
+    note = ""
+    if len(text) >= max_chars:
+        note = f"(Lưu ý: chỉ có {max_chars} ký tự đầu của tài liệu.)"
+    prompt = PROMPT.format(name=file_name, lang=ccfg.get("language", "tiếng Việt"),
+                           n=scfg.get("max_sentences", 3), k=scfg.get("max_keywords", 8),
+                           note=note, text=text)
+    params = dict(
+        model=ccfg.get("model") or "claude-opus-5-5",
+        max_tokens=2000,
+        output_config={"effort": ccfg.get("effort", "low")},
+        messages=[{"role": "user", "content": prompt}],
+    )
+    try:
+        # Dự phòng phía máy chủ khi bị từ chối (refusal) -> tự chạy lại trên model khác
+        resp = client.beta.messages.create(betas=["server-side-fallback-2026-07-01"],
+                                           fallbacks="default", **params)
+    except TypeError:  # thư viện anthropic cũ chưa có tham số fallbacks
+        resp = client.messages.create(**params)
+    if resp.stop_reason == "refusal":
+        return None
+    out = "".join(b.text for b in resp.content if b.type == "text").strip()
+    if not out:
+        return None
+    m_sum = re.search(r"TÓM TẮT\s*:\s*(.+?)(?:\n\s*TỪ KHÓA|$)", out, re.S | re.I)
+    m_kw = re.search(r"TỪ KHÓA\s*:\s*(.+)", out, re.I)
+    return {
+        "summary": (m_sum.group(1) if m_sum else out).strip(),
+        "keywords": m_kw.group(1).strip() if m_kw else "",
+        "engine": "claude",
+    }
+
+
+def claude_available(cfg: dict) -> str:
+    """Kiểm tra nhanh cấu hình; trả về chuỗi mô tả trạng thái."""
+    try:
+        import anthropic  # noqa: F401  (chỉ kiểm tra đã cài)
+    except ImportError:
+        return "Chưa cài thư viện: pip install anthropic"
+    if not (cfg.get("claude", {}).get("api_key") or os.environ.get("ANTHROPIC_API_KEY")
+            or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
+        return "Chưa có API key (điền trong Cài đặt hoặc đặt ANTHROPIC_API_KEY)"
+    return "Sẵn sàng (cần kết nối Internet khi tóm tắt)"

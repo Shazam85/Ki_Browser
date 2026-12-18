@@ -1,0 +1,9 @@
+**{{stt}}. {{ten_file}}**
+- Trạng thái: {{trang_thai}} lúc {{thoi_gian}} ({{thu}}, tuần {{tuan}})
+- Loại file: {{loai_file}} | Dung lượng: {{kich_thuoc}}{{#so_tu}} | Số từ: {{so_tu}}{{/so_tu}}
+- Đường dẫn: {{duong_dan}}
+- Ngày tạo: {{ngay_tao}} | Sửa lần cuối: {{ngay_sua}}
+{{#tom_tat}}- Tóm tắt nội dung: {{tom_tat}}
+{{/tom_tat}}{{#tu_khoa}}- Từ khóa: {{tu_khoa}}
+{{/tu_khoa}}{{#ghi_chu}}- Ghi chú: {{ghi_chu}}
+{{/ghi_chu}}

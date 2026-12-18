@@ -136,3 +136,7 @@ Xem **HUONG_DAN_PHAT_HANH.md** để đưa app lên App Store / Google Play và 
    Ki đã cài trên Windows/Android tự báo **"Đã có Ki 1.2.0"** trong vòng một ngày.
 5. Google Play: tải `Ki-1.2.0-GooglePlay.aab` (chỉ có khi đã thêm khóa ký `KEYSTORE_BASE64`…) lên Play Console.
    iOS: chạy Codemagic.
+
+## Công cụ đi kèm: KiScan (quét file, báo cáo, kế hoạch tuần)
+
+Chương trình độc lập chạy offline trên PC, nằm trong thư mục [`file_scanner/`](file_scanner/README.md).
