@@ -150,8 +150,8 @@ def install_windows_tasks(cfg: dict) -> str:
                          if j.get("enabled", True))
     out = []
     for c in schtasks_commands(cfg):
-        r = subprocess.run(c, capture_output=True, text=True)
-        out.append(f"{c[5]}: {'OK' if r.returncode == 0 else 'LỖI ' + (r.stderr or r.stdout).strip()}")
+        r = subprocess.run(c, capture_output=True, text=True, errors="replace")
+        out.append(f"{c[4].split(chr(92))[-1]}: {'OK' if r.returncode == 0 else 'LỖI ' + (r.stderr or r.stdout).strip()}")
     return "\n".join(out) or "Không có lịch nào đang bật."
 
 

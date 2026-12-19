@@ -137,6 +137,8 @@ def main(argv=None):
                f"{r['context']['so_sua']} sửa, {r['context']['so_xoa']} xóa")
         for x in r["paths"]:
             _print("  ->", x)
+        for w in r.get("warnings", []):
+            _print("  [!]", w)
         return 0
 
     if args.cmd == "plan":

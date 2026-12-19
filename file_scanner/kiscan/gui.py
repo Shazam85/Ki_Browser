@@ -461,6 +461,8 @@ class App(tk.Tk):
             c = r["context"]
             self.status.set(f"Đã lập báo cáo {c['ky_bao_cao']}: {c['so_moi']} mới, {c['so_sua']} sửa, "
                             f"{c['so_xoa']} xóa → {', '.join(os.path.basename(p) for p in r['paths'])}")
+            if r.get("warnings"):
+                messagebox.showwarning(APP_NAME, "Báo cáo đã lập, nhưng:\n\n" + "\n".join(r["warnings"]))
 
         self.run_bg(work, done, "Đang lập báo cáo…")
 

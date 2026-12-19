@@ -264,7 +264,9 @@ def output_name(cfg_section: dict, kind_label: str, start, end, default_pattern:
 
 
 def write_outputs(md: str, title: str, out_dir: str, base: str, formats, overwrite=True,
-                  csv_rows=None, xlsx_maker=None, pdf_options=None) -> list:
+                  csv_rows=None, xlsx_maker=None, pdf_options=None, warnings=None) -> list:
+    """Ghi báo cáo ra các định dạng. Định dạng nào không tạo được (vd thiếu bộ tạo PDF) thì bỏ qua,
+    ghi lý do vào `warnings` — các định dạng còn lại vẫn được xuất."""
     os.makedirs(out_dir, exist_ok=True)
     if not overwrite:
         n, cand = 1, base
@@ -288,8 +290,14 @@ def write_outputs(md: str, title: str, out_dir: str, base: str, formats, overwri
             elif fmt == "docx":
                 md_convert.to_docx(md, p)
             elif fmt == "pdf":
-                how = write_pdf(md, p, title, pdf_options or {},
-                                docx_maker=lambda tmp: md_convert.to_docx(md, tmp))
+                try:
+                    how = write_pdf(md, p, title, pdf_options or {},
+                                    docx_maker=lambda tmp: md_convert.to_docx(md, tmp))
+                except RuntimeError as e:
+                    log.warning("Bỏ qua PDF: %s", e)
+                    if warnings is not None:
+                        warnings.append(str(e))
+                    continue
                 log.info("PDF tạo bằng %s", how)
             elif fmt == "xlsx":
                 if xlsx_maker is None:
@@ -387,9 +395,12 @@ def build_report(cfg, db, kind="day", start=None, end=None, formats=None, progre
              "thoi_gian": it["thoi_gian"], "thu_muc": os.path.dirname(it["duong_dan"])}
         rows.append([r.get(c, "") for c in ctx["cot_khoa"]])
     formats = formats or rcfg.get("formats", ["xlsx", "docx", "pdf"])
+    warns = []
     paths = write_outputs(md, ctx["tieu_de"], resolve(rcfg.get("output_dir", "reports")), base,
                           formats, rcfg.get("overwrite", True), rows,
                           xlsx_maker=report_workbook(ctx, rcfg),
-                          pdf_options=pdf_options(cfg, ctx["cot_khoa"], ctx["cot_tieu_de"]))
+                          pdf_options=pdf_options(cfg, ctx["cot_khoa"], ctx["cot_tieu_de"]),
+                          warnings=warns)
     log.info("Đã tạo báo cáo %s: %s", ctx["ky_bao_cao"], ", ".join(paths))
-    return {"paths": paths, "markdown": md, "context": ctx, "start": start, "end": end}
+    return {"paths": paths, "markdown": md, "context": ctx, "start": start, "end": end,
+            "warnings": warns}

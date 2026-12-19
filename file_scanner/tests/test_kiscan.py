@@ -196,6 +196,20 @@ class EndToEnd(unittest.TestCase):
         db.close()
 
 
+class PdfFallbackTests(unittest.TestCase):
+    def test_missing_pdf_engine_keeps_other_formats(self):
+        from unittest import mock
+
+        from kiscan import report
+        out = tempfile.mkdtemp()
+        warns = []
+        with mock.patch.object(report, "write_pdf", side_effect=RuntimeError("thiếu fpdf2")):
+            paths = report.write_outputs("# Tiêu đề\n\nNội dung", "T", out, "bc", ["docx", "pdf", "md"],
+                                         warnings=warns)
+        self.assertEqual(sorted(os.path.basename(p) for p in paths), ["bc.docx", "bc.md"])
+        self.assertEqual(warns, ["thiếu fpdf2"])
+
+
 class ImageTests(unittest.TestCase):
     def test_png_info(self):
         from kiscan.imageinfo import _header_size, image_info
