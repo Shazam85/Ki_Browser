@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
 import 'dart:math' as math;
@@ -12,6 +13,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../browser_state.dart';
 import '../models.dart';
+import '../autofill/address_book.dart';
 import '../passwords/vault.dart';
 import '../passwords/web_integration.dart';
 import '../platform/webview_env.dart';
@@ -24,6 +26,7 @@ import '../widgets/sidebar.dart';
 import 'library_screen.dart';
 import '../extensions/extensions.dart';
 import 'extensions_screen.dart';
+import 'addresses_screen.dart';
 import 'import_screen.dart';
 import 'new_tab_page.dart';
 import 'passwords_screen.dart';
@@ -75,7 +78,13 @@ class _BrowserScreenState extends State<BrowserScreen> {
   bool _finding = false;
   bool _speaking = false;
   PendingSave? _pendingSave;
+  ({String tabId, Map<String, String> fields})? _pendingAddr;
   final Map<String, PasswordBridge> _bridges = {};
+
+  // Chia đôi màn hình (giống Split screen của Edge): hai tab hiện cạnh nhau.
+  String? _splitLeft, _splitRight;
+  double _splitRatio = 0.5;
+  Timer? _sleepTimer;
 
   // Giữ nguyên WebView của từng tab khi giao diện đổi bố cục (rộng/hẹp).
   final Map<String, GlobalKey> _tabKeys = {};
@@ -97,12 +106,17 @@ class _BrowserScreenState extends State<BrowserScreen> {
       if (mounted) setState(() => _speaking = false);
     });
     s.addListener(_onStateChanged);
+    // Tab ngủ: mỗi phút cho các tab lâu không dùng đi ngủ (trừ hai nửa đang chia đôi).
+    _sleepTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      s.sleepIdleTabs(keep: {if (_splitLeft != null) _splitLeft!, if (_splitRight != null) _splitRight!});
+    });
     _syncOmnibox();
   }
 
   @override
   void dispose() {
     s.removeListener(_onStateChanged);
+    _sleepTimer?.cancel();
     _omnibox.dispose();
     _omniFocus.dispose();
     _findText.dispose();
@@ -110,7 +124,47 @@ class _BrowserScreenState extends State<BrowserScreen> {
     super.dispose();
   }
 
+  BrowserTab? _tabById(String? id) {
+    if (id == null) return null;
+    for (final t in s.allTabs) {
+      if (t.id == id) return t;
+    }
+    return null;
+  }
+
+  /// Hai tab đang chia đôi (null nếu không chia đôi hoặc đã chọn tab khác).
+  (BrowserTab, BrowserTab)? get _split {
+    final l = _tabById(_splitLeft), r = _tabById(_splitRight);
+    if (l == null || r == null) return null;
+    final c = s.current;
+    return (c == l || c == r) ? (l, r) : null;
+  }
+
+  /// Bật chia đôi: tab hiện tại ở bên trái, [right] (hoặc một tab mới) ở bên phải.
+  void _startSplit([BrowserTab? right]) {
+    final left = s.current;
+    if (right == left) return;
+    final r = right ?? s.newTab(private: left.incognito);
+    setState(() {
+      _splitLeft = left.id;
+      _splitRight = r.id;
+      _splitRatio = 0.5;
+    });
+    s.selectTab(right == null ? r : left);
+  }
+
+  void _exitSplit() => setState(() {
+        _splitLeft = null;
+        _splitRight = null;
+      });
+
   void _onStateChanged() {
+    // Chọn một tab không thuộc cặp chia đôi -> thoát chia đôi (giống Edge).
+    if (_splitLeft != null && _split == null && mounted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _split == null) _exitSplit();
+      });
+    }
     if (!_omniFocus.hasFocus) _syncOmnibox();
   }
 
@@ -306,7 +360,44 @@ class _BrowserScreenState extends State<BrowserScreen> {
       .push(MaterialPageRoute(builder: (_) => const PasswordsScreen()));
 
   PasswordBridge _bridgeFor(BrowserTab t) =>
-      _bridges.putIfAbsent(t.id, () => PasswordBridge(tabId: t.id, onAskSave: _askSave));
+      _bridges.putIfAbsent(
+          t.id,
+          () => PasswordBridge(
+                tabId: t.id,
+                onAskSave: _askSave,
+                onAskAddress: (f) {
+                  if (mounted) setState(() => _pendingAddr = (tabId: t.id, fields: f));
+                },
+                onManageAddresses: _openAddresses,
+              ));
+
+  void _openAddresses() => Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => const AddressesScreen()));
+
+  /// Thanh "Lưu thông tin để tự điền?" (giống Edge hỏi lưu địa chỉ).
+  Widget _addrBar(Map<String, String> f, ColorScheme scheme) {
+    final label = [f['name'], f['phone'], f['street'], f['city']].whereType<String>().join(' · ');
+    return Material(
+      color: scheme.secondaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
+          const Icon(Icons.contact_mail_outlined, color: KiColors.orange),
+          const Text('Lưu thông tin này để tự điền lần sau?', style: TextStyle(fontWeight: FontWeight.w600)),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          TextButton(onPressed: () => setState(() => _pendingAddr = null), child: const Text('Không')),
+          FilledButton(
+            onPressed: () async {
+              setState(() => _pendingAddr = null);
+              await kiAddressBook.upsert(AddressProfile(fields: Map.of(f)));
+              _toast('Đã lưu thông tin. Lần sau bấm vào ô nhập để chọn điền.');
+            },
+            child: const Text('Lưu'),
+          ),
+        ]),
+      ),
+    );
+  }
 
   void _askSave(PendingSave p) {
     if (mounted) setState(() => _pendingSave = p);
@@ -486,6 +577,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
         if (t.url != null) const PopupMenuItem(value: 'reload', child: Text('Tải lại')),
         const PopupMenuItem(value: 'dup', child: Text('Nhân bản tab')),
         PopupMenuItem(value: 'pin', child: Text(t.pinned ? 'Bỏ ghim tab' : 'Ghim tab')),
+        if (t != s.current && MediaQuery.sizeOf(context).width >= 900)
+          const PopupMenuItem(value: 'split', child: Text('Xem cạnh tab hiện tại (chia đôi)')),
+        if (t != s.current && t.url != null && !t.asleep)
+          const PopupMenuItem(value: 'sleep', child: Text('Cho tab ngủ ngay')),
         const PopupMenuDivider(),
         if (!t.pinned) const PopupMenuItem(value: 'close', child: Text('Đóng tab   (Ctrl+W)')),
         if (list.length > 1) const PopupMenuItem(value: 'others', child: Text('Đóng các tab khác')),
@@ -505,6 +600,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
         s.duplicateTab(t);
       case 'pin':
         s.setPinned(t, !t.pinned);
+      case 'split':
+        _startSplit(t);
+      case 'sleep':
+        s.sleepTab(t);
       case 'close':
         s.closeTab(t);
       case 'others':
@@ -607,6 +706,18 @@ class _BrowserScreenState extends State<BrowserScreen> {
       _MenuItem(Icons.devices_other, 'Tab từ\nthiết bị khác', () => _openLibrary(3)),
       if (s.closedTabs.isNotEmpty)
         _MenuItem(Icons.restore_page_outlined, 'Mở lại tab\nđã đóng', s.reopenClosedTab, 'Ctrl+Shift+T'),
+      if (wide)
+        _MenuItem(_split == null ? Icons.vertical_split : Icons.close_fullscreen,
+            _split == null ? 'Chia đôi\nmàn hình' : 'Thoát\nchia đôi', () {
+          if (_split == null) {
+            _startSplit();
+          } else {
+            _exitSplit();
+          }
+        }),
+      if (wide)
+        _MenuItem(Icons.view_sidebar_outlined, s.verticalTabs ? 'Tab ngang' : 'Tab dọc',
+            () => s.setVerticalTabs(!s.verticalTabs)),
       _MenuItem(Icons.print_outlined, 'In', onPage ? () => _print(t) : null, 'Ctrl+P'),
       _MenuItem(Icons.screenshot_monitor_outlined, 'Chụp\ntrang web', onPage ? () => _capture(t) : null,
           'Ctrl+Shift+S'),
@@ -725,6 +836,22 @@ class _BrowserScreenState extends State<BrowserScreen> {
     if (t.url == null && t.windowId == null) {
       return NewTabPage(state: s, incognito: t.incognito, onOpen: _open);
     }
+    if (t.asleep) {
+      // WebView đã giải phóng; tab được đánh thức khi bạn chọn nó (BrowserState.selectTab).
+      return GestureDetector(
+        onTap: () => s.selectTab(t),
+        child: ColoredBox(
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
+          child: const Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.bedtime_outlined, size: 48, color: KiColors.orange),
+              SizedBox(height: 8),
+              Text('Tab đang ngủ để tiết kiệm bộ nhớ – bấm để mở lại'),
+            ]),
+          ),
+        ),
+      );
+    }
     final popup = t.windowId != null;
     return InAppWebView(
       webViewEnvironment: kiWebViewEnvironment,
@@ -831,19 +958,228 @@ class _BrowserScreenState extends State<BrowserScreen> {
     );
   }
 
+  Widget _keyed(BrowserTab t) =>
+      KeyedSubtree(key: _tabKeys.putIfAbsent(t.id, () => GlobalKey()), child: _tabBody(t));
+
   Widget _tabStack(BrowserTab tab) {
     final all = s.allTabs;
     final ids = {for (final t in all) t.id};
     _tabKeys.removeWhere((id, _) => !ids.contains(id));
+    final split = _split;
+    if (split != null) return _splitView(split.$1, split.$2);
     return IndexedStack(
       index: math.max(0, all.indexOf(tab)),
-      children: [
-        for (final t in all)
-          KeyedSubtree(
-            key: _tabKeys.putIfAbsent(t.id, () => GlobalKey()),
-            child: _tabBody(t),
+      children: [for (final t in all) _keyed(t)],
+    );
+  }
+
+  /// Hai tab cạnh nhau; các tab khác vẫn được giữ (ẩn) để không phải tải lại.
+  Widget _splitView(BrowserTab l, BrowserTab r) {
+    final others = [for (final t in s.allTabs) if (t != l && t != r) t];
+    return Stack(fit: StackFit.expand, children: [
+      if (others.isNotEmpty) Offstage(child: IndexedStack(children: [for (final t in others) _keyed(t)])),
+      LayoutBuilder(builder: (context, box) {
+        const gap = 6.0;
+        final lw = (box.maxWidth - gap) * _splitRatio;
+        return Row(children: [
+          SizedBox(width: lw, child: _splitPane(l, left: true)),
+          MouseRegion(
+            cursor: SystemMouseCursors.resizeColumn,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onHorizontalDragUpdate: (d) => setState(() {
+                _splitRatio = (_splitRatio + d.delta.dx / (box.maxWidth - gap)).clamp(0.2, 0.8);
+              }),
+              onDoubleTap: () => setState(() => _splitRatio = 0.5),
+              child: Container(
+                width: gap,
+                color: Theme.of(context).colorScheme.outlineVariant,
+                child: const Center(child: Icon(Icons.drag_indicator, size: 12)),
+              ),
+            ),
           ),
-      ],
+          Expanded(child: _splitPane(r, left: false)),
+        ]);
+      }),
+    ]);
+  }
+
+  Widget _splitPane(BrowserTab t, {required bool left}) {
+    final scheme = Theme.of(context).colorScheme;
+    final active = s.current == t;
+    return Column(children: [
+      Container(
+        height: 28,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: active ? KiColors.orange.withValues(alpha: 0.16) : scheme.surfaceContainer,
+          border: Border(bottom: BorderSide(color: active ? KiColors.orange : scheme.outlineVariant, width: 2)),
+        ),
+        child: Row(children: [
+          Expanded(
+            child: GestureDetector(
+              onTap: () => s.selectTab(t),
+              child: Text(t.title,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.labelMedium),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Đổi bên',
+            iconSize: 16,
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.swap_horiz),
+            onPressed: () => setState(() {
+              final x = _splitLeft;
+              _splitLeft = _splitRight;
+              _splitRight = x;
+            }),
+          ),
+          IconButton(
+            tooltip: 'Thoát chia đôi (giữ tab này)',
+            iconSize: 16,
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.close_fullscreen),
+            onPressed: () {
+              s.selectTab(t);
+              _exitSplit();
+            },
+          ),
+        ]),
+      ),
+      Expanded(
+        child: Listener(
+          // Bấm vào nửa nào thì nửa đó là tab đang dùng (thanh địa chỉ, phím tắt...).
+          onPointerDown: (_) {
+            if (s.current != t) s.selectTab(t);
+          },
+          child: _keyed(t),
+        ),
+      ),
+    ]);
+  }
+
+  // ---------------------------------------------------------------- tab dọc
+  Widget _verticalTabs(BrowserTab current, ColorScheme scheme) {
+    final list = s.activeTabs;
+    final small = s.verticalTabsCollapsed;
+    return Container(
+      width: small ? 52 : 250,
+      decoration: BoxDecoration(
+        color: current.incognito ? const Color(0xFF1E1433) : scheme.surfaceContainerHighest,
+        border: Border(right: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: Column(children: [
+        const SizedBox(height: 4),
+        Wrap(alignment: WrapAlignment.center, children: [
+          IconButton(
+            tooltip: small ? 'Mở rộng' : 'Thu gọn',
+            iconSize: 18,
+            icon: Icon(small ? Icons.keyboard_double_arrow_right : Icons.keyboard_double_arrow_left),
+            onPressed: s.toggleVerticalTabsCollapsed,
+          ),
+          if (!small) ...[
+            IconButton(
+              tooltip: s.privateMode ? 'Về tab thường' : 'Các tab InPrivate',
+              iconSize: 18,
+              icon: Icon(s.privateMode ? Icons.privacy_tip : Icons.privacy_tip_outlined,
+                  color: s.privateMode ? KiColors.privatePurple : null),
+              onPressed: () => s.switchMode(!s.privateMode),
+            ),
+            IconButton(
+              tooltip: 'Tắt tab dọc',
+              iconSize: 18,
+              icon: const Icon(Icons.view_week_outlined),
+              onPressed: () => s.setVerticalTabs(false),
+            ),
+          ],
+        ]),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          child: small
+              ? IconButton(
+                  tooltip: 'Tab mới (Ctrl+T)',
+                  icon: const Icon(Icons.add),
+                  onPressed: () => s.newTab(private: s.privateMode))
+              : OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(34)),
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Tab mới'),
+                  onPressed: () => s.newTab(private: s.privateMode),
+                ),
+        ),
+        Expanded(
+          child: ReorderableListView(
+            buildDefaultDragHandles: false,
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            onReorder: s.moveTab,
+            proxyDecorator: (child, _, __) => Material(elevation: 4, child: child),
+            children: [
+              for (var i = 0; i < list.length; i++)
+                ReorderableDragStartListener(
+                  key: ValueKey('vtab-${list[i].id}'),
+                  index: i,
+                  child: _verticalTile(list[i], list[i] == current, small, scheme),
+                ),
+            ],
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _verticalTile(BrowserTab t, bool selected, bool small, ColorScheme scheme) {
+    final loading = t.url != null && t.progress < 1;
+    final icon = loading
+        ? const SizedBox(
+            width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: KiColors.orange))
+        : t.url == null
+            ? const Icon(Icons.auto_awesome, size: 16, color: KiColors.orange)
+            : Image.network(_favicon(t.url!),
+                width: 16, height: 16, errorBuilder: (_, __, ___) => const Icon(Icons.public, size: 16));
+    return Listener(
+      onPointerDown: (e) {
+        if (e.buttons == kMiddleMouseButton && !t.pinned) s.closeTab(t);
+        if (e.buttons == kSecondaryMouseButton) _tabMenu(t, e.position);
+      },
+      child: Tooltip(
+        message: '${t.title}\n${t.url ?? ''}',
+        waitDuration: const Duration(milliseconds: 700),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => s.selectTab(t),
+          child: Container(
+            height: 36,
+            margin: const EdgeInsets.symmetric(vertical: 1),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              color: selected ? scheme.surface : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+              border: selected ? Border.all(color: KiColors.orange.withValues(alpha: 0.5)) : null,
+            ),
+            child: Opacity(
+              opacity: t.asleep ? 0.55 : 1,
+              child: Row(children: [
+                icon,
+                if (!small) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(t.title,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+                  ),
+                  if (t.pinned) const Icon(Icons.push_pin, size: 14),
+                  if (t.asleep) const Icon(Icons.bedtime_outlined, size: 14),
+                  if (!t.pinned)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => s.closeTab(t),
+                      child: const Padding(padding: EdgeInsets.all(4), child: Icon(Icons.close, size: 14)),
+                    ),
+                ],
+              ]),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -939,6 +1275,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
       _mobileTopBar(tab, scheme),
       _updateBar(scheme),
       if (_pendingSave?.tabId == tab.id) _saveBar(_pendingSave!, scheme),
+      if (_pendingAddr?.tabId == tab.id) _addrBar(_pendingAddr!.fields, scheme),
       if (tab.url != null && tab.progress < 1) KiProgressBar(progress: tab.progress),
       if (_finding && tab.url != null) _findBar(tab),
       Expanded(key: const ValueKey('body'), child: _tabStack(tab)),
@@ -947,12 +1284,21 @@ class _BrowserScreenState extends State<BrowserScreen> {
   }
 
   Widget _desktopLayout(BrowserTab tab, ColorScheme scheme) {
+    if (!s.verticalTabs) return _desktopColumn(tab, scheme);
+    return Row(children: [
+      _verticalTabs(tab, scheme),
+      Expanded(child: _desktopColumn(tab, scheme)),
+    ]);
+  }
+
+  Widget _desktopColumn(BrowserTab tab, ColorScheme scheme) {
     final banner = _errorBanner();
     return Column(children: [
-      _tabStrip(tab, scheme),
+      if (!s.verticalTabs) _tabStrip(tab, scheme),
       _desktopToolbar(tab, scheme),
       _updateBar(scheme),
       if (_pendingSave?.tabId == tab.id) _saveBar(_pendingSave!, scheme),
+      if (_pendingAddr?.tabId == tab.id) _addrBar(_pendingAddr!.fields, scheme),
       if (s.showFavoritesBar && s.bookmarks.isNotEmpty && !tab.incognito) _favoritesBar(scheme),
       if (banner != null) banner,
       SizedBox(
@@ -992,6 +1338,12 @@ class _BrowserScreenState extends State<BrowserScreen> {
           icon: Icon(s.privateMode ? Icons.privacy_tip : Icons.privacy_tip_outlined,
               color: s.privateMode ? KiColors.privatePurple : null),
           onPressed: () => s.switchMode(!s.privateMode),
+        ),
+        IconButton(
+          tooltip: 'Bật tab dọc',
+          iconSize: 18,
+          icon: const Icon(Icons.vertical_split_outlined),
+          onPressed: () => s.setVerticalTabs(true),
         ),
         Expanded(
           child: LayoutBuilder(builder: (context, box) {
@@ -1051,7 +1403,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
               color: selected ? scheme.surface : Colors.transparent,
               borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
             ),
-            child: Row(children: [
+            child: Opacity(
+              opacity: t.asleep ? 0.55 : 1,
+              child: Row(children: [
               if (loading)
                 const SizedBox(
                     width: 14,
@@ -1084,6 +1438,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 ),
               const SizedBox(width: 4),
             ]),
+            ),
           ),
         ),
       ),

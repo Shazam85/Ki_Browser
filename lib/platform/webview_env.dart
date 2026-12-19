@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../adblock.dart';
+import '../autofill/address_book.dart';
 import '../passwords/vault.dart';
 
 /// Môi trường WebView2 dùng chung cho mọi tab trên Windows.
@@ -97,6 +98,7 @@ class SmokeTest {
   /// Kết quả nạp tiện ích thử (KI_SMOKE_EXT) và dấu vết nó để lại trên trang.
   static String extResult = '';
   static String newsResult = '';
+  static String addrResult = '';
 
   static Future<void> report(InAppWebViewController c, String title, String url) async {
     final f = _file;
@@ -151,6 +153,31 @@ class SmokeTest {
         }
       }
     } catch (_) {}
+    // Tự điền địa chỉ: lưu 1 hồ sơ, bấm vào ô "Họ và tên" -> menu chọn hồ sơ phải hiện;
+    // gọi cầu nối không có khóa -> phải bị từ chối.
+    try {
+      await kiAddressBook.upsert(AddressProfile(fields: {'name': 'Nguyễn Văn Thử', 'phone': '0900000000'}));
+      await c.evaluateJavascript(source: r'''(function(){
+        var f = document.createElement('form');
+        f.innerHTML = '<input id="an" name="ho_ten" placeholder="Họ và tên"><input name="so_dien_thoai">';
+        document.body.appendChild(f);
+        var an = document.getElementById('an');
+        an.focus();
+        an.click();
+        window.__kiAddrAttack = 'pending';
+        window.flutter_inappwebview.callHandler('kiAddrGet', {id: 'x'})
+          .then(function(r){ window.__kiAddrAttack = r == null ? 'blocked' : 'LEAKED'; });
+      })();''');
+      var menu = false;
+      for (var i = 0; i < 12 && !menu; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+        menu = await c.evaluateJavascript(source: "!!document.querySelector('[data-ki-addr-menu]')") == true;
+      }
+      final atk = await c.evaluateJavascript(source: 'window.__kiAddrAttack');
+      addrResult = 'menu=$menu,attack=$atk';
+    } catch (e) {
+      addrResult = 'error=$e';
+    }
     // Tiện ích thử (nếu có) đã chạy trên trang chưa?
     if (extResult.isNotEmpty) {
       try {
@@ -183,7 +210,7 @@ class SmokeTest {
     }
     try {
       File(f).writeAsStringSync(
-          '$title|$url|$page|pw=$pwCaptured|attack=$pwAttack|autofill=$pwAutofill|import=$importResult|spell=$spellResult|ext=$extResult|news=$newsResult');
+          '$title|$url|$page|pw=$pwCaptured|attack=$pwAttack|autofill=$pwAutofill|import=$importResult|spell=$spellResult|ext=$extResult|news=$newsResult|addr=$addrResult');
     } catch (_) {}
   }
 }

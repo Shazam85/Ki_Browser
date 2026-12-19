@@ -21,6 +21,11 @@ class BrowserTab {
 
   /// Tab ghim (giống Edge/Chrome): luôn ở đầu, chỉ hiện biểu tượng, không có nút đóng.
   bool pinned = false;
+
+  /// Tab ngủ (giống Sleeping tabs của Edge): WebView đã được giải phóng để tiết kiệm
+  /// bộ nhớ; bấm vào tab thì tải lại trang [url].
+  bool asleep = false;
+  DateTime lastActive = DateTime.now();
   Uint8List? thumbnail;
   String findStatus = '';
   InAppWebViewController? controller;

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'autofill/address_book.dart';
 import 'importers/browser_import.dart';
 import 'models.dart';
 
@@ -62,6 +63,14 @@ class BrowserState extends ChangeNotifier {
   /// Bảng tin trên trang thẻ mới (giống Chrome / Edge).
   bool showNews = true;
 
+  /// Tab ngủ: số phút không dùng trước khi tab ngủ (0 = tắt).
+  int sleepMinutes = 30;
+  static const sleepChoices = [0, 5, 15, 30, 60, 120];
+
+  /// Tab dọc (cột bên trái) và trạng thái thu gọn của cột.
+  bool verticalTabs = false;
+  bool verticalTabsCollapsed = false;
+
   /// Ứng dụng thanh bên bị ẩn (theo địa chỉ).
   final Set<String> hiddenSidebarApps = {};
 
@@ -118,6 +127,10 @@ class BrowserState extends ChangeNotifier {
   }
 
   void selectTab(BrowserTab t) {
+    // Rời tab cũ: ghi lại lúc dùng cuối cùng (để tính thời gian ngủ).
+    (privateMode ? _currentPrivate : _currentNormal)?.lastActive = DateTime.now();
+    t.lastActive = DateTime.now();
+    t.asleep = false;
     privateMode = t.incognito;
     if (t.incognito) {
       _currentPrivate = t;
@@ -405,6 +418,59 @@ class BrowserState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setSleepMinutes(int v) {
+    sleepMinutes = v;
+    _prefs?.setInt('sleep_min', v);
+    _dirty();
+    notifyListeners();
+  }
+
+  void setVerticalTabs(bool v) {
+    verticalTabs = v;
+    _prefs?.setBool('vtabs', v);
+    _dirty();
+    notifyListeners();
+  }
+
+  void toggleVerticalTabsCollapsed() {
+    verticalTabsCollapsed = !verticalTabsCollapsed;
+    _prefs?.setBool('vtabs_small', verticalTabsCollapsed);
+    notifyListeners();
+  }
+
+  /// Cho tab ngủ ngay (menu chuột phải) – không áp dụng cho tab đang xem.
+  void sleepTab(BrowserTab t) {
+    if (t == current || t.url == null) return;
+    t
+      ..asleep = true
+      ..controller = null
+      ..progress = 1;
+    notifyListeners();
+  }
+
+  /// Cho các tab lâu không dùng đi ngủ. [keep]: tab đang hiện (vd hai nửa chia đôi).
+  /// Trả về số tab vừa ngủ.
+  int sleepIdleTabs({Set<String> keep = const {}}) {
+    if (sleepMinutes <= 0) return 0;
+    final limit = DateTime.now().subtract(Duration(minutes: sleepMinutes));
+    var n = 0;
+    for (final t in allTabs) {
+      if (t.asleep || t.url == null || t == current || keep.contains(t.id)) continue;
+      if (t.lastActive.isBefore(limit)) {
+        t
+          ..asleep = true
+          ..controller = null
+          ..progress = 1;
+        n++;
+      }
+    }
+    if (n > 0) notifyListeners();
+    return n;
+  }
+
+  /// Dữ liệu ngoài BrowserState (vd sổ địa chỉ) thay đổi -> cần đồng bộ.
+  void markSyncDirty() => _dirty();
+
   void setShowNews(bool v) {
     showNews = v;
     _prefs?.setBool('news', v);
@@ -577,6 +643,8 @@ class BrowserState extends ChangeNotifier {
           'sidebar': sidebarVisible,
           'favbar': showFavoritesBar,
           'news': showNews,
+          'sleep': sleepMinutes,
+          'vtabs': verticalTabs,
           'sidebarHidden': hiddenSidebarApps.toList(),
           'bgmode': backgroundMode.name,
           'bgcustom': customBackgrounds,
@@ -587,6 +655,7 @@ class BrowserState extends ChangeNotifier {
           for (final e in collections.entries) e.key: [for (final p in e.value) p.toJson()]
         },
         if (syncHistory) 'history': [for (final h in history.take(500)) h.toJson()],
+        'addresses': kiAddressBook.toSyncJson(),
         'devices': {
           ...remoteDevices,
           deviceId: {
@@ -618,6 +687,8 @@ class BrowserState extends ChangeNotifier {
         sidebarVisible = st['sidebar'] as bool? ?? sidebarVisible;
         showFavoritesBar = st['favbar'] as bool? ?? showFavoritesBar;
         showNews = st['news'] as bool? ?? showNews;
+        sleepMinutes = (st['sleep'] as num?)?.toInt() ?? sleepMinutes;
+        verticalTabs = st['vtabs'] as bool? ?? verticalTabs;
         backgroundMode = BackgroundMode.values.firstWhere((e) => e.name == st['bgmode'],
             orElse: () => backgroundMode);
         final hidden = (st['sidebarHidden'] as List?)?.cast<String>() ?? const <String>[];
@@ -647,6 +718,7 @@ class BrowserState extends ChangeNotifier {
         }
       }
 
+      kiAddressBook.mergeFrom(r['addresses']);
       final ql = r['quickLinks'];
       if (ql is List) {
         final remote = [for (final e in ql) if (e is Map<String, dynamic>) Shortcut.fromJson(e)];
@@ -681,6 +753,8 @@ class BrowserState extends ChangeNotifier {
     p.setBool('sidebar', sidebarVisible);
     p.setBool('favbar', showFavoritesBar);
     p.setBool('news', showNews);
+    p.setInt('sleep_min', sleepMinutes);
+    p.setBool('vtabs', verticalTabs);
     p.setStringList('sidebar_hidden', hiddenSidebarApps.toList());
     p.setString('bgmode', backgroundMode.name);
     p.setStringList('bgcustom', customBackgrounds);
@@ -715,6 +789,9 @@ class BrowserState extends ChangeNotifier {
     sidebarVisible = p.getBool('sidebar') ?? true;
     showFavoritesBar = p.getBool('favbar') ?? true;
     showNews = p.getBool('news') ?? true;
+    sleepMinutes = p.getInt('sleep_min') ?? 30;
+    verticalTabs = p.getBool('vtabs') ?? false;
+    verticalTabsCollapsed = p.getBool('vtabs_small') ?? false;
     syncHistory = p.getBool('sync_history') ?? false;
     hiddenSidebarApps.addAll(p.getStringList('sidebar_hidden') ?? const <String>[]);
     backgroundMode = BackgroundMode.values.firstWhere(
@@ -747,6 +824,11 @@ class BrowserState extends ChangeNotifier {
       _createTab(false, url: u.isEmpty ? null : u);
     }
     if (tabs.isEmpty) _createTab(false);
+    // Các tab khôi phục (trừ tab đang xem) ở trạng thái ngủ: Ki mở nhanh và nhẹ máy hơn,
+    // trang chỉ tải khi bạn bấm vào tab đó (giống Edge).
+    for (final t in tabs) {
+      if (t != _currentNormal && t.url != null) t.asleep = true;
+    }
     try {
       for (final idx in (jsonDecode(p.getString('tabs_pinned_idx') ?? '[]') as List)) {
         final k = (idx as num).toInt();

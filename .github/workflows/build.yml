@@ -219,6 +219,7 @@ jobs:
           if ($loaded -notmatch 'attack=blocked') { "LỖI BẢO MẬT: cầu nối mật khẩu trả dữ liệu cho lời gọi không có khóa" | Tee-Object -Append smoke/result.txt; exit 1 }
           if ($loaded -notmatch 'autofill=true') { "Tự điền mật khẩu KHÔNG điền được vào form đăng nhập thử" | Tee-Object -Append smoke/result.txt; exit 1 }
           if ($loaded -notmatch 'ext=added=Ki test extension,dom=ok') { "Tiện ích thử KHÔNG chạy được trong Ki" | Tee-Object -Append smoke/result.txt; exit 1 }
+          if ($loaded -notmatch 'addr=menu=true,attack=blocked') { "Tự điền địa chỉ KHÔNG hoạt động đúng (menu / bảo mật)" | Tee-Object -Append smoke/result.txt; exit 1 }
           if ($loaded -notmatch 'pw=true') { "Trình quản lý mật khẩu KHÔNG bắt được lần đăng nhập thử" | Tee-Object -Append smoke/result.txt; exit 1 }
 
       # Giống lúc Ki tự cập nhật: Ki đang mở -> chạy bộ cài im lặng -> Ki phải được đóng,

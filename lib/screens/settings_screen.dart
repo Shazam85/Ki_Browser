@@ -4,6 +4,7 @@ import '../browser_state.dart';
 import '../models.dart';
 import '../platform/webview_env.dart';
 import '../widgets/account_panel.dart';
+import 'addresses_screen.dart';
 import 'import_screen.dart';
 import 'passwords_screen.dart';
 import '../widgets/sidebar.dart';
@@ -33,6 +34,14 @@ class SettingsScreen extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context)
                 .push(MaterialPageRoute(builder: (_) => ImportScreen(state: state))),
+          ),
+          ListTile(
+            leading: const Icon(Icons.contact_mail_outlined, color: KiColors.orange),
+            title: const Text('Địa chỉ và thông tin khác'),
+            subtitle: const Text('Họ tên, số điện thoại, email, địa chỉ để tự điền vào form'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const AddressesScreen())),
           ),
           ListTile(
             leading: const Icon(Icons.key, color: KiColors.orange),
@@ -137,6 +146,29 @@ class SettingsScreen extends StatelessWidget {
             value: state.sidebarVisible,
             onChanged: (_) => state.toggleSidebar(),
           ),
+          ListTile(
+            leading: const Icon(Icons.bedtime_outlined),
+            title: const Text('Tab ngủ (tiết kiệm bộ nhớ)'),
+            subtitle: const Text('Tab không dùng trong thời gian này sẽ ngủ; bấm vào tab để mở lại'),
+            trailing: DropdownButton<int>(
+              value: BrowserState.sleepChoices.contains(state.sleepMinutes) ? state.sleepMinutes : 30,
+              onChanged: (v) => state.setSleepMinutes(v ?? 30),
+              items: [
+                for (final m in BrowserState.sleepChoices)
+                  DropdownMenuItem(
+                    value: m,
+                    child: Text(m == 0 ? 'Tắt' : m < 60 ? '$m phút' : '${m ~/ 60} giờ'),
+                  ),
+              ],
+            ),
+          ),
+          if (!isMobile)
+            SwitchListTile(
+              title: const Text('Tab dọc (máy tính)'),
+              subtitle: const Text('Danh sách tab ở cột bên trái, giống Edge'),
+              value: state.verticalTabs,
+              onChanged: state.setVerticalTabs,
+            ),
           SwitchListTile(
             title: const Text('Hiện tin tức trên trang thẻ mới'),
             subtitle: const Text('VnExpress, Tuổi Trẻ, Thanh Niên, Google News – theo chuyên mục'),

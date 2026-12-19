@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'dart:io' show Platform;
 
+import 'autofill/address_book.dart';
 import 'browser_state.dart';
 import 'extensions/extensions.dart';
 import 'importers/browser_import.dart';
@@ -73,6 +74,8 @@ Future<void> main(List<String> args) async {
   await kiAuth.load();
   kiSync = SyncService(kiAuth, state);
   // Trình quản lý mật khẩu (mã hóa trên máy) + đồng bộ mã hóa đầu-cuối.
+  await kiAddressBook.load();
+  kiAddressBook.onChanged = state.markSyncDirty;
   kiVault = PasswordVault();
   await kiVault.load();
   kiPwSync = PasswordSync(kiAuth, kiVault);

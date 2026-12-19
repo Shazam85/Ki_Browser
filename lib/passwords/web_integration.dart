@@ -5,6 +5,8 @@ import 'dart:math';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../platform/webview_env.dart' show SmokeTest;
+import '../autofill/address_book.dart';
+import '../autofill/address_js.dart';
 import 'vault.dart';
 
 /// Script chạy trong mọi trang (khung chính):
@@ -111,7 +113,8 @@ const _js = r'''(function(){
 UnmodifiableListView<UserScript> kiPasswordScripts(PasswordBridge bridge, {String extra = ''}) =>
     UnmodifiableListView<UserScript>([
       UserScript(
-        source: '${_js.replaceFirst('__KI_KEY__', bridge.key)}\n$extra',
+        // Mật khẩu + tự điền địa chỉ dùng chung khóa bí mật của tab.
+        source: '${'$_js\n$kiAddressJs'.replaceAll('__KI_KEY__', bridge.key)}\n$extra',
         injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
         forMainFrameOnly: true,
       ),
@@ -129,7 +132,7 @@ class PendingSave {
 
 /// Gắn trình quản lý mật khẩu vào một WebView.
 class PasswordBridge {
-  PasswordBridge({required this.tabId, required this.onAskSave})
+  PasswordBridge({required this.tabId, required this.onAskSave, this.onAskAddress, this.onManageAddresses})
       : key = List.generate(24, (_) => _rnd.nextInt(16).toRadixString(16)).join();
 
   static final _rnd = Random.secure();
@@ -138,6 +141,10 @@ class PasswordBridge {
   /// Khóa bí mật của tab (xem script ở trên).
   final String key;
   final void Function(PendingSave) onAskSave;
+
+  /// Trang vừa gửi form có thông tin liên hệ chưa lưu -> hỏi "Lưu thông tin?".
+  final void Function(Map<String, String> fields)? onAskAddress;
+  final void Function()? onManageAddresses;
   String _pendingUser = '';
   String _pendingUserOrigin = '';
   String _lastKey = '';
@@ -163,6 +170,47 @@ class PasswordBridge {
   }
 
   void attach(InAppWebViewController c) {
+    // ------------------------------------------------ tự điền địa chỉ / thông tin
+    c.addJavaScriptHandler(
+      handlerName: 'kiAddrList',
+      callback: (args) async {
+        if (_args(args) == null || !kiAddressBook.enabled) return const [];
+        if (!_allowed(await _origin(c))) return const [];
+        return [for (final p in kiAddressBook.profiles) {'id': p.id, 'label': p.label}];
+      },
+    );
+    c.addJavaScriptHandler(
+      handlerName: 'kiAddrGet',
+      callback: (args) async {
+        final m = _args(args);
+        if (m == null || !kiAddressBook.enabled || !_allowed(await _origin(c))) return null;
+        return kiAddressBook.byId('${m['id']}')?.fillValues();
+      },
+    );
+    c.addJavaScriptHandler(
+      handlerName: 'kiAddrCapture',
+      callback: (args) async {
+        final m = _args(args);
+        if (m == null || !kiAddressBook.enabled || !_allowed(await _origin(c))) return null;
+        final raw = m['fields'];
+        if (raw is! Map) return null;
+        final f = <String, String>{
+          for (final e in raw.entries)
+            if (addressFields.containsKey('${e.key}') && '${e.value}'.trim().isNotEmpty)
+              '${e.key}': '${e.value}'.trim(),
+        };
+        if (f.length >= 2 && !kiAddressBook.hasSimilar(f)) onAskAddress?.call(f);
+        return null;
+      },
+    );
+    c.addJavaScriptHandler(
+      handlerName: 'kiAddrManage',
+      callback: (args) {
+        if (_args(args) != null) onManageAddresses?.call();
+        return null;
+      },
+    );
+
     c.addJavaScriptHandler(
       handlerName: 'kiPwUser',
       callback: (args) async {

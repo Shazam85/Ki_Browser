@@ -16,6 +16,9 @@ Chrome và Edge, giao diện "khí năng lượng" cam–xanh với linh vật g
 | **Đăng nhập Google / Microsoft**: đồng bộ Yêu thích, cài đặt, tab đang mở giữa các thiết bị | Chrome / Edge |
 | **Kiểm tra chính tả tiếng Việt** khi gõ trên Windows (gạch đỏ, chuột phải để sửa) | Cốc Cốc |
 | **Tự cập nhật**: báo và cài bản mới từ GitHub Releases | Chrome / Edge |
+| **Tin tức trên trang thẻ mới** theo chuyên mục (VnExpress, Tuổi Trẻ, Thanh Niên, Google News) | Chrome / Edge |
+| **Tab dọc**, **chia đôi màn hình**, **tab ngủ**, ghim / kéo thả tab, mở lại tab đã đóng | Edge |
+| **Tự điền địa chỉ và thông tin** (họ tên, SĐT, email, địa chỉ VN) | Chrome / Edge |
 | **Tiện ích Chrome / Edge** (Windows): cài từ Chrome Web Store / Edge Add-ons, bật/tắt, gỡ – Menu → Tiện ích | Chrome / Edge |
 | **Microsoft Store**: gói MSIX tự đóng gói – xem `HUONG_DAN_MICROSOFT_STORE.md` | Edge |
 | Kiểm tra chính tả khi gõ (bộ kiểm tra của Windows / bàn phím điện thoại) | Cả hai |
