@@ -76,6 +76,22 @@
   .nhat-ky li { margin: 2px 0; }
   details summary { cursor: pointer; font-weight: 600; }
   footer { text-align: center; color: var(--phu); font-size: 12.5px; padding: 20px; }
+  .ai-nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .ai-nav button { border: 1px solid var(--vien); background: #fff; border-radius: 99px; padding: 7px 14px; font: inherit;
+                   font-size: 14px; cursor: pointer; color: var(--chu); }
+  .ai-nav button.dang-chon { background: var(--lam); color: #fff; border-color: var(--lam); }
+  .trang-thai-ai { font-size: 13px; padding: 8px 12px; border-radius: 8px; margin-bottom: 12px; background: var(--lam-nhat); color: var(--lam); }
+  .trang-thai-ai.chua { background: var(--vang-nhat); color: var(--vang); }
+  .chat { display: flex; flex-direction: column; gap: 10px; max-height: 520px; overflow-y: auto; padding: 4px; margin-bottom: 12px; }
+  .tn { max-width: 86%; padding: 10px 14px; border-radius: 12px; white-space: pre-wrap; }
+  .tn.nguoi { align-self: flex-end; background: var(--lam); color: #fff; }
+  .tn.may { align-self: flex-start; background: #fff; border: 1px solid var(--vien); }
+  .tn .phu-tn { font-size: 12.5px; margin-top: 6px; color: var(--xanh); }
+  .muc-ai { border: 1px solid var(--vien); border-left-width: 4px; border-radius: 8px; padding: 9px 12px; margin: 8px 0; background: #fff; }
+  .muc-ai.loi { border-left-color: var(--chinh); } .muc-ai.canh_bao { border-left-color: #d19a00; } .muc-ai.goi_y { border-left-color: var(--lam); }
+  .muc-ai .doi { font-family: "Times New Roman", Times, serif; font-size: 15px; margin-top: 4px; }
+  .muc-ai del { color: var(--chinh); } .muc-ai ins { color: var(--xanh); text-decoration: none; font-weight: 600; }
+  .dang-nghi { color: var(--phu); font-style: italic; }
 </style>
 </head>
 <body>
@@ -89,6 +105,7 @@
   <button data-tab="soan" class="dang-chon">Soạn thảo văn bản</button>
   <button data-tab="ra-soat">Rà soát Word / Excel</button>
   <button data-tab="tra-cuu">Tra cứu quy định</button>
+  <button data-tab="ai">Bộ não AI</button>
 </nav>
 <main>
 
@@ -213,6 +230,100 @@
 <section id="tab-tra-cuu" class="an">
   <div id="noi-dung-tra-cuu"></div>
 </section>
+<!-- ============ BỘ NÃO AI ============ -->
+<section id="tab-ai" class="an">
+  <div id="ai-trang-thai" class="trang-thai-ai">Đang kiểm tra kết nối…</div>
+  <div class="ai-nav">
+    <button data-ai="hoi" class="dang-chon">Trò chuyện</button>
+    <button data-ai="soan">Soạn bằng lời</button>
+    <button data-ai="ra-soat">Rà soát nội dung</button>
+    <button data-ai="den">Xử lý văn bản đến</button>
+    <button data-ai="day">Dạy &amp; ghi nhớ</button>
+    <button data-ai="cai-dat">Cài đặt</button>
+  </div>
+
+  <div id="ai-hoi" class="the">
+    <h2>Trò chuyện với bộ não</h2>
+    <div class="goi-y" style="margin-bottom:8px">Hỏi về quy định, nhờ soạn văn bản, hoặc dạy: “Từ nay, công văn của Sở luôn lưu ở VT, VP”, “Giám đốc Sở là ông Trần Văn D”. Bộ não tự ghi nhớ điều bạn dạy.</div>
+    <div id="chat" class="chat"></div>
+    <textarea id="cau-hoi" placeholder="Nhập câu hỏi hoặc yêu cầu… (Ctrl+Enter để gửi)"></textarea>
+    <div class="hang" style="margin-top:8px">
+      <button class="nut" id="nut-hoi">Gửi</button>
+      <label class="nut phu" style="margin:0">Đính kèm tệp<input type="file" id="tep-hoi" class="an" accept=".docx,.xlsx,.pdf,.txt,.png,.jpg,.jpeg"></label>
+      <span id="ten-tep-hoi" class="goi-y"></span>
+      <button class="nut phu" id="nut-xoa-chat">Cuộc trò chuyện mới</button>
+    </div>
+  </div>
+
+  <div id="ai-soan" class="the an">
+    <h2>Soạn văn bản bằng lời</h2>
+    <div class="luoi">
+      <div><label>Hệ thống</label><select id="ai-he"><option value="">Để bộ não chọn</option><option value="hanh_chinh">Hành chính (NĐ 30)</option><option value="dang">Đảng (HD 05)</option></select></div>
+      <div><label>Loại văn bản</label><select id="ai-loai"><option value="">Để bộ não chọn</option></select></div>
+      <div class="rong"><label>Yêu cầu <small>(càng cụ thể càng tốt: cơ quan, nội dung, người ký, nơi nhận, thời hạn…)</small></label>
+        <textarea id="ai-yeu-cau" class="lon" placeholder="Ví dụ: Soạn công văn của UBND huyện Hoa Lư gửi các xã đề nghị báo cáo kết quả chuyển đổi số 6 tháng đầu năm 2026, hạn 30/6/2026, Chủ tịch Nguyễn Văn A ký."></textarea></div>
+    </div>
+    <div class="hang" style="margin-top:10px"><button class="nut" id="nut-ai-soan">Soạn và tự rà soát</button></div>
+    <div id="kq-ai-soan" style="margin-top:14px"></div>
+  </div>
+
+  <div id="ai-ra-soat" class="the an">
+    <h2>Rà soát nội dung (văn phong, chính tả, logic, căn cứ, thẩm quyền)</h2>
+    <div class="luoi">
+      <div><label>Tệp (.docx, .xlsx, .pdf)</label><input type="file" id="tep-ai-rs" accept=".docx,.xlsx,.pdf,.txt"></div>
+      <div><label>Áp dụng quy định</label><select id="he-ai-rs"><option value="">Tự nhận diện</option><option value="hanh_chinh">Hành chính (NĐ 30)</option><option value="dang">Đảng (HD 05)</option></select></div>
+      <div class="rong"><label>Yêu cầu thêm <small>(không bắt buộc)</small></label><input id="ai-rs-them" placeholder="Ví dụ: chú ý số liệu ở mục II"></div>
+    </div>
+    <div class="hang" style="margin-top:10px"><button class="nut" id="nut-ai-rs">Rà soát</button></div>
+    <div id="kq-ai-rs" style="margin-top:14px"></div>
+  </div>
+
+  <div id="ai-den" class="the an">
+    <h2>Xử lý văn bản đến</h2>
+    <div class="luoi">
+      <div><label>Tệp văn bản đến (.pdf, ảnh chụp, .docx…)</label><input type="file" id="tep-ai-den" accept=".docx,.xlsx,.pdf,.txt,.png,.jpg,.jpeg"></div>
+      <div><label>Cơ quan, đơn vị nhận <small>(để đề xuất phân công)</small></label><input id="ai-den-dv" placeholder="Ví dụ: Sở Nội vụ tỉnh Ninh Bình"></div>
+      <div class="rong"><label>Hoặc dán nội dung</label><textarea id="ai-den-chu"></textarea></div>
+    </div>
+    <div class="hang" style="margin-top:10px"><button class="nut" id="nut-ai-den">Phân tích</button></div>
+    <div id="kq-ai-den" style="margin-top:14px"></div>
+  </div>
+
+  <div id="ai-day" class="the an">
+    <h2>Những điều bộ não đã học</h2>
+    <div class="luoi">
+      <div class="rong"><label>Dạy điều mới</label><textarea id="day-nd" placeholder="Ví dụ: Văn bản của Sở Nội vụ ký hiệu cơ quan là SNV; Giám đốc là bà Lê Thị E; nơi nhận luôn có “Lãnh đạo Sở”."></textarea></div>
+      <div><label>Loại</label><select id="day-loai"></select></div>
+      <div><label>Áp dụng cho</label><select id="day-pv"></select></div>
+    </div>
+    <div class="hang" style="margin-top:10px">
+      <button class="nut" id="nut-day">Ghi nhớ</button>
+      <button class="nut phu" id="nut-xuat-tn">Xuất ra tệp</button>
+      <label class="nut phu" style="margin:0">Nhập từ tệp<input type="file" id="tep-nhap-tn" class="an" accept=".json"></label>
+    </div>
+    <div id="ds-tri-nho" style="margin-top:14px"></div>
+    <details style="margin-top:16px"><summary>Học từ bản đã sửa (so bản chương trình soạn với bản bạn sửa)</summary>
+      <div class="luoi" style="margin-top:10px">
+        <div><label>Bản gốc (.docx)</label><input type="file" id="tep-goc" accept=".docx"></div>
+        <div><label>Bản đã sửa (.docx)</label><input type="file" id="tep-sua" accept=".docx"></div>
+        <div class="rong"><label>Ghi chú <small>(không bắt buộc)</small></label><input id="ghi-chu-hoc"></div>
+      </div>
+      <div class="hang" style="margin-top:10px"><button class="nut" id="nut-hoc">Rút kinh nghiệm</button></div>
+      <div id="kq-hoc"></div>
+    </details>
+  </div>
+
+  <div id="ai-cai-dat" class="the an">
+    <h2>Cài đặt bộ não</h2>
+    <p class="goi-y">Cách đăng nhập nên dùng: mở cửa sổ lệnh và chạy <code>ant auth login</code> (đăng nhập tài khoản Claude Console qua trình duyệt, không cần tạo khóa). Cách khác: đặt biến môi trường <code>ANTHROPIC_API_KEY</code>, hoặc nhập khóa API dưới đây (lưu ở tệp cấu hình trên máy này).</p>
+    <div class="luoi">
+      <div><label>Khóa API <small>(bỏ trống để xóa khóa đã lưu)</small></label><input id="api-key" type="password" autocomplete="off" placeholder="sk-ant-…"></div>
+      <div><label>Mô hình</label><input id="mo-hinh" placeholder="claude-opus-5-5"></div>
+    </div>
+    <div class="hang" style="margin-top:10px"><button class="nut" id="nut-luu-cd">Lưu</button><span id="cd-tb" class="goi-y"></span></div>
+    <p class="goi-y" style="margin-top:12px">Lưu ý: ở thẻ này, nội dung văn bản được gửi tới máy chủ của Anthropic để mô hình xử lý (các thẻ khác chỉ xử lý trên máy). Không dùng cho văn bản mật.</p>
+  </div>
+</section>
 </main>
 <footer>Chương trình hỗ trợ soạn thảo – kết quả rà soát cần được cán bộ văn thư, pháp chế kiểm tra lại trước khi ban hành.
 Mục đánh dấu <span class="dc">cần đối chiếu</span> là thông số chưa đối chiếu được với bản gốc văn bản quy định.</footer>
@@ -234,7 +345,8 @@ function he() { return document.querySelector("input[name=he_thong]:checked").va
 
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("dang-chon", x === b));
-  ["soan","ra-soat","tra-cuu"].forEach(t => $("#tab-" + t).classList.toggle("an", t !== b.dataset.tab));
+  ["soan","ra-soat","tra-cuu","ai"].forEach(t => $("#tab-" + t).classList.toggle("an", t !== b.dataset.tab));
+  if (b.dataset.tab === "ai") aiTrangThai();
 });
 
 function napLoai() {
@@ -385,7 +497,207 @@ function napTraCuu() {
   $("#noi-dung-tra-cuu").innerHTML = h;
 }
 
-(async () => { QD = await api("/api/quy-dinh"); napLoai(); napTraCuu(); })();
+
+// ---- Bộ não AI ----
+document.querySelectorAll(".ai-nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".ai-nav button").forEach(x => x.classList.toggle("dang-chon", x === b));
+  ["hoi","soan","ra-soat","den","day","cai-dat"].forEach(t => $("#ai-" + t).classList.toggle("an", t !== b.dataset.ai));
+  if (b.dataset.ai === "day") napTriNho();
+});
+function taiVe(ten, b64) {
+  return `<a class="nut" download="${esc(ten)}" href="data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,${b64}">Tải ${esc(ten)}</a>`;
+}
+function dsHtml(tieuDe, ds) {
+  return ds && ds.length ? `<h3>${esc(tieuDe)}</h3><ul>${ds.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+}
+async function chay(nut, noi, ham) {
+  const cu = nut.textContent; nut.disabled = true; nut.textContent = "Đang suy nghĩ…";
+  if (noi) noi.innerHTML = `<p class="dang-nghi">Bộ não đang suy nghĩ, có thể mất một đến vài phút…</p>`;
+  try { await ham(); }
+  catch (e) { if (noi) noi.innerHTML = `<div class="thong-bao">Không kết nối được chương trình: ${esc(e)}</div>`; }
+  finally { nut.disabled = false; nut.textContent = cu; }
+}
+async function aiTrangThai() {
+  const t = await api("/api/bo-nao/trang-thai", {});
+  const el = $("#ai-trang-thai");
+  const ok = t.co_thu_vien && t.nguon_dang_nhap;
+  el.classList.toggle("chua", !ok);
+  el.innerHTML = !t.co_thu_vien ? "Chưa cài thư viện <b>anthropic</b>: chạy <code>pip install -r requirements.txt</code>."
+    : (ok ? `Kết nối qua ${esc(t.nguon_dang_nhap)} · mô hình ${esc(t.mo_hinh)} · đã học ${t.so_tri_nho} điều.`
+          : `Chưa thấy thông tin đăng nhập: chạy <code>ant auth login</code> hoặc nhập khóa ở mục Cài đặt. Đã học ${t.so_tri_nho} điều.`);
+  $("#mo-hinh").value = t.mo_hinh || "";
+}
+function napLoaiAi() {
+  const h = $("#ai-he").value, sel = $("#ai-loai");
+  const ds = h ? QD[h].loai : [];
+  sel.innerHTML = `<option value="">Để bộ não chọn</option>` + ds.map(l => `<option value="${l.ma}">${esc(l.ten)}</option>`).join("");
+}
+$("#ai-he").onchange = napLoaiAi;
+
+// Trò chuyện
+let LICH_SU = [];
+function themTn(vai, html) {
+  const d = document.createElement("div"); d.className = "tn " + (vai === "nguoi_dung" ? "nguoi" : "may");
+  d.innerHTML = html; $("#chat").appendChild(d); $("#chat").scrollTop = 1e9; return d;
+}
+$("#tep-hoi").onchange = (e) => { $("#ten-tep-hoi").textContent = e.target.files[0] ? e.target.files[0].name : ""; };
+$("#nut-xoa-chat").onclick = () => { LICH_SU = []; $("#chat").innerHTML = ""; };
+$("#cau-hoi").onkeydown = (e) => { if (e.key === "Enter" && e.ctrlKey) $("#nut-hoi").click(); };
+$("#nut-hoi").onclick = () => chay($("#nut-hoi"), null, async () => {
+  const cau = $("#cau-hoi").value.trim(); if (!cau) return;
+  const f = $("#tep-hoi").files[0];
+  themTn("nguoi_dung", esc(cau) + (f ? `<div class="phu-tn" style="color:#dbe6f7">📎 ${esc(f.name)}</div>` : ""));
+  $("#cau-hoi").value = "";
+  const cho = themTn("tro_ly", `<span class="dang-nghi">Đang suy nghĩ…</span>`);
+  const goi = {cau_hoi: cau, lich_su: LICH_SU};
+  if (f) { goi.tep_b64 = await docB64(f); goi.ten_tep = f.name; $("#tep-hoi").value = ""; $("#ten-tep-hoi").textContent = ""; }
+  const r = await api("/api/bo-nao/hoi", goi);
+  if (r.loi) { cho.innerHTML = `<span style="color:var(--chinh)">${esc(r.loi)}</span>`; return; }
+  let h = esc(r.tra_loi);
+  for (const m of r.da_ghi_nho) h += `<div class="phu-tn">✓ Đã ghi nhớ: ${esc(m.noi_dung)}</div>`;
+  for (const m of r.da_xoa) h += `<div class="phu-tn">✓ Đã quên mục ${esc(m)}</div>`;
+  for (const v of r.van_ban) h += `<div style="margin-top:8px">${taiVe(v.ten_tep, v.tep_b64)} <span class="goi-y">${v.ra_soat.dat ? "Thể thức: đạt" : "Thể thức: còn " + v.ra_soat.so_loi + " lỗi"}</span></div>`;
+  cho.innerHTML = h;
+  LICH_SU.push({vai: "nguoi_dung", noi_dung: cau + (f ? `\n(đã đính kèm tệp ${f.name})` : "")}, {vai: "tro_ly", noi_dung: r.tra_loi});
+  if (r.da_ghi_nho.length || r.da_xoa.length) aiTrangThai();
+});
+
+// Soạn bằng lời
+$("#nut-ai-soan").onclick = () => chay($("#nut-ai-soan"), $("#kq-ai-soan"), async () => {
+  const r = await api("/api/bo-nao/soan", {yeu_cau: $("#ai-yeu-cau").value, he_thong: $("#ai-he").value, loai: $("#ai-loai").value});
+  const noi = $("#kq-ai-soan");
+  if (r.loi) { noi.innerHTML = `<div class="thong-bao">${esc(r.loi)}</div>`; return; }
+  noi.innerHTML = `<div class="hang">${taiVe(r.ten_tep, r.tep_b64)}</div>
+    ${r.giai_thich ? `<p>${esc(r.giai_thich)}</p>` : ""}
+    ${dsHtml("Cần bổ sung trước khi ban hành", r.can_bo_sung)}${dsHtml("Cần xác minh", r.can_xac_minh)}
+    ${r.so_vong_tu_sua ? `<p class="goi-y">Bộ não đã tự sửa ${r.so_vong_tu_sua} lần theo kết quả rà soát thể thức.</p>` : ""}
+    <h3>Kết quả tự rà soát thể thức</h3>` + hienKetQua(r.ra_soat);
+});
+
+// Rà soát nội dung
+let RS_TEP = null;
+const TEN_NHOM = {the_thuc: "Thể thức", van_phong: "Văn phong", chinh_ta: "Chính tả", logic: "Logic, nhất quán",
+  can_cu_phap_ly: "Căn cứ pháp lý", tham_quyen: "Thẩm quyền", noi_dung: "Nội dung", trinh_bay: "Trình bày"};
+const TEN_MUC_AI = {loi: "Lỗi", canh_bao: "Cảnh báo", goi_y: "Gợi ý"};
+$("#nut-ai-rs").onclick = () => chay($("#nut-ai-rs"), $("#kq-ai-rs"), async () => {
+  const f = $("#tep-ai-rs").files[0]; const noi = $("#kq-ai-rs");
+  if (!f) { noi.innerHTML = `<div class="thong-bao">Chưa chọn tệp.</div>`; return; }
+  RS_TEP = {ten_tep: f.name, tep_b64: await docB64(f), he_thong: $("#he-ai-rs").value};
+  const r = await api("/api/bo-nao/ra-soat", {...RS_TEP, yeu_cau_them: $("#ai-rs-them").value});
+  if (r.loi) { noi.innerHTML = `<div class="thong-bao">${esc(r.loi)}</div>`; return; }
+  RS_TEP.van_de = r.van_de;
+  const kl = {dat: ["s-dat", "ĐẠT"], can_sua: ["s-cb", "CẦN SỬA"], khong_dat: ["s-loi", "KHÔNG ĐẠT"]}[r.ket_luan];
+  let h = `<div class="tom-tat"><div class="the-so ${kl[0]}"><b>${kl[1]}</b>nội dung</div></div><p>${esc(r.danh_gia_chung)}</p>`;
+  r.van_de.forEach((v, i) => {
+    const sua = v.trich_doan && v.de_xuat && r.co_the_ap_dung;
+    h += `<div class="muc-ai ${v.muc_do}">${sua ? `<input type="checkbox" class="chon-sua" data-i="${i}" checked style="width:auto;margin-right:6px">` : ""}
+      <b>${esc(TEN_MUC_AI[v.muc_do])} · ${esc(TEN_NHOM[v.nhom] || v.nhom)}</b>${v.vi_tri ? ` <span class="goi-y">(${esc(v.vi_tri)})</span>` : ""}
+      <div>${esc(v.van_de)}</div>
+      ${v.trich_doan ? `<div class="doi"><del>${esc(v.trich_doan)}</del>${v.de_xuat ? ` → <ins>${esc(v.de_xuat)}</ins>` : ""}</div>` : ""}
+      ${v.can_cu ? `<div class="goi-y">Căn cứ: ${esc(v.can_cu)}</div>` : ""}</div>`;
+  });
+  if (!r.van_de.length) h += "<p>Không phát hiện vấn đề về nội dung.</p>";
+  h += dsHtml("Cần xác minh", r.can_xac_minh);
+  if (r.co_the_ap_dung && r.van_de.some(v => v.trich_doan && v.de_xuat))
+    h += `<div class="hang" style="margin-top:10px"><button class="nut" id="nut-ap-dung">Áp dụng các sửa đã chọn vào tệp</button></div><div id="kq-ap-dung"></div>`;
+  if (r.ra_soat_the_thuc) h += `<details style="margin-top:12px"><summary>Rà soát thể thức bằng quy tắc</summary>${hienKetQua(r.ra_soat_the_thuc)}</details>`;
+  noi.innerHTML = h;
+  const nut = $("#nut-ap-dung");
+  if (nut) nut.onclick = async () => {
+    const chon = [...document.querySelectorAll(".chon-sua:checked")].map(c => RS_TEP.van_de[+c.dataset.i]);
+    const k = await api("/api/bo-nao/ap-dung-sua", {...RS_TEP, cac_sua: chon.map(v => ({cu: v.trich_doan, moi: v.de_xuat}))});
+    $("#kq-ap-dung").innerHTML = k.loi ? `<div class="thong-bao">${esc(k.loi)}</div>` :
+      `<p>Đã sửa ${k.da_sua.length} chỗ${k.khong_thay.length ? `; không tìm thấy ${k.khong_thay.length} đoạn (cần sửa tay)` : ""}. Thể thức sau sửa: ${k.ra_soat_sau.so_loi} lỗi.</p>${taiVe(k.ten_tep, k.tep_b64)}`;
+  };
+});
+
+// Văn bản đến
+$("#nut-ai-den").onclick = () => chay($("#nut-ai-den"), $("#kq-ai-den"), async () => {
+  const f = $("#tep-ai-den").files[0]; const goi = {van_ban: $("#ai-den-chu").value, don_vi: $("#ai-den-dv").value};
+  if (f) { goi.tep_b64 = await docB64(f); goi.ten_tep = f.name; }
+  const r = await api("/api/bo-nao/van-ban-den", goi); const noi = $("#kq-ai-den");
+  if (r.loi) { noi.innerHTML = `<div class="thong-bao">${esc(r.loi)}</div>`; return; }
+  noi.innerHTML = `<table>
+    <tr><th>Loại</th><td>${esc(r.loai_van_ban)}</td><th>Số, ký hiệu</th><td>${esc(r.so_ky_hieu)}</td></tr>
+    <tr><th>Cơ quan ban hành</th><td>${esc(r.co_quan_ban_hanh)}</td><th>Ngày</th><td>${esc(r.ngay_ban_hanh)}</td></tr>
+    <tr><th>Trích yếu</th><td colspan="3">${esc(r.trich_yeu)}</td></tr>
+    <tr><th>Độ khẩn</th><td>${esc(r.do_khan || "—")}</td><th>Hạn sớm nhất</th><td><b>${esc(r.han_xu_ly_som_nhat || "—")}</b></td></tr></table>
+    <h3>Tóm tắt</h3><p>${esc(r.tom_tat)}</p>
+    <h3>Việc cần làm</h3><table><tr><th>Nội dung</th><th>Thời hạn</th><th>Đề xuất chủ trì</th></tr>
+      ${r.viec_can_lam.map(v => `<tr><td>${esc(v.noi_dung)}</td><td>${esc(v.thoi_han)}</td><td>${esc(v.don_vi_de_xuat)}</td></tr>`).join("")}</table>
+    <h3>Đề xuất bút phê</h3><p class="xem-truoc">${esc(r.de_xuat_but_phe)}</p>
+    ${r.can_tra_loi ? `<h3>Ý trả lời</h3><p>${esc(r.y_tra_loi)}</p><button class="nut phu" id="nut-soan-tl">Soạn văn bản trả lời</button>` : ""}
+    ${dsHtml("Lưu ý", r.luu_y)}`;
+  const n = $("#nut-soan-tl");
+  if (n) n.onclick = () => {
+    $("#ai-yeu-cau").value = `Soạn văn bản trả lời ${r.loai_van_ban} số ${r.so_ky_hieu} ngày ${r.ngay_ban_hanh} của ${r.co_quan_ban_hanh} (${r.trich_yeu}).` +
+      (goi.don_vi ? ` Cơ quan trả lời: ${goi.don_vi}.` : "") + `\nCác ý chính: ${r.y_tra_loi}`;
+    document.querySelector('.ai-nav button[data-ai="soan"]').click();
+  };
+});
+
+// Dạy & ghi nhớ
+let TN_LOAI = {}, TN_PV = {};
+async function napTriNho(r) {
+  r = r || await api("/api/bo-nao/tri-nho", {hanh_dong: "danh_sach"});
+  if (r.loi) { $("#ds-tri-nho").innerHTML = `<div class="thong-bao">${esc(r.loi)}</div>`; return; }
+  TN_LOAI = r.loai; TN_PV = r.pham_vi;
+  if (!$("#day-loai").options.length) {
+    $("#day-loai").innerHTML = Object.entries(r.loai).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("");
+    $("#day-pv").innerHTML = Object.entries(r.pham_vi).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("");
+  }
+  $("#ds-tri-nho").innerHTML = r.tri_nho.length ? `<table><tr><th>Điều đã học</th><th>Loại</th><th>Áp dụng</th><th>Nguồn</th><th></th></tr>
+    ${r.tri_nho.map(m => `<tr><td>${esc(m.noi_dung)}</td><td>${esc(r.loai[m.loai] || m.loai)}</td><td>${esc(r.pham_vi[m.pham_vi] || m.pham_vi)}</td>
+      <td class="goi-y">${esc(m.nguon)}<br>${esc(m.tao_luc)}</td><td><button class="nut phu xoa-tn" data-id="${m.id}">Quên</button></td></tr>`).join("")}</table>`
+    : `<p class="goi-y">Chưa có điều nào. Hãy dạy ở trên, hoặc nói với bộ não trong mục Trò chuyện.</p>`;
+  document.querySelectorAll(".xoa-tn").forEach(b => b.onclick = async () => {
+    if (confirm("Quên điều này?")) napTriNho(await api("/api/bo-nao/tri-nho", {hanh_dong: "xoa", id: b.dataset.id}));
+  });
+}
+$("#nut-day").onclick = async () => {
+  const nd = $("#day-nd").value.trim(); if (!nd) return;
+  napTriNho(await api("/api/bo-nao/tri-nho", {hanh_dong: "them", noi_dung: nd, loai: $("#day-loai").value, pham_vi: $("#day-pv").value}));
+  $("#day-nd").value = ""; aiTrangThai();
+};
+$("#nut-xuat-tn").onclick = async () => {
+  const r = await api("/api/bo-nao/tri-nho", {hanh_dong: "xuat"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(r, null, 2)], {type: "application/json"}));
+  a.download = "tri_nho_van_thu.json"; a.click();
+};
+$("#tep-nhap-tn").onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  try { napTriNho(await api("/api/bo-nao/tri-nho", {hanh_dong: "nhap", du_lieu: JSON.parse(await f.text())})); aiTrangThai(); }
+  catch (x) { alert("Tệp không hợp lệ: " + x); }
+};
+$("#nut-hoc").onclick = () => chay($("#nut-hoc"), $("#kq-hoc"), async () => {
+  const g = $("#tep-goc").files[0], s = $("#tep-sua").files[0];
+  if (!g || !s) { $("#kq-hoc").innerHTML = `<div class="thong-bao">Chọn cả hai tệp.</div>`; return; }
+  const r = await api("/api/bo-nao/rut-kinh-nghiem", {tep_goc_b64: await docB64(g), tep_sua_b64: await docB64(s), ghi_chu: $("#ghi-chu-hoc").value});
+  if (r.loi) { $("#kq-hoc").innerHTML = `<div class="thong-bao">${esc(r.loi)}</div>`; return; }
+  if (!r.bai_hoc.length) { $("#kq-hoc").innerHTML = "<p>Không rút ra được điều gì cần ghi nhớ lâu dài.</p>"; return; }
+  $("#kq-hoc").innerHTML = "<p>Chọn những điều muốn bộ não ghi nhớ:</p>" + r.bai_hoc.map((b, i) =>
+    `<div class="muc-ai goi_y"><label style="display:flex;gap:8px;color:var(--chu);font-weight:400"><input type="checkbox" class="chon-hoc" data-i="${i}" checked style="width:auto">
+     <span>${esc(b.noi_dung)}<br><span class="goi-y">${esc(TN_LOAI[b.loai] || b.loai)} · ${esc(b.vi_du)}</span></span></label></div>`).join("") +
+    `<button class="nut" id="nut-luu-hoc">Ghi nhớ các điều đã chọn</button>`;
+  $("#nut-luu-hoc").onclick = async () => {
+    let r2;
+    for (const c of document.querySelectorAll(".chon-hoc:checked")) {
+      const b = r.bai_hoc[+c.dataset.i];
+      r2 = await api("/api/bo-nao/tri-nho", {hanh_dong: "them", noi_dung: b.noi_dung, loai: b.loai, pham_vi: b.pham_vi});
+    }
+    if (r2) napTriNho(r2); $("#kq-hoc").innerHTML = "<p>Đã ghi nhớ.</p>"; aiTrangThai();
+  };
+});
+
+// Cài đặt
+$("#nut-luu-cd").onclick = async () => {
+  const r = await api("/api/bo-nao/cau-hinh", {api_key: $("#api-key").value, mo_hinh: $("#mo-hinh").value});
+  $("#cd-tb").textContent = r.loi ? r.loi : (r.co_khoa ? "Đã lưu khóa API." : "Đã lưu (không dùng khóa riêng).");
+  $("#api-key").value = ""; aiTrangThai();
+};
+
+(async () => { QD = await api("/api/quy-dinh"); napLoai(); napTraCuu(); napLoaiAi(); })();
 </script>
 </body>
 </html>

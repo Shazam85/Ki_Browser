@@ -98,6 +98,51 @@ khoảng cách đoạn tối thiểu 6 pt, khoảng cách dòng từ dòng đơn
 (`#REF!`, `#DIV/0!`…), công thức chưa tính, số lưu dạng chữ, định dạng hàng nghìn, và các thành phần thể thức
 (Quốc hiệu, Tiêu ngữ, số ký hiệu, ngày tháng) nếu có trong bảng.
 
+## Bộ não AI (thẻ “Bộ não AI”)
+
+Bộ não dùng mô hình Claude của Anthropic để suy nghĩ như một chuyên viên văn thư, pháp chế. Mọi văn bản bộ não
+soạn đều được bộ máy thể thức của chương trình dựng thành tệp Word và rà soát lại. Nếu còn lỗi, bộ não tự sửa
+(tối đa 2 vòng) rồi mới đưa cho bạn.
+
+| Việc | Bộ não làm gì |
+|---|---|
+| **Trò chuyện** | Hỏi đáp về quy định và cách viết. Có thể nhờ soạn văn bản ngay trong cuộc trò chuyện (có tệp tải về). Điều bạn dạy (“từ nay…”, “nhớ là…”) được tự ghi nhớ; bảo “quên điều…” thì bộ não xóa. |
+| **Soạn bằng lời** | Bạn mô tả việc cần làm. Bộ não chọn loại văn bản, viết đủ thành phần và nội dung, rồi chương trình tạo .docx và tự rà soát. Bộ não liệt kê thông tin **cần bổ sung** (số, người ký…) và căn cứ **cần xác minh**. |
+| **Rà soát nội dung** | Bổ sung cho rà soát thể thức: văn phong, chính tả, dùng từ, viết hoa, logic và nhất quán, căn cứ pháp lý, thẩm quyền, nội dung còn thiếu. Bạn chọn các đề xuất sửa rồi áp dụng thẳng vào tệp Word; định dạng chữ được giữ nguyên. |
+| **Xử lý văn bản đến** | Đọc được .pdf, ảnh chụp/quét, .docx, .xlsx. Kết quả: trích thể thức, tóm tắt, việc cần làm kèm thời hạn, đề xuất đơn vị chủ trì, ý bút phê, ý trả lời. Có nút chuyển sang soạn văn bản trả lời. |
+| **Dạy & ghi nhớ** | Xem, thêm, xóa những điều đã học. Có thể xuất ra tệp hoặc nhập từ tệp, để chép sang máy khác hay dùng chung trong cơ quan. Mục “Học từ bản đã sửa” so bản chương trình soạn với bản bạn sửa, rút ra quy tắc để bạn chọn ghi nhớ. |
+
+**Ghi nhớ.** Những điều đã học được lưu tại `~/.vanban/tri_nho.json`; có thể đổi thư mục bằng biến môi trường
+`VANBAN_THU_MUC`. Mọi lần gọi đều đưa các điều này vào lời nhắc của mô hình. Khi kho quá lớn, bộ não ưu tiên các
+mục liên quan đến yêu cầu đang làm. Nếu một điều đã dạy trái quy định bắt buộc, bộ não vẫn làm theo nhưng nói rõ
+chỗ vênh.
+
+**Đăng nhập** (một trong các cách):
+
+```bash
+ant auth login            # cách nên dùng: đăng nhập tài khoản Claude Console qua trình duyệt, không cần tạo khóa
+# hoặc đặt biến môi trường ANTHROPIC_API_KEY, hoặc nhập khóa API ở thẻ Bộ não AI → Cài đặt
+```
+
+Khóa nhập trong giao diện được lưu ở `~/.vanban/cau_hinh.json`, quyền đọc chỉ dành cho người dùng máy. Mô hình
+mặc định là `claude-opus-5-5`, đổi được trong Cài đặt. Nếu mô hình từ chối một yêu cầu, chương trình tự chuyển
+sang mô hình dự phòng (tham số `fallbacks="default"`).
+
+**Dòng lệnh:**
+
+```bash
+python -m vanban ai soan "Soạn công văn của Sở Nội vụ đề nghị các phòng báo cáo ..." -o cong_van.docx
+python -m vanban ai ra-soat du_thao.docx --ap-dung
+python -m vanban ai van-ban-den cong_van_den.pdf --don-vi "Sở Nội vụ tỉnh Ninh Bình"
+python -m vanban ai hoi "Khi nào dùng KT. và khi nào dùng TL.?"
+python -m vanban ai day "Công văn của Sở luôn lưu: VT, VP" --pham-vi hanh_chinh
+python -m vanban ai tri-nho            # liệt kê; --xoa MA để quên một mục
+```
+
+**Lưu ý bảo mật.** Ở thẻ Bộ não AI, nội dung văn bản được gửi tới máy chủ Anthropic để xử lý. Các thẻ khác chỉ
+xử lý trên máy. Không dùng bộ não cho văn bản mật. Căn cứ pháp lý do bộ não viện dẫn phải được kiểm tra lại
+trước khi ban hành.
+
 ## Cấu trúc mã
 
 ```
@@ -109,6 +154,8 @@ vanban/
   ra_soat_word.py   rà soát .docx
   sua_word.py       tự sửa .docx
   ra_soat_excel.py  rà soát và tự sửa .xlsx
+  bo_nao.py         bộ não AI: soạn, rà soát nội dung, xử lý văn bản đến, trò chuyện, rút kinh nghiệm
+  tri_nho.py        kho ghi nhớ những điều người dùng dạy (JSON trên máy)
   web.py            máy chủ giao diện (chỉ nghe 127.0.0.1)
   giao_dien.html    giao diện
 tests/              kiểm thử: python -m unittest discover tests

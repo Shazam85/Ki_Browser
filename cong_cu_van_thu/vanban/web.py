@@ -50,7 +50,102 @@ def du_lieu_quy_dinh() -> dict:
     return out
 
 
+_BO_NAO = None
+_KHOA_BO_NAO = threading.Lock()
+
+
+def bo_nao():
+    global _BO_NAO
+    with _KHOA_BO_NAO:
+        if _BO_NAO is None:
+            from .bo_nao import BoNao
+
+            _BO_NAO = BoNao()
+        return _BO_NAO
+
+
+def _tep(du_lieu: dict):
+    if not du_lieu.get("tep_b64"):
+        return None
+    return base64.b64decode(du_lieu["tep_b64"]), du_lieu.get("ten_tep") or "tep"
+
+
+def xu_ly_bo_nao(duong_dan: str, du_lieu: dict) -> dict:
+    from . import bo_nao as bn
+
+    global _BO_NAO
+    viec = duong_dan[len("/api/bo-nao/"):]
+    if viec == "trang-thai":
+        tt = bn.trang_thai_dang_nhap()
+        tt["so_tri_nho"] = len(bo_nao().tri_nho)
+        tt["tep_tri_nho"] = bo_nao().tri_nho.duong_dan
+        return tt
+    if viec == "cau-hinh":
+        ch = bn.luu_cau_hinh(api_key=(du_lieu.get("api_key") or "").strip() or None,
+                             mo_hinh=(du_lieu.get("mo_hinh") or "").strip() or None)
+        with _KHOA_BO_NAO:
+            _BO_NAO = None  # tạo lại kết nối với khóa mới
+        return {"da_luu": True, "co_khoa": bool(ch.get("api_key"))}
+    if viec == "tri-nho":
+        tn = bo_nao().tri_nho
+        hanh_dong = du_lieu.get("hanh_dong", "danh_sach")
+        if hanh_dong == "them":
+            tn.them(du_lieu.get("noi_dung", ""), du_lieu.get("loai", "quy_uoc"), du_lieu.get("pham_vi", "chung"))
+        elif hanh_dong == "sua":
+            tn.sua(du_lieu["id"], noi_dung=du_lieu.get("noi_dung"), loai=du_lieu.get("loai"),
+                   pham_vi=du_lieu.get("pham_vi"))
+        elif hanh_dong == "xoa":
+            tn.xoa(du_lieu["id"])
+        elif hanh_dong == "nhap":
+            tn.nhap(du_lieu.get("du_lieu") or {})
+        elif hanh_dong == "xuat":
+            return tn.xuat()
+        from .tri_nho import LOAI_TRI_NHO, PHAM_VI
+
+        return {"tri_nho": tn.danh_sach(), "loai": LOAI_TRI_NHO, "pham_vi": PHAM_VI}
+    if viec == "soan":
+        kq = bo_nao().soan_thao(du_lieu.get("yeu_cau", ""), du_lieu.get("he_thong") or None, du_lieu.get("loai") or None)
+        return {"tep_b64": base64.b64encode(kq.tep).decode(), "ten_tep": kq.ten_tep(), "ra_soat": kq.ra_soat.to_dict(),
+                "thong_tin": _tt_dict(kq.thong_tin), "giai_thich": kq.giai_thich, "can_bo_sung": kq.can_bo_sung,
+                "can_xac_minh": kq.can_xac_minh, "so_vong_tu_sua": kq.so_vong_tu_sua}
+    if viec == "ra-soat":
+        t = _tep(du_lieu)
+        if not t:
+            raise bn.LoiBoNao("Chưa chọn tệp.")
+        return bo_nao().ra_soat(t[0], t[1], du_lieu.get("he_thong") or None, du_lieu.get("yeu_cau_them", ""))
+    if viec == "ap-dung-sua":
+        t = _tep(du_lieu)
+        b2, da_sua, khong_thay = bn.ap_dung_sua_docx(t[0], du_lieu.get("cac_sua") or [])
+        kq = ra_soat_docx(b2, ten_tep=t[1], he_thong=du_lieu.get("he_thong") or None)
+        return {"tep_b64": base64.b64encode(b2).decode(), "ten_tep": t[1].rsplit(".", 1)[0] + "_da_sua_noi_dung.docx",
+                "da_sua": da_sua, "khong_thay": khong_thay, "ra_soat_sau": kq.to_dict()}
+    if viec == "van-ban-den":
+        t = _tep(du_lieu)
+        return bo_nao().xu_ly_van_ban_den(t[0] if t else None, t[1] if t else "", du_lieu.get("van_ban", ""),
+                                          du_lieu.get("don_vi", ""))
+    if viec == "hoi":
+        return bo_nao().hoi(du_lieu.get("cau_hoi", ""), du_lieu.get("lich_su") or [], _tep(du_lieu))
+    if viec == "rut-kinh-nghiem":
+        ban_goc = du_lieu.get("ban_goc", "")
+        ban_sua = du_lieu.get("ban_sua", "")
+        if du_lieu.get("tep_goc_b64"):
+            ban_goc = bn.doc_chu_docx(base64.b64decode(du_lieu["tep_goc_b64"]))
+        if du_lieu.get("tep_sua_b64"):
+            ban_sua = bn.doc_chu_docx(base64.b64decode(du_lieu["tep_sua_b64"]))
+        if not ban_goc.strip() or not ban_sua.strip():
+            raise bn.LoiBoNao("Cần cả bản gốc và bản đã sửa.")
+        return {"bai_hoc": bo_nao().rut_kinh_nghiem(ban_goc, ban_sua, du_lieu.get("ghi_chu", ""))}
+    raise KeyError(duong_dan)
+
+
 def xu_ly(duong_dan: str, du_lieu: dict) -> dict:
+    if duong_dan.startswith("/api/bo-nao/"):
+        from .bo_nao import LoiBoNao
+
+        try:
+            return xu_ly_bo_nao(duong_dan, du_lieu)
+        except LoiBoNao as e:
+            return {"loi": str(e)}
     if duong_dan == "/api/mau":
         tt = mau(du_lieu.get("he_thong", "hanh_chinh"), du_lieu.get("loai", "quyet_dinh"))
         return {"thong_tin": _tt_dict(tt), "so_ky_hieu": chuoi_so_ky_hieu(tt)}

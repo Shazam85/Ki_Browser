@@ -4,6 +4,14 @@
     python -m vanban ra-soat tep.docx [tep2.xlsx ...] [--he dang|hanh_chinh] [--sua] [--json]
     python -m vanban soan dulieu.json -o van_ban.docx
     python -m vanban mau thu_muc_ra          # tạo văn bản mẫu cho mọi loại, kèm tự rà soát
+
+Bộ não AI (cần đăng nhập: `ant auth login`, hoặc đặt ANTHROPIC_API_KEY):
+    python -m vanban ai soan "Soạn công văn ..." [-o tep.docx] [--he ...] [--loai cong_van]
+    python -m vanban ai ra-soat tep.docx [--ap-dung]
+    python -m vanban ai van-ban-den tep.pdf [--don-vi "Sở Nội vụ"]
+    python -m vanban ai hoi "câu hỏi"
+    python -m vanban ai day "điều cần nhớ" [--loai quy_uoc] [--pham-vi chung]
+    python -m vanban ai tri-nho [--xoa MA]
 """
 
 from __future__ import annotations
@@ -89,6 +97,83 @@ def _mau(args) -> int:
     return 1 if loi else 0
 
 
+def _ai(args) -> int:
+    from .bo_nao import BoNao, LoiBoNao, ap_dung_sua_docx
+    from .tri_nho import TriNho
+
+    if args.viec in ("day", "tri-nho"):
+        tn = TriNho()
+        if args.viec == "day":
+            m = tn.them(" ".join(args.noi_dung), args.loai, args.pham_vi)
+            print(f"Đã ghi nhớ [{m['id']}]: {m['noi_dung']}")
+            return 0
+        if args.xoa:
+            print("Đã quên." if tn.xoa(args.xoa) else "Không có mục mã này.")
+            return 0
+        for m in tn.danh_sach():
+            print(f"[{m['id']}] ({m['loai']}, {m['pham_vi']}) {m['noi_dung']}")
+        print(f"Tổng: {len(tn)} điều — tệp {tn.duong_dan}")
+        return 0
+    nao = BoNao()
+    try:
+        if args.viec == "soan":
+            kq = nao.soan_thao(" ".join(args.noi_dung), args.he, args.loai)
+            ra = args.o or kq.ten_tep()
+            with open(ra, "wb") as f:
+                f.write(kq.tep)
+            print(f"Đã tạo {ra}")
+            if kq.giai_thich:
+                print(kq.giai_thich)
+            for tieu_de, ds in (("Cần bổ sung", kq.can_bo_sung), ("Cần xác minh", kq.can_xac_minh)):
+                if ds:
+                    print(f"{tieu_de}:")
+                    for x in ds:
+                        print("  -", x)
+            print(kq.ra_soat.van_ban())
+            return 0 if kq.ra_soat.dat else 1
+        if args.viec == "ra-soat":
+            with open(args.noi_dung[0], "rb") as f:
+                b = f.read()
+            kq = nao.ra_soat(b, args.noi_dung[0], args.he)
+            print(f"Kết luận: {kq['ket_luan']} — {kq['danh_gia_chung']}")
+            for v in kq["van_de"]:
+                print(f"[{v['muc_do']}] {v['nhom']} {v['vi_tri']}: {v['van_de']}")
+                if v["trich_doan"]:
+                    print(f"    “{v['trich_doan']}” → “{v['de_xuat']}”")
+            for x in kq["can_xac_minh"]:
+                print("  Cần xác minh:", x)
+            if args.ap_dung and kq["co_the_ap_dung"]:
+                sua = [{"cu": v["trich_doan"], "moi": v["de_xuat"]} for v in kq["van_de"] if v["trich_doan"] and v["de_xuat"]]
+                b2, da, khong = ap_dung_sua_docx(b, sua)
+                ra = os.path.splitext(args.noi_dung[0])[0] + "_da_sua_noi_dung.docx"
+                with open(ra, "wb") as f:
+                    f.write(b2)
+                print(f"Đã áp dụng {len(da)} sửa → {ra}" + (f"; không tìm thấy {len(khong)} đoạn" if khong else ""))
+            return 0
+        if args.viec == "van-ban-den":
+            with open(args.noi_dung[0], "rb") as f:
+                b = f.read()
+            print(json.dumps(nao.xu_ly_van_ban_den(b, os.path.basename(args.noi_dung[0]), don_vi=args.don_vi or ""),
+                             ensure_ascii=False, indent=2))
+            return 0
+        if args.viec == "hoi":
+            kq = nao.hoi(" ".join(args.noi_dung))
+            print(kq["tra_loi"])
+            for m in kq["da_ghi_nho"]:
+                print(f"(Đã ghi nhớ [{m['id']}]: {m['noi_dung']})")
+            for v in kq["van_ban"]:
+                import base64
+
+                with open(v["ten_tep"], "wb") as f:
+                    f.write(base64.b64decode(v["tep_b64"]))
+                print(f"(Đã lưu văn bản {v['ten_tep']})")
+            return 0
+    except LoiBoNao as e:
+        print("LỖI:", e)
+        return 2
+    return 0
+
+
 def main(argv=None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         try:
@@ -110,7 +195,23 @@ def main(argv=None) -> int:
     s.add_argument("-o", default="van_ban.docx")
     m = sub.add_parser("mau", help="tạo văn bản mẫu cho tất cả các loại")
     m.add_argument("thu_muc", nargs="?", default="van_ban_mau")
+    a = sub.add_parser("ai", help="bộ não AI: soạn, rà soát nội dung, xử lý văn bản đến, hỏi đáp, ghi nhớ")
+    a.add_argument("viec", choices=["soan", "ra-soat", "van-ban-den", "hoi", "day", "tri-nho"])
+    a.add_argument("noi_dung", nargs="*")
+    a.add_argument("-o", default=None)
+    a.add_argument("--he", choices=["hanh_chinh", "dang"], default=None)
+    a.add_argument("--loai", default=None)
+    a.add_argument("--pham-vi", default="chung", choices=["chung", "hanh_chinh", "dang"])
+    a.add_argument("--ap-dung", action="store_true", help="ra-soat: áp dụng các sửa vào bản *_da_sua_noi_dung.docx")
+    a.add_argument("--don-vi", default=None)
+    a.add_argument("--xoa", default=None, help="tri-nho: xóa mục theo mã")
     args = ap.parse_args(argv)
+    if args.lenh == "ai":
+        if args.viec == "day" and not args.loai:
+            args.loai = "quy_uoc"
+        if args.viec in ("soan", "ra-soat", "van-ban-den", "hoi", "day") and not args.noi_dung:
+            ap.error("thiếu nội dung/tệp cho lệnh ai " + args.viec)
+        return _ai(args)
     if args.lenh == "ra-soat":
         return _ra_soat(args)
     if args.lenh == "soan":
