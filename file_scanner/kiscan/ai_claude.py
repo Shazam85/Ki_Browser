@@ -65,3 +65,70 @@ def claude_available(cfg: dict) -> str:
             or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
         return "Chưa có API key (điền trong Cài đặt hoặc đặt ANTHROPIC_API_KEY)"
     return "Sẵn sàng (cần kết nối Internet khi tóm tắt)"
+
+
+IMAGE_PROMPT = """Mô tả ngắn gọn bằng {lang} nội dung bức ảnh "{name}" (tối đa {n} câu): đây là gì,
+có chữ/số liệu/văn bản nào quan trọng không (nếu là ảnh chụp tài liệu, hãy tóm tắt nội dung chữ).
+Trả lời ĐÚNG định dạng 2 dòng:
+TÓM TẮT: <mô tả>
+TỪ KHÓA: <tối đa {k} từ khóa, cách nhau bằng dấu phẩy>"""
+
+_MEDIA = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".jfif": "image/jpeg", ".png": "image/png",
+          ".gif": "image/gif", ".webp": "image/webp"}
+
+
+def _image_payload(path):
+    """(media_type, bytes) — tự thu nhỏ ảnh lớn/định dạng lạ nếu có Pillow."""
+    ext = os.path.splitext(path)[1].lower()
+    size = os.path.getsize(path)
+    if ext in _MEDIA and size <= 4_500_000:
+        with open(path, "rb") as f:
+            return _MEDIA[ext], f.read()
+    try:
+        import io
+        from PIL import Image  # type: ignore
+    except ImportError:
+        return None
+    with Image.open(path) as im:
+        im = im.convert("RGB")
+        im.thumbnail((1568, 1568))
+        buf = io.BytesIO()
+        im.save(buf, "JPEG", quality=85)
+        return "image/jpeg", buf.getvalue()
+
+
+def claude_describe_image(path: str, cfg: dict) -> dict | None:
+    import base64
+
+    import anthropic
+
+    payload = _image_payload(path)
+    if not payload:
+        return None
+    media, data = payload
+    ccfg, scfg = cfg.get("claude", {}), cfg.get("summary", {})
+    key = (ccfg.get("api_key") or "").strip()
+    client = anthropic.Anthropic(api_key=key) if key else anthropic.Anthropic()
+    content = [
+        {"type": "image", "source": {"type": "base64", "media_type": media,
+                                     "data": base64.standard_b64encode(data).decode()}},
+        {"type": "text", "text": IMAGE_PROMPT.format(lang=ccfg.get("language", "tiếng Việt"),
+                                                     name=os.path.basename(path),
+                                                     n=scfg.get("max_sentences", 3),
+                                                     k=scfg.get("max_keywords", 8))},
+    ]
+    params = dict(model=ccfg.get("model") or "claude-opus-5-5", max_tokens=2000,
+                  output_config={"effort": ccfg.get("effort", "low")},
+                  messages=[{"role": "user", "content": content}])
+    try:
+        resp = client.beta.messages.create(betas=["server-side-fallback-2026-07-01"],
+                                           fallbacks="default", **params)
+    except TypeError:
+        resp = client.messages.create(**params)
+    if resp.stop_reason == "refusal":
+        return None
+    out = "".join(b.text for b in resp.content if b.type == "text").strip()
+    m_sum = re.search(r"TÓM TẮT\s*:\s*(.+?)(?:\n\s*TỪ KHÓA|$)", out, re.S | re.I)
+    m_kw = re.search(r"TỪ KHÓA\s*:\s*(.+)", out, re.I)
+    return {"summary": (m_sum.group(1) if m_sum else out).strip(),
+            "keywords": m_kw.group(1).strip() if m_kw else "", "engine": "claude"}

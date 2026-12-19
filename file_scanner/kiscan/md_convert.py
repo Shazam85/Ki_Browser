@@ -22,7 +22,8 @@ def _inline_html(s: str) -> str:
 
 
 def _cells(line):
-    return [c.strip() for c in line.strip().strip("|").split("|")]
+    parts = re.split(r"(?<!\\)\|", line.strip().strip("|"))
+    return [c.strip().replace("\\|", "|") for c in parts]
 
 
 def _is_sep(line):

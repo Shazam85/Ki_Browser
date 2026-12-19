@@ -1,16 +1,23 @@
 """Tạo báo cáo công việc theo ngày / tuần / tháng / giai đoạn tùy chọn."""
 import csv
+import json
 import logging
 import os
+import re
 from collections import Counter, OrderedDict
 from datetime import datetime, timedelta
 
 from . import md_convert, timeutil as tu
+from .columns import COLUMNS, SECTIONS, active_columns, column_label, sections
 from .config import template_path
-from .extract import can_extract, extract_text, file_type_label
+from .extract import can_extract, extract_meta, extract_text, file_type_label
+from .filetypes import IMAGE_EXT, allowed_extensions
+from .imageinfo import describe
 from .paths import resolve
+from .pdf_writer import write_pdf
 from .summarize import summarize
 from .templating import render, safe_format
+from .xlsx_writer import S_BOLD, S_TITLE, Workbook
 
 log = logging.getLogger("kiscan")
 
@@ -36,26 +43,71 @@ def read_template(name: str, fallback: str = "") -> str:
         return fallback
 
 
+def analyze(cfg, rec) -> dict:
+    """Đọc nội dung + siêu dữ liệu của 1 file; ảnh thì mô tả (offline) hoặc nhờ Claude nhìn ảnh."""
+    scfg = cfg.get("summary", {})
+    path, ext = rec["path"], (rec.get("ext") or "").lower()
+    meta = extract_meta(path)
+    image = meta.pop("_image", None)
+    err = meta.pop("_error", None)
+    if ext in IMAGE_EXT:
+        r = {"summary": describe(image or {}, ext), "keywords": "", "word_count": 0, "engine": "offline"}
+        if scfg.get("engine") == "claude":
+            try:
+                from .ai_claude import claude_describe_image
+                c = claude_describe_image(path, cfg)
+                if c:
+                    r = {**c, "summary": c["summary"] + " [" + r["summary"].rstrip(".") + "]",
+                         "word_count": 0}
+            except Exception as e:
+                log.warning("Claude không mô tả được ảnh %s (%s) — dùng thông tin offline", path, e)
+    else:
+        text = extract_text(path, int(scfg.get("max_chars", 200000)))
+        r = summarize(text, cfg, rec["name"])
+        if not text.strip() and ext == ".pdf":
+            r["summary"] = "(PDF dạng ảnh scan hoặc không có lớp chữ — cần OCR để đọc nội dung)"
+    if err and not r.get("summary"):
+        r["engine"] = f"lỗi: {err}"
+    r["meta"] = meta
+    return r
+
+
 def ensure_summary(cfg, db, rec, progress=None):
     scfg = cfg.get("summary", {})
     if not scfg.get("enabled", True) or rec.get("deleted"):
         return rec
-    if rec.get("summary_mtime") == rec.get("mtime") and rec.get("summary") is not None:
+    if (rec.get("summary_mtime") == rec.get("mtime") and rec.get("summary") is not None
+            and rec.get("meta") is not None):
         return rec
-    if not can_extract(rec.get("ext") or "") or (rec.get("size") or 0) > scfg.get("max_file_mb", 30) * 1048576:
+    ext = (rec.get("ext") or "").lower()
+    if not (can_extract(ext) or ext in IMAGE_EXT) or \
+            (rec.get("size") or 0) > scfg.get("max_file_mb", 30) * 1048576:
         return rec
     try:
         if progress:
             progress(f"Đang đọc & tóm tắt: {rec['name']}", None)
-        text = extract_text(rec["path"], int(scfg.get("max_chars", 200000)))
-        r = summarize(text, cfg, rec["name"])
+        r = analyze(cfg, rec)
     except Exception as e:  # file đang mở, hỏng, thiếu pypdf…
         log.warning("Không đọc được %s: %s", rec["path"], e)
-        r = {"summary": "", "keywords": "", "word_count": 0, "engine": f"lỗi: {e}"}
-    db.save_summary(rec["path"], r["summary"], r["keywords"], r["word_count"], rec["mtime"], r["engine"])
+        r = {"summary": "", "keywords": "", "word_count": 0, "engine": f"lỗi: {e}", "meta": {}}
+    meta_json = json.dumps(r.get("meta") or {}, ensure_ascii=False)
+    db.save_summary(rec["path"], r["summary"], r["keywords"], r["word_count"], rec["mtime"],
+                    r["engine"], meta_json)
     rec.update(summary=r["summary"], keywords=r["keywords"], word_count=r["word_count"],
-               summary_mtime=rec["mtime"], summary_engine=r["engine"])
+               summary_mtime=rec["mtime"], summary_engine=r["engine"], meta=meta_json)
     return rec
+
+
+def in_scope(cfg, path) -> bool:
+    """File có thuộc loại đang được quét (Word/Excel/PDF/ảnh…) không."""
+    name = os.path.basename(path)
+    if name.startswith(tuple(cfg.get("exclude_prefix", []))):
+        return False
+    allowed = allowed_extensions(cfg)
+    ext = os.path.splitext(name)[1].lower()
+    if ext in {e.lower() for e in cfg.get("exclude_ext", [])}:
+        return False
+    return not allowed or ext in allowed
 
 
 def collect(cfg, db, start, end):
@@ -69,6 +121,8 @@ def collect(cfg, db, start, end):
                         "(mtime>=? AND mtime<?))", (s_ts, e_ts, s_ts, e_ts))
     created, modified = [], []
     for r in rows:
+        if not in_scope(cfg, r["path"]):
+            continue
         if r["ctime"] is not None and s_ts <= r["ctime"] < e_ts:
             r["status"], r["t"] = "Tạo mới", r["ctime"]
             created.append(r)
@@ -79,7 +133,7 @@ def collect(cfg, db, start, end):
     if cfg.get("report", {}).get("include_deleted", True):
         seen = set()
         for ev in db.events_between(s_ts, e_ts, ["deleted"], roots or None):
-            if ev["path"] not in seen:
+            if ev["path"] not in seen and in_scope(cfg, ev["path"]):
                 seen.add(ev["path"])
                 deleted.append({"path": ev["path"], "name": os.path.basename(ev["path"]),
                                 "t": ev["time"], "status": "Đã xóa", "size": ev["size"]})
@@ -90,20 +144,42 @@ def collect(cfg, db, start, end):
 
 def _item(rec, stt, form_tpl):
     dt = datetime.fromtimestamp(rec["t"])
+    try:
+        meta = json.loads(rec.get("meta") or "{}")
+    except ValueError:
+        meta = {}
+    engine = str(rec.get("summary_engine") or "")
     item = {
         "stt": stt, "ten_file": rec["name"], "duong_dan": rec["path"],
         "thu_muc": os.path.dirname(rec["path"]), "loai_file": file_type_label(rec.get("ext") or ""),
         "phan_mo_rong": rec.get("ext") or "", "trang_thai": rec["status"],
-        "kich_thuoc": human_size(rec.get("size")), "thoi_gian": tu.fmt_dt(dt),
+        "kich_thuoc": human_size(rec.get("size")), "kich_thuoc_byte": rec.get("size") or 0,
+        "thoi_gian": tu.fmt_dt(dt), "t": rec["t"],
         "thu": tu.weekday_name(dt), "tuan": tu.week_info(dt)["week"],
         "ngay_tao": tu.fmt_dt(rec.get("ctime")), "ngay_sua": tu.fmt_dt(rec.get("mtime")),
         "tom_tat": rec.get("summary") or "", "tu_khoa": rec.get("keywords") or "",
         "so_tu": rec.get("word_count") or "", "so_lan_sua": rec.get("change_count") or 0,
-        "ghi_chu": "" if not str(rec.get("summary_engine", "")).startswith("lỗi")
-        else "Không đọc được nội dung (" + rec["summary_engine"][5:] + ")",
+        "so_trang": meta.get("so_trang", ""), "kich_thuoc_anh": meta.get("kich_thuoc_anh", ""),
+        "ngay_chup": meta.get("ngay_chup", ""), "thiet_bi": meta.get("thiet_bi", ""),
+        "tac_gia": meta.get("tac_gia", ""), "tieu_de_tl": meta.get("tieu_de_tl", ""),
+        "ghi_chu": "" if not engine.startswith("lỗi") else "Không đọc được nội dung (" + engine[5:] + ")",
     }
     item["phieu"] = render(form_tpl, item).rstrip() + "\n"
     return item
+
+
+def _md_cell(v) -> str:
+    return re.sub(r"\s+", " ", str("" if v is None else v)).replace("|", "\\|").strip()
+
+
+def md_table(header, rows) -> str:
+    out = ["| " + " | ".join(_md_cell(h) for h in header) + " |",
+           "|" + "---|" * len(header)]
+    out += ["| " + " | ".join(_md_cell(c) for c in r) + " |" for r in rows]
+    return "\n".join(out)
+
+
+ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
 
 
 def build_context(cfg, db, kind, start, end, progress=None):
@@ -120,6 +196,17 @@ def build_context(cfg, db, kind, start, end, progress=None):
     ds_sua = [_item(r, i, form_tpl) for i, r in enumerate(modified, 1)]
     ds_xoa = [{"duong_dan": r["path"], "ten_file": r["name"], "thoi_gian": tu.fmt_dt(r["t"])}
               for r in deleted]
+
+    # bảng chi tiết: gộp mới + sửa, sắp xếp theo lựa chọn, đánh lại STT
+    sort_key = rcfg.get("sort_by", "thoi_gian")
+    tat_ca = [dict(x) for x in ds_moi + ds_sua]
+    keyf = (lambda x: x["t"]) if sort_key == "thoi_gian" else (lambda x: str(x.get(sort_key, "")).lower())
+    tat_ca.sort(key=keyf, reverse=bool(rcfg.get("sort_desc", False)))
+    for i, x in enumerate(tat_ca, 1):
+        x["stt"] = i
+    cols = active_columns(rcfg)
+    headers = [column_label(rcfg, c) for c in cols]
+    table_rows = [[x.get(c, "") for c in cols] for x in tat_ca]
 
     days = OrderedDict()
     d = start
@@ -139,6 +226,9 @@ def build_context(cfg, db, kind, start, end, progress=None):
     by_dir = Counter(os.path.dirname(r["path"]) for r in active)
     w = tu.week_info(start)
     title = rcfg.get("title", "BÁO CÁO CÔNG VIỆC")
+    sec = sections(rcfg)
+    if not ds_xoa:
+        sec["ds_xoa"] = False
     ctx = {
         "tieu_de": f"{title} {KIND_TITLE.get(kind, '')}".strip(),
         "ky_bao_cao": tu.period_label(kind, start, end),
@@ -155,7 +245,16 @@ def build_context(cfg, db, kind, start, end, progress=None):
         "theo_loai": [{"loai": k, "so": v} for k, v in by_type.most_common()],
         "theo_thu_muc": [{"thu_muc": k, "so": v} for k, v in by_dir.most_common(30)],
         "ds_moi": ds_moi, "ds_sua": ds_sua, "ds_xoa": ds_xoa, "co_xoa": bool(ds_xoa),
+        "ds_tat_ca": tat_ca,
+        "cot_khoa": cols, "cot_tieu_de": headers, "bang_dong": table_rows,
+        "bang_chi_tiet": md_table(headers, table_rows) if table_rows else "Không có file nào trong kỳ.",
     }
+    n = 0
+    for key in SECTIONS:
+        ctx[f"hien_{key}"] = sec[key]
+        if sec[key]:
+            ctx[f"so_{key}"] = ROMAN[n] if n < len(ROMAN) else str(n + 1)
+            n += 1
     return ctx
 
 
@@ -165,7 +264,7 @@ def output_name(cfg_section: dict, kind_label: str, start, end, default_pattern:
 
 
 def write_outputs(md: str, title: str, out_dir: str, base: str, formats, overwrite=True,
-                  csv_rows=None) -> list:
+                  csv_rows=None, xlsx_maker=None, pdf_options=None) -> list:
     os.makedirs(out_dir, exist_ok=True)
     if not overwrite:
         n, cand = 1, base
@@ -176,28 +275,97 @@ def write_outputs(md: str, title: str, out_dir: str, base: str, formats, overwri
     paths = []
     for fmt in formats:
         p = os.path.join(out_dir, f"{base}.{fmt}")
-        if fmt == "md":
-            with open(p, "w", encoding="utf-8") as f:
-                f.write(md)
-        elif fmt == "txt":
-            with open(p, "w", encoding="utf-8-sig") as f:
-                f.write(md_convert.to_text(md))
-        elif fmt == "html":
-            with open(p, "w", encoding="utf-8") as f:
-                f.write(md_convert.to_html(md, title))
-        elif fmt == "docx":
-            md_convert.to_docx(md, p)
-        elif fmt == "csv":
-            if csv_rows is None:
+        try:
+            if fmt == "md":
+                with open(p, "w", encoding="utf-8") as f:
+                    f.write(md)
+            elif fmt == "txt":
+                with open(p, "w", encoding="utf-8-sig") as f:
+                    f.write(md_convert.to_text(md))
+            elif fmt == "html":
+                with open(p, "w", encoding="utf-8") as f:
+                    f.write(md_convert.to_html(md, title))
+            elif fmt == "docx":
+                md_convert.to_docx(md, p)
+            elif fmt == "pdf":
+                how = write_pdf(md, p, title, pdf_options or {},
+                                docx_maker=lambda tmp: md_convert.to_docx(md, tmp))
+                log.info("PDF tạo bằng %s", how)
+            elif fmt == "xlsx":
+                if xlsx_maker is None:
+                    continue
+                xlsx_maker(p)
+            elif fmt == "csv":
+                if csv_rows is None:
+                    continue
+                with open(p, "w", encoding="utf-8-sig", newline="") as f:  # mở thẳng bằng Excel
+                    csv.writer(f).writerows(csv_rows)
+            else:
                 continue
-            with open(p, "w", encoding="utf-8-sig", newline="") as f:  # mở thẳng bằng Excel
-                wr = csv.writer(f)
-                for row in csv_rows:
-                    wr.writerow(row)
-        else:
-            continue
+        except PermissionError:
+            raise PermissionError(f"Không ghi được {p} — file đang mở trong Word/Excel? Hãy đóng file rồi thử lại.")
         paths.append(p)
     return paths
+
+
+def _xlsx_widths(cols):
+    return [min(70, max(6, COLUMNS[c][1] * 12)) for c in cols]
+
+
+def report_workbook(ctx, rcfg):
+    def make(path):
+        wb = Workbook(rcfg.get("accent_color", "#1F3864"))
+        sec = {k: ctx.get(f"hien_{k}") for k in SECTIONS}
+        sh = wb.add_sheet("Tổng quan")
+        sh.add_row([ctx["tieu_de"]], S_TITLE)
+        for label, val in (("Kỳ báo cáo", ctx["ky_bao_cao"]),
+                           ("Tuần", f"{ctx['tuan']}/{ctx['nam']} (Thứ Hai {ctx['tuan_tu']} – Chủ Nhật {ctx['tuan_den']})"),
+                           ("Ngày lập", ctx["ngay_lap"]), ("Người lập", ctx["nguoi_lap"]),
+                           ("Đơn vị", ctx["don_vi"])):
+            if val:
+                sh.add_row([label, val], S_BOLD)
+        sh.add_row([])
+        sh.add_table(["Chỉ tiêu", "Số lượng"],
+                     [["File tạo mới", ctx["so_moi"]], ["File chỉnh sửa", ctx["so_sua"]],
+                      ["File đã xóa", ctx["so_xoa"]], ["Tổng file có hoạt động", ctx["tong"]],
+                      ["Tổng dung lượng file mới/sửa", ctx["tong_dung_luong"]]],
+                     widths=[34, 60], autofilter=False, freeze=False)
+        if sec.get("bang_chi_tiet", True):
+            d = wb.add_sheet("Chi tiết")
+            d.add_table(ctx["cot_tieu_de"], ctx["bang_dong"], widths=_xlsx_widths(ctx["cot_khoa"]))
+        if sec.get("theo_ngay"):
+            d = wb.add_sheet("Theo ngày")
+            d.add_table(["Ngày", "Thứ", "Tuần", "Tạo mới", "Chỉnh sửa", "Đã xóa"],
+                        [[x["ngay"], x["thu"], x["tuan"], x["moi"], x["sua"], x["xoa"]] for x in ctx["theo_ngay"]],
+                        widths=[12, 11, 7, 10, 10, 10])
+        if sec.get("theo_loai"):
+            d = wb.add_sheet("Theo loại file")
+            d.add_table(["Loại file", "Số file"], [[x["loai"], x["so"]] for x in ctx["theo_loai"]], widths=[20, 10])
+        if sec.get("theo_thu_muc"):
+            d = wb.add_sheet("Theo thư mục")
+            d.add_table(["Thư mục", "Số file"], [[x["thu_muc"], x["so"]] for x in ctx["theo_thu_muc"]], widths=[80, 10])
+        if ctx["ds_xoa"]:
+            d = wb.add_sheet("Đã xóa")
+            d.add_table(["Đường dẫn", "Phát hiện lúc"], [[x["duong_dan"], x["thoi_gian"]] for x in ctx["ds_xoa"]],
+                        widths=[90, 18])
+        wb.save(path)
+    return make
+
+
+def pdf_options(cfg, cols=None, headers=None):
+    rcfg = cfg.get("report", {})
+    orient = rcfg.get("pdf_orientation", "auto")
+    if orient == "auto":
+        weight = sum(COLUMNS[c][1] for c in cols or [])
+        orient = "L" if cols and (len(cols) > 6 or weight > 12) else "P"
+    else:
+        orient = "L" if orient in ("landscape", "L", "ngang") else "P"
+    opts = {"orientation": orient, "accent": rcfg.get("accent_color", "#1F3864"),
+            "font": rcfg.get("pdf_font", ""), "font_size": rcfg.get("pdf_font_size", 10),
+            "author": rcfg.get("author", "")}
+    if cols:
+        opts["col_weights"] = {"header": list(headers or []), "weights": [COLUMNS[c][1] for c in cols]}
+    return opts
 
 
 def build_report(cfg, db, kind="day", start=None, end=None, formats=None, progress=None):
@@ -208,19 +376,20 @@ def build_report(cfg, db, kind="day", start=None, end=None, formats=None, progre
     ctx = build_context(cfg, db, kind, start, end, progress)
     tpl = read_template(rcfg.get("template", "mau_bao_cao.md"), "# {{tieu_de}}\n")
     md = render(tpl, ctx)
+    md = re.sub(r"\n{3,}", "\n\n", md)
     label = KIND_FILE_LABEL.get(kind, "BaoCao")
     if kind == "range" and start == end:
         label = "Ngay"
     base = output_name(rcfg, label, start, end, "BaoCao_{kieu}_{nam}-W{tuan:02d}_{tu}_den_{den}")
-    rows = [["STT", "Trạng thái", "Tên file", "Loại", "Dung lượng", "Thời gian", "Thứ", "Tuần",
-             "Thư mục", "Tóm tắt", "Từ khóa"]]
-    for it in ctx["ds_moi"] + ctx["ds_sua"]:
-        rows.append([it["stt"], it["trang_thai"], it["ten_file"], it["loai_file"], it["kich_thuoc"],
-                     it["thoi_gian"], it["thu"], it["tuan"], it["thu_muc"], it["tom_tat"], it["tu_khoa"]])
+    rows = [ctx["cot_tieu_de"]] + ctx["bang_dong"]
     for it in ctx["ds_xoa"]:
-        rows.append(["", "Đã xóa", it["ten_file"], "", "", it["thoi_gian"], "", "", it["duong_dan"], "", ""])
-    formats = formats or rcfg.get("formats", ["md", "html"])
+        r = {"trang_thai": "Đã xóa", "ten_file": it["ten_file"], "duong_dan": it["duong_dan"],
+             "thoi_gian": it["thoi_gian"], "thu_muc": os.path.dirname(it["duong_dan"])}
+        rows.append([r.get(c, "") for c in ctx["cot_khoa"]])
+    formats = formats or rcfg.get("formats", ["xlsx", "docx", "pdf"])
     paths = write_outputs(md, ctx["tieu_de"], resolve(rcfg.get("output_dir", "reports")), base,
-                          formats, rcfg.get("overwrite", True), rows)
+                          formats, rcfg.get("overwrite", True), rows,
+                          xlsx_maker=report_workbook(ctx, rcfg),
+                          pdf_options=pdf_options(cfg, ctx["cot_khoa"], ctx["cot_tieu_de"]))
     log.info("Đã tạo báo cáo %s: %s", ctx["ky_bao_cao"], ", ".join(paths))
     return {"paths": paths, "markdown": md, "context": ctx, "start": start, "end": end}

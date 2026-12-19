@@ -6,7 +6,10 @@ import shutil
 
 from .paths import bundled_dir, data_path
 
+CONFIG_VERSION = 2
+
 DEFAULT_CONFIG = {
+    "config_version": CONFIG_VERSION,
     "folders": [],
     "exclude_dirs": [
         ".git", ".svn", "node_modules", "__pycache__", ".venv", "venv",
@@ -14,8 +17,11 @@ DEFAULT_CONFIG = {
         "Program Files (x86)", "ProgramData", "AppData",
     ],
     "skip_hidden": True,
-    # Rỗng = mọi phần mở rộng. Ví dụ: [".docx", ".xlsx", ".pdf"]
-    "include_ext": [],
+    # Nhóm định dạng được quét: word, excel, pdf, image (xem filetypes.py)
+    "scan_groups": ["word", "excel", "pdf", "image"],
+    "extra_ext": [],             # đuôi bổ sung ngoài 4 nhóm trên, vd [".pptx"]
+    "scan_all_types": False,     # True = quét mọi loại file
+    "include_ext": [],           # (cũ, giữ để tương thích)
     "exclude_ext": [".tmp", ".lnk", ".ini", ".db", ".lock", ".~tmp", ".crdownload", ".part"],
     "exclude_prefix": ["~$", "~WRL"],
     "use_hash": False,           # so sánh nội dung (chậm hơn, chính xác hơn)
@@ -37,7 +43,7 @@ DEFAULT_CONFIG = {
     },
     "report": {
         "output_dir": "reports",
-        "formats": ["md", "html", "docx"],   # md, html, docx, csv, txt
+        "formats": ["xlsx", "docx", "pdf"],   # xlsx, docx, pdf, html, md, csv, txt
         "name_pattern": "BaoCao_{kieu}_{nam}-W{tuan:02d}_{tu}_den_{den}",
         "overwrite": True,
         "title": "BÁO CÁO CÔNG VIỆC",
@@ -47,10 +53,21 @@ DEFAULT_CONFIG = {
         "form_template": "mau_tom_tat.txt",
         "include_deleted": True,
         "scan_before_report": True,
+        # Cột của bảng chi tiết (thứ tự = thứ tự hiển thị); xem columns.py
+        "columns": ["stt", "trang_thai", "ten_file", "loai_file", "kich_thuoc", "thoi_gian",
+                    "thu_muc", "tom_tat"],
+        "column_labels": {},       # đổi tên cột, vd {"tom_tat": "Nội dung chính"}
+        "sections": {},            # bật/tắt mục báo cáo, vd {"theo_thu_muc": false}
+        "sort_by": "thoi_gian",
+        "sort_desc": False,
+        "accent_color": "#1F3864", # màu tiêu đề bảng trong Excel/PDF
+        "pdf_orientation": "auto", # auto | portrait | landscape
+        "pdf_font": "",            # đường dẫn .ttf (trống = tự tìm Arial/Times)
+        "pdf_font_size": 10,
     },
     "plan": {
         "output_dir": "plans",
-        "formats": ["md", "html", "docx"],
+        "formats": ["xlsx", "docx", "pdf"],
         "name_pattern": "KeHoach_{nam}-W{tuan:02d}_{tu}_den_{den}",
         "carry_over_unfinished": True,
         "repeat_all_tasks": False,
@@ -62,6 +79,11 @@ DEFAULT_CONFIG = {
             "*": [],
             "week": [],
         },
+    },
+    "ui": {
+        "theme": "Sáng",
+        "colors": {},              # màu tự chọn ghi đè giao diện: bg, fg, accent, ...
+        "font_size": 10,
     },
     "schedule": {
         "enabled": False,
@@ -102,9 +124,32 @@ def load_config() -> dict:
                 shutil.copy(path, path + ".loi")
     cfg = _merge(DEFAULT_CONFIG, current)
     ensure_templates()
+    if current and current.get("config_version", 1) < CONFIG_VERSION:
+        _migrate_v2(cfg, current)
+        save_config(cfg)
     if not os.path.exists(path):
         save_config(cfg)
     return cfg
+
+
+def _migrate_v2(cfg: dict, old: dict) -> None:
+    """1.0 -> 2.0: chỉ quét Word/Excel/PDF/ảnh, xuất Excel/Word/PDF, mẫu báo cáo mới có cột tùy chọn."""
+    cfg["config_version"] = CONFIG_VERSION
+    cfg["include_ext"] = []
+    cfg["scan_groups"] = list(DEFAULT_CONFIG["scan_groups"])
+    old_fmt = old.get("report", {}).get("formats")
+    if not old_fmt or old_fmt == ["md", "html", "docx"]:
+        cfg["report"]["formats"] = list(DEFAULT_CONFIG["report"]["formats"])
+    if old.get("plan", {}).get("formats") in (None, ["md", "html", "docx"]):
+        cfg["plan"]["formats"] = list(DEFAULT_CONFIG["plan"]["formats"])
+    tpl = data_path("templates", "mau_bao_cao.md")
+    src = os.path.join(bundled_dir("templates"), "mau_bao_cao.md")
+    if os.path.exists(tpl) and os.path.exists(src):
+        with open(tpl, encoding="utf-8") as f:
+            cur = f.read()
+        if "bang_chi_tiet" not in cur:
+            shutil.copy(tpl, data_path("templates", "mau_bao_cao.v1.md"))  # giữ bản cũ
+            shutil.copy(src, tpl)
 
 
 def save_config(cfg: dict) -> None:

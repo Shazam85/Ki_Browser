@@ -7,6 +7,11 @@ Ví dụ:  python kiscan_app.py            (mở giao diện)
 import os
 import sys
 
+# Bản .exe dạng cửa sổ (PyInstaller --windowed) không có console: sys.stdout/stderr là None.
+for _name in ("stdout", "stderr"):
+    if getattr(sys, _name) is None:
+        setattr(sys, _name, open(os.devnull, "w", encoding="utf-8"))
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from kiscan.cli import main  # noqa: E402

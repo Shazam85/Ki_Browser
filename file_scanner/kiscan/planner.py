@@ -10,7 +10,8 @@ from datetime import date, datetime, timedelta
 
 from . import timeutil as tu
 from .paths import data_path, resolve
-from .report import build_context, output_name, write_outputs
+from .report import build_context, output_name, pdf_options, write_outputs
+from .xlsx_writer import S_BOLD, S_TITLE, Workbook
 
 log = logging.getLogger("kiscan")
 
@@ -198,11 +199,40 @@ def save_plan(cfg: dict, plan: dict, export=True) -> list:
     start, end = date.fromisoformat(plan["start"]), date.fromisoformat(plan["end"])
     base = output_name(pcfg, "KeHoach", start, end, "KeHoach_{nam}-W{tuan:02d}_{tu}_den_{den}")
     md = render_plan_md(plan, cfg)
+    opts = pdf_options(cfg)
+    opts["orientation"] = "P"
     paths = write_outputs(md, f"Kế hoạch tuần {plan['week']}/{plan['year']}",
                           resolve(pcfg.get("output_dir", "plans")), base,
-                          [f for f in pcfg.get("formats", ["md", "html"]) if f != "csv"], True)
+                          [f for f in pcfg.get("formats", ["xlsx", "docx", "pdf"]) if f != "csv"], True,
+                          xlsx_maker=plan_workbook(plan, cfg), pdf_options=opts)
     log.info("Đã lưu kế hoạch tuần %s/%s: %s", plan["week"], plan["year"], ", ".join(paths))
     return [p] + paths
+
+
+def plan_workbook(plan: dict, cfg: dict):
+    def make(path):
+        start = date.fromisoformat(plan["start"])
+        wb = Workbook(cfg.get("report", {}).get("accent_color", "#1F3864"))
+        sh = wb.add_sheet(f"Tuần {plan['week']:02d}-{plan['year']}")
+        sh.add_row([f"KẾ HOẠCH CÔNG VIỆC TUẦN {plan['week']:02d}/{plan['year']}"], S_TITLE)
+        sh.add_row(["Thời gian", f"Thứ Hai {tu.fmt_date(start)} – Chủ Nhật "
+                                 f"{tu.fmt_date(date.fromisoformat(plan['end']))}"], S_BOLD)
+        sh.add_row(["Ngày lập", tu.vn_full(datetime.now())], S_BOLD)
+        for label, key in (("Mục tiêu", "goals"), ("Tổng kết tuần trước", "review"), ("Ghi chú", "notes")):
+            if plan.get(key):
+                sh.add_row([label, plan[key]], S_BOLD)
+        sh.add_row([])
+        order = {k: i for i, k in enumerate(tu.DAY_KEYS)}
+        rows = []
+        for i, t in enumerate(sorted(plan["tasks"], key=lambda t: order.get(t["day"], -1)), 1):
+            d = task_date(plan, t["day"])
+            rows.append([i, tu.VN_DAYS[order[t["day"]]] if d else "Cả tuần", tu.fmt_date(d) if d else "",
+                         t["title"], t.get("priority", ""), "Đã xong" if t["done"] else "Chưa xong",
+                         SOURCE_LABEL.get(t["source"], t["source"]), t.get("note", ""), t.get("result", "")])
+        sh.add_table(["STT", "Thứ", "Ngày", "Công việc", "Ưu tiên", "Trạng thái", "Nguồn", "Ghi chú", "Kết quả"],
+                     rows, widths=[6, 11, 12, 50, 10, 12, 12, 30, 30])
+        wb.save(path)
+    return make
 
 
 def list_plans() -> list:

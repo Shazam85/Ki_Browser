@@ -7,6 +7,7 @@ import time
 from dataclasses import dataclass, field
 
 from .db import Database, _root_prefix
+from .filetypes import allowed_extensions
 
 log = logging.getLogger("kiscan")
 
@@ -73,12 +74,13 @@ class Scanner:
         self.cfg = cfg
         self.db = db
         self.exclude_dirs = {d.lower() for d in cfg.get("exclude_dirs", [])}
-        self.include_ext = {e.lower() for e in cfg.get("include_ext", []) if e}
+        self.include_ext = allowed_extensions(cfg)  # Word, Excel, PDF, ảnh (+ đuôi bổ sung)
         self.exclude_ext = {e.lower() for e in cfg.get("exclude_ext", []) if e}
         self.exclude_prefix = tuple(cfg.get("exclude_prefix", []))
         self.skip_hidden = cfg.get("skip_hidden", True)
         self.use_hash = cfg.get("use_hash", False)
         self.hash_max_mb = cfg.get("hash_max_mb", 50)
+        self.error_dirs = set()   # thư mục không đọc được: không coi file bên trong là đã xóa
 
     def accept_file(self, name: str) -> bool:
         if self.exclude_prefix and name.startswith(self.exclude_prefix):
@@ -89,6 +91,14 @@ class Scanner:
         if self.include_ext and ext not in self.include_ext:
             return False
         return True
+
+    def in_scope(self, path: str, root: str) -> bool:
+        if not self.accept_file(os.path.basename(path)):
+            return False
+        rel = os.path.relpath(os.path.dirname(path), root)
+        parts = [] if rel == "." else rel.split(os.sep)
+        return not any(p.lower() in self.exclude_dirs or (self.skip_hidden and p.startswith("."))
+                       for p in parts)
 
     def iter_files(self, root, errors, stop_event=None):
         stack = [root]
@@ -101,6 +111,7 @@ class Scanner:
                     entries = list(it)
             except OSError as e:
                 errors.append(f"{d}: {e}")
+                self.error_dirs.add(_root_prefix(d))
                 continue
             for e in entries:
                 try:
@@ -155,8 +166,12 @@ class Scanner:
             gone = self.db.query("SELECT path, size, mtime FROM files WHERE substr(path,1,?)=? "
                                  "AND deleted=0 AND last_scan<>?", (len(prefix), prefix, scan_id))
             for g in gone:
+                if any(g["path"].startswith(d) for d in self.error_dirs):
+                    continue  # tạm thời không truy cập được, giữ nguyên
                 self.db.execute("UPDATE files SET deleted=1, last_change=? WHERE path=?",
                                 (t0, g["path"]))
+                if not self.in_scope(g["path"], root):
+                    continue  # không còn thuộc bộ lọc (đổi loại file / thư mục bỏ qua): không báo "đã xóa"
                 self.db.execute("INSERT INTO events(scan_id,path,kind,time,size,mtime) "
                                 "VALUES(?,?,?,?,?,?)",
                                 (scan_id, g["path"], "deleted", t0, g["size"], g["mtime"]))

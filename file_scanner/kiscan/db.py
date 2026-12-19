@@ -58,6 +58,9 @@ class Database:
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA journal_mode=WAL")
         self.conn.executescript(SCHEMA)
+        cols = {r[1] for r in self.conn.execute("PRAGMA table_info(files)")}
+        if "meta" not in cols:  # nâng cấp CSDL từ phiên bản 1.0
+            self.conn.execute("ALTER TABLE files ADD COLUMN meta TEXT")
         self.conn.commit()
 
     def close(self):
@@ -91,10 +94,10 @@ class Database:
                      "ON CONFLICT(path) DO UPDATE SET last_scan=excluded.last_scan",
                      (root, now, now))
 
-    def save_summary(self, path, summary, keywords, word_count, mtime, engine):
+    def save_summary(self, path, summary, keywords, word_count, mtime, engine, meta="{}"):
         self.execute("UPDATE files SET summary=?, keywords=?, word_count=?, summary_mtime=?, "
-                     "summary_engine=? WHERE path=?",
-                     (summary, keywords, word_count, mtime, engine, path))
+                     "summary_engine=?, meta=? WHERE path=?",
+                     (summary, keywords, word_count, mtime, engine, meta, path))
         self.commit()
 
     def files_in_roots(self, roots, where="1=1", params=()):

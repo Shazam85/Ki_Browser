@@ -1,0 +1,71 @@
+# Kiểm thử KiScan (file_scanner/) trên Windows thật của GitHub.
+# Chạy: unit test (Python 3.10 & 3.13), kiểm thử đầu-cuối (dòng lệnh, giao diện, Task Scheduler),
+# đóng gói KiScan.exe rồi chạy thử bản .exe. Ảnh chụp giao diện, báo cáo mẫu và .exe ở mục "Artifacts".
+name: KiScan Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['file_scanner/**', '.github/workflows/kiscan-windows.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kiscan-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: file_scanner
+
+jobs:
+  unit:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Unit test (chỉ thư viện chuẩn)
+        run: python -m unittest discover -s tests -v
+      - name: Cài thư viện tùy chọn
+        run: python -m pip install -r requirements-optional.txt openpyxl python-docx
+      - name: Unit test (đủ thư viện)
+        run: python -m unittest discover -s tests -v
+
+  e2e:
+    runs-on: windows-latest
+    env:
+      PYTHONIOENCODING: utf-8
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Cài thư viện
+        run: python -m pip install -r requirements-optional.txt openpyxl python-docx pyinstaller
+      - name: Kiểm thử đầu-cuối (dòng lệnh + giao diện + Task Scheduler)
+        run: python tests/windows_e2e.py --gui --tasks
+      - name: Đóng gói KiScan.exe
+        run: python -m PyInstaller --noconfirm --windowed --name KiScan --add-data "templates;templates" kiscan_app.py
+      - name: Chạy thử bản .exe
+        run: python tests/windows_e2e.py --exe dist\KiScan\KiScan.exe
+      - name: Tải kết quả
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kiscan-ket-qua-windows
+          path: file_scanner/e2e_out
+      - name: Tải KiScan.exe
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: KiScan-windows-exe
+          path: file_scanner/dist/KiScan

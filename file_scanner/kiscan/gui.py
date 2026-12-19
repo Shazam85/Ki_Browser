@@ -7,7 +7,7 @@ import sys
 import threading
 import tkinter as tk
 from datetime import date, datetime, timedelta
-from tkinter import filedialog, messagebox, ttk
+from tkinter import colorchooser, filedialog, messagebox, simpledialog, ttk
 
 from . import APP_NAME, __version__
 from . import timeutil as tu
@@ -21,9 +21,15 @@ from .planner import (SOURCE_LABEL, add_task, create_next_week_plan, load_or_cre
 from .report import build_report, human_size
 from .scanner import Scanner, list_drives
 from .scheduler import Scheduler, install_windows_tasks, uninstall_windows_tasks
+from .columns import COLUMNS, DEFAULT_COLUMNS as DEFAULT_COLUMNS_GUI, SECTIONS, SORT_KEYS
+from .columns import active_columns, column_label, sections
+from .filetypes import DEFAULT_GROUPS, FILE_GROUPS
+from .theme import COLOR_KEYS, THEMES, apply_theme, resolve_colors
+from .theme import _recolor as recolor_tree
 
 log = logging.getLogger("kiscan")
-FORMATS = ["md", "html", "docx", "csv", "txt"]
+FORMATS = [("xlsx", "Excel (.xlsx)"), ("docx", "Word (.docx)"), ("pdf", "PDF"),
+           ("html", "HTML"), ("md", "Markdown"), ("csv", "CSV"), ("txt", "TXT")]
 KIND_VI = {"new": "Mới", "modified": "Đã sửa", "deleted": "Đã xóa"}
 
 
@@ -37,6 +43,28 @@ def open_path(path):
             subprocess.Popen(["xdg-open", path])
     except Exception as e:
         messagebox.showerror(APP_NAME, f"Không mở được:\n{path}\n{e}")
+
+
+def scrollable(parent):
+    """Khung cuộn dọc (cho màn hình nhỏ / cỡ chữ lớn)."""
+    canvas = tk.Canvas(parent, highlightthickness=0, borderwidth=0)
+    sb = ttk.Scrollbar(parent, orient="vertical", command=canvas.yview)
+    inner = ttk.Frame(canvas, padding=8)
+    inner.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+    win = canvas.create_window((0, 0), window=inner, anchor="nw")
+    canvas.bind("<Configure>", lambda e: canvas.itemconfigure(win, width=e.width))
+    canvas.configure(yscrollcommand=sb.set)
+    sb.pack(side="right", fill="y")
+    canvas.pack(side="left", fill="both", expand=True)
+
+    def wheel(e):
+        if canvas.winfo_containing(e.x_root, e.y_root) is None:
+            return
+        w = canvas.winfo_containing(e.x_root, e.y_root)
+        if str(w).startswith(str(inner)) and not isinstance(w, (tk.Text, tk.Listbox)):
+            canvas.yview_scroll(int(-e.delta / 120) or (-1 if e.num == 4 else 1), "units")
+    canvas.bind_all("<MouseWheel>", wheel, add="+")
+    return inner
 
 
 class QueueLogHandler(logging.Handler):
@@ -59,10 +87,7 @@ class App(tk.Tk):
         self.title(f"{APP_NAME} {__version__} — Quét file, tóm tắt, báo cáo & kế hoạch tuần")
         self.geometry("1150x720")
         self.minsize(900, 560)
-        try:
-            ttk.Style().theme_use("vista" if os.name == "nt" else "clam")
-        except tk.TclError:
-            pass
+        self.colors = apply_theme(self, self.cfg.get("ui", {}))
         h = QueueLogHandler(self.q)
         h.setFormatter(logging.Formatter("%(asctime)s  %(message)s", "%H:%M:%S"))
         log.addHandler(h)
@@ -76,28 +101,32 @@ class App(tk.Tk):
         self.tab_plan = ttk.Frame(nb)
         self.tab_sched = ttk.Frame(nb)
         self.tab_settings = ttk.Frame(nb)
+        self.tab_theme = ttk.Frame(nb)
         self.tab_log = ttk.Frame(nb)
         nb.add(self.tab_scan, text="  1. Thư mục & Quét  ")
         nb.add(self.tab_report, text="  2. Báo cáo  ")
         nb.add(self.tab_plan, text="  3. Kế hoạch tuần  ")
         nb.add(self.tab_sched, text="  4. Lịch trình  ")
         nb.add(self.tab_settings, text="  5. Cài đặt & Mẫu  ")
+        nb.add(self.tab_theme, text="  6. Giao diện & màu  ")
         nb.add(self.tab_log, text="  Nhật ký  ")
         self._build_scan_tab()
         self._build_report_tab()
         self._build_plan_tab()
         self._build_sched_tab()
         self._build_settings_tab()
+        self._build_theme_tab()
         self._build_log_tab()
 
         self.status = tk.StringVar(value=f"Dữ liệu lưu tại: {data_dir()}")
-        ttk.Label(self, textvariable=self.status, anchor="w", relief="sunken").pack(fill="x", side="bottom")
+        ttk.Label(self, textvariable=self.status, anchor="w", style="Status.TLabel").pack(fill="x", side="bottom")
 
+        self.colors = apply_theme(self, self.cfg.get("ui", {}))
         self.scheduler = Scheduler(lambda: self.cfg, self.db,
                                    on_message=lambda m: self.q.put(("sched", m)))
         self.scheduler.start()
         self.after(150, self._poll)
-        self.after(1000, self._tick_clock)
+        self._tick_clock()
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
     # ------------------------------------------------------------------ chung
@@ -105,9 +134,9 @@ class App(tk.Tk):
         bar = ttk.Frame(self)
         bar.pack(fill="x", padx=8, pady=6)
         self.clock = tk.StringVar()
-        ttk.Label(bar, textvariable=self.clock, font=("Segoe UI", 11, "bold")).pack(side="left")
+        ttk.Label(bar, textvariable=self.clock, style="Clock.TLabel").pack(side="left")
         self.sched_lbl = tk.StringVar()
-        ttk.Label(bar, textvariable=self.sched_lbl, foreground="#1F3864").pack(side="right")
+        ttk.Label(bar, textvariable=self.sched_lbl, style="Accent.TLabel").pack(side="right")
 
     def _tick_clock(self):
         now = datetime.now()
@@ -199,17 +228,27 @@ class App(tk.Tk):
                         variable=self.v_hash).pack(anchor="w")
         ttk.Checkbutton(opt, text="Bỏ qua file/thư mục ẩn & hệ thống",
                         variable=self.v_hidden).pack(anchor="w")
-        ttk.Label(opt, text="Chỉ quét đuôi (vd: .docx .xlsx .pdf; trống = tất cả):").pack(anchor="w")
-        self.v_incl = tk.StringVar(value=" ".join(self.cfg.get("include_ext", [])))
+        ttk.Label(opt, text="Loại file được quét:").pack(anchor="w", pady=(4, 0))
+        grp = ttk.Frame(opt)
+        grp.pack(anchor="w")
+        self.v_groups = {}
+        for i, (key, (label, exts)) in enumerate(FILE_GROUPS.items()):
+            v = tk.BooleanVar(value=key in self.cfg.get("scan_groups", DEFAULT_GROUPS))
+            self.v_groups[key] = v
+            ttk.Checkbutton(grp, text=label, variable=v).grid(row=0, column=i, sticky="w", padx=(0, 8))
+        ttk.Label(opt, text="Ảnh: jpg png gif bmp tif webp heic svg…  |  Excel gồm cả csv",
+                  style="Hint.TLabel").pack(anchor="w")
+        ttk.Label(opt, text="Đuôi bổ sung (tùy chọn, vd: .pptx .dwg):").pack(anchor="w")
+        self.v_incl = tk.StringVar(value=" ".join(self.cfg.get("extra_ext", [])))
         ttk.Entry(opt, textvariable=self.v_incl).pack(fill="x")
 
         act = ttk.Frame(left)
         act.pack(fill="x", padx=4, pady=6)
-        ttk.Button(act, text="▶ QUÉT NGAY", command=self.do_scan).pack(side="left", fill="x", expand=True)
+        ttk.Button(act, text="▶ QUÉT NGAY", command=self.do_scan, style="Accent.TButton").pack(side="left", fill="x", expand=True)
         ttk.Button(act, text="■ Dừng", command=self.stop_event.set).pack(side="left", padx=4)
         ttk.Label(left, text="Lần quét đầu của mỗi thư mục chỉ lập mốc;\n"
                              "từ lần sau sẽ nhận diện file mới / đã sửa / đã xóa.",
-                  foreground="#555").pack(anchor="w", padx=4)
+                  style="Hint.TLabel").pack(anchor="w", padx=4)
 
         right = ttk.Frame(t)
         right.pack(side="left", fill="both", expand=True, padx=6, pady=6)
@@ -246,7 +285,13 @@ class App(tk.Tk):
         exts = []
         for e in self.v_incl.get().replace(",", " ").split():
             exts.append(e.lower() if e.startswith(".") else "." + e.lower())
-        self.cfg["include_ext"] = exts
+        self.cfg["extra_ext"] = exts
+        self.cfg["include_ext"] = []
+        self.cfg["scan_groups"] = [k for k, v in self.v_groups.items() if v.get()]
+        if not self.cfg["scan_groups"] and not exts:
+            self.cfg["scan_groups"] = list(DEFAULT_GROUPS)
+            for v in self.v_groups.values():
+                v.set(True)
         self.save_cfg()
 
     def add_folder(self):
@@ -334,30 +379,36 @@ class App(tk.Tk):
         ttk.Entry(top, textvariable=self.v_to, width=12).grid(row=1, column=4, sticky="w")
         ttk.Button(top, text="Xem kỳ", command=self._update_period_preview).grid(row=1, column=5)
         self.v_period_info = tk.StringVar()
-        ttk.Label(top, textvariable=self.v_period_info, foreground="#1F3864").grid(
+        ttk.Label(top, textvariable=self.v_period_info, style="Accent.TLabel").grid(
             row=2, column=0, columnspan=8, sticky="w", pady=4)
 
-        mid = ttk.LabelFrame(t, text="Định dạng & tùy chọn")
+        mid = ttk.LabelFrame(t, text="Xuất file & nội dung báo cáo")
         mid.pack(fill="x", padx=6)
         self.v_formats = {}
-        for i, f in enumerate(FORMATS):
+        ttk.Label(mid, text="Định dạng:").grid(row=0, column=0, sticky="w", padx=6)
+        for i, (f, label) in enumerate(FORMATS):
             v = tk.BooleanVar(value=f in self.cfg["report"]["formats"])
             self.v_formats[f] = v
-            ttk.Checkbutton(mid, text=f.upper() + (" (Word)" if f == "docx" else " (Excel)" if f == "csv" else ""),
-                            variable=v).grid(row=0, column=i, padx=6)
+            ttk.Checkbutton(mid, text=label, variable=v).grid(row=0, column=i + 1, padx=6, sticky="w")
+        ttk.Button(mid, text="⚙ Chọn cột & mục báo cáo…", command=self.open_columns_dialog).grid(
+            row=2, column=0, columnspan=3, sticky="w", padx=6, pady=4)
+        self.v_cols_info = tk.StringVar()
+        ttk.Label(mid, textvariable=self.v_cols_info, style="Hint.TLabel").grid(
+            row=2, column=3, columnspan=6, sticky="w")
+        self._update_cols_info()
         self.v_scan_first = tk.BooleanVar(value=self.cfg["report"].get("scan_before_report", True))
         self.v_sum = tk.BooleanVar(value=self.cfg["summary"].get("enabled", True))
         ttk.Checkbutton(mid, text="Quét trước khi lập báo cáo", variable=self.v_scan_first).grid(
             row=1, column=0, columnspan=3, sticky="w", padx=6)
-        ttk.Checkbutton(mid, text="Đọc & tóm tắt nội dung file theo mẫu", variable=self.v_sum).grid(
+        ttk.Checkbutton(mid, text="Đọc & tóm tắt nội dung file", variable=self.v_sum).grid(
             row=1, column=3, columnspan=3, sticky="w")
 
         act = ttk.Frame(t)
         act.pack(fill="x", padx=6, pady=6)
-        ttk.Button(act, text="📄 LẬP BÁO CÁO", command=self.do_report).pack(side="left")
+        ttk.Button(act, text="📄 LẬP BÁO CÁO", command=self.do_report, style="Accent.TButton").pack(side="left")
         ttk.Button(act, text="Mở thư mục báo cáo",
                    command=lambda: open_path(resolve(self.cfg["report"]["output_dir"]))).pack(side="left", padx=6)
-        ttk.Button(act, text="Mở bản HTML vừa lập", command=self._open_last_html).pack(side="left")
+        ttk.Button(act, text="Mở file vừa lập", command=self._open_last_html).pack(side="left")
         self.last_paths = []
         self.preview = tk.Text(t, wrap="word", font=("Consolas", 10))
         self.preview.pack(fill="both", expand=True, padx=6, pady=(0, 6))
@@ -389,14 +440,16 @@ class App(tk.Tk):
         except ValueError as ex:
             messagebox.showerror(APP_NAME, str(ex))
             return
-        fmts = [f for f, v in self.v_formats.items() if v.get()] or ["md"]
+        fmts = [f for f, v in self.v_formats.items() if v.get()] or ["xlsx"]
         self.cfg["report"]["formats"] = fmts
         self.cfg["report"]["scan_before_report"] = self.v_scan_first.get()
         self.cfg["summary"]["enabled"] = self.v_sum.get()
         self.save_cfg()
 
+        scan_first = self.v_scan_first.get()  # đọc biến Tk ở luồng chính
+
         def work():
-            if self.v_scan_first.get() and self.cfg["folders"]:
+            if scan_first and self.cfg["folders"]:
                 Scanner(self.cfg, self.db).scan(progress=self.progress, stop_event=self.stop_event,
                                                 trigger="trước báo cáo")
             return build_report(self.cfg, self.db, kind, s, e, fmts, progress=self.progress)
@@ -412,9 +465,10 @@ class App(tk.Tk):
         self.run_bg(work, done, "Đang lập báo cáo…")
 
     def _open_last_html(self):
-        for p in self.last_paths:
-            if p.endswith(".html"):
-                return open_path(p)
+        for ext in (".xlsx", ".pdf", ".docx", ".html"):
+            for p in self.last_paths:
+                if p.endswith(ext):
+                    return open_path(p)
         if self.last_paths:
             open_path(self.last_paths[0])
 
@@ -427,12 +481,12 @@ class App(tk.Tk):
         ttk.Button(top, text="Tuần này", command=lambda: self._plan_goto(date.today())).pack(side="left", padx=4)
         ttk.Button(top, text="Tuần sau ▶", command=lambda: self._plan_shift(7)).pack(side="left")
         self.v_plan_title = tk.StringVar()
-        ttk.Label(top, textvariable=self.v_plan_title, font=("Segoe UI", 11, "bold"),
-                  foreground="#1F3864").pack(side="left", padx=12)
+        ttk.Label(top, textvariable=self.v_plan_title, style="Accent.TLabel").pack(side="left", padx=12)
 
         act = ttk.Frame(t)
         act.pack(fill="x", padx=6)
-        ttk.Button(act, text="🔁 LẶP KẾ HOẠCH SANG TUẦN SAU", command=self.do_repeat_plan).pack(side="left")
+        ttk.Button(act, text="🔁 LẶP KẾ HOẠCH SANG TUẦN SAU", command=self.do_repeat_plan,
+                   style="Accent.TButton").pack(side="left")
         self.v_repeat_all = tk.BooleanVar(value=self.cfg["plan"].get("repeat_all_tasks", False))
         ttk.Checkbutton(act, text="Lặp lại cả việc đã xong", variable=self.v_repeat_all).pack(side="left", padx=6)
         ttk.Button(act, text="💾 Lưu & xuất (md/html/docx)", command=self.save_current_plan).pack(side="left", padx=6)
@@ -546,6 +600,7 @@ class App(tk.Tk):
             return
         x = self._task_by_id(sel[0])
         win = tk.Toplevel(self)
+        self.after_idle(lambda: recolor_tree(win, self.colors))
         win.title("Sửa công việc")
         win.transient(self)
         fields = {}
@@ -668,6 +723,7 @@ class App(tk.Tk):
             idx = int(sel[0])
             job = dict(self.cfg["schedule"]["jobs"][idx])
         win = tk.Toplevel(self)
+        self.after_idle(lambda: recolor_tree(win, self.colors))
         win.title("Lịch trình")
         win.transient(self)
         v_name = tk.StringVar(value=job.get("name", ""))
@@ -744,9 +800,7 @@ class App(tk.Tk):
 
     # ------------------------------------------------------------------ tab Cài đặt
     def _build_settings_tab(self):
-        t = self.tab_settings
-        frm = ttk.Frame(t)
-        frm.pack(fill="both", expand=True, padx=8, pady=8)
+        frm = scrollable(self.tab_settings)
         self.svars = {}
 
         def row(r, label, key_path, width=60, show=None):
@@ -766,7 +820,7 @@ class App(tk.Tk):
         row(2, "Đơn vị / phòng ban", ["report", "department"])
         row(3, "Mẫu tên file báo cáo", ["report", "name_pattern"])
         ttk.Label(frm, text="Biến: {kieu} {nam} {tuan:02d} {thang} {ngay} {tu} {den} {gio} {lap_luc}",
-                  foreground="#555").grid(row=4, column=1, sticky="w")
+                  style="Hint.TLabel").grid(row=4, column=1, sticky="w")
         row(5, "Mẫu tên file kế hoạch", ["plan", "name_pattern"])
         row(6, "Thư mục lưu báo cáo", ["report", "output_dir"])
         row(7, "Thư mục lưu kế hoạch", ["plan", "output_dir"])
@@ -780,13 +834,15 @@ class App(tk.Tk):
         self.engine_cb.set(self.cfg["summary"].get("engine", "offline"))
         self.engine_cb.grid(row=12, column=1, sticky="w")
         ttk.Label(frm, text="offline: không cần mạng | claude: AI Claude (cần Internet + API key)",
-                  foreground="#555").grid(row=12, column=2, sticky="w")
+                  style="Hint.TLabel").grid(row=12, column=2, sticky="w")
         row(13, "Claude API key", ["claude", "api_key"], 60, show="•")
         row(14, "Claude model", ["claude", "model"], 30)
+        row(15, "Phông chữ PDF (.ttf, trống = tự tìm)", ["report", "pdf_font"], 60)
+        row(16, "Định dạng kế hoạch (xlsx; docx; pdf; html; md)", ["plan", "formats"], 30)
 
         rec = ttk.LabelFrame(frm, text="Việc định kỳ lặp lại mỗi tuần (mỗi dòng: thứ = việc1; việc2)")
-        rec.grid(row=15, column=0, columnspan=4, sticky="we", pady=6)
-        self.rec_text = tk.Text(rec, height=6, width=100)
+        rec.grid(row=17, column=0, columnspan=4, sticky="we", pady=6)
+        self.rec_text = tk.Text(rec, height=5, width=100)
         self.rec_text.pack(fill="x")
         lines = []
         labels = dict(zip(tu.DAY_KEYS, tu.DAY_SHORT))
@@ -797,7 +853,7 @@ class App(tk.Tk):
         self.rec_labels = {v: k for k, v in labels.items()}
 
         b = ttk.Frame(frm)
-        b.grid(row=16, column=0, columnspan=4, sticky="w", pady=6)
+        b.grid(row=18, column=0, columnspan=4, sticky="w", pady=6)
         ttk.Button(b, text="💾 Lưu cài đặt", command=self._save_settings).pack(side="left")
         ttk.Button(b, text="Sửa mẫu báo cáo…",
                    command=lambda: open_path(template_path(self.cfg["report"]["template"]))).pack(side="left", padx=6)
@@ -838,6 +894,238 @@ class App(tk.Tk):
     def _check_claude(self):
         from .ai_claude import claude_available
         messagebox.showinfo(APP_NAME, claude_available(self.cfg))
+
+    # ------------------------------------------------------------------ cột & mục báo cáo
+    def _update_cols_info(self):
+        r = self.cfg["report"]
+        cols = [column_label(r, c) for c in active_columns(r)]
+        self.v_cols_info.set("Cột: " + ", ".join(cols))
+
+    def open_columns_dialog(self):
+        r = self.cfg["report"]
+        win = tk.Toplevel(self)
+        win.title("Cấu hình nội dung báo cáo")
+        win.transient(self)
+        labels = dict(r.get("column_labels") or {})
+        chosen = list(active_columns(r))
+
+        def lab(k):
+            return labels.get(k) or COLUMNS[k][0]
+
+        top = ttk.Frame(win)
+        top.pack(fill="both", expand=True, padx=8, pady=8)
+        f1 = ttk.LabelFrame(top, text="Cột có sẵn")
+        f1.grid(row=0, column=0, sticky="nsew")
+        f2 = ttk.Frame(top)
+        f2.grid(row=0, column=1, padx=6)
+        f3 = ttk.LabelFrame(top, text="Cột trong báo cáo (theo thứ tự)")
+        f3.grid(row=0, column=2, sticky="nsew")
+        f4 = ttk.Frame(top)
+        f4.grid(row=0, column=3, padx=6, sticky="n")
+        top.columnconfigure(0, weight=1)
+        top.columnconfigure(2, weight=1)
+        top.rowconfigure(0, weight=1)
+        lb_all = tk.Listbox(f1, selectmode="extended", height=16, exportselection=False)
+        lb_all.pack(fill="both", expand=True, padx=4, pady=4)
+        lb_sel = tk.Listbox(f3, selectmode="browse", height=16, exportselection=False)
+        lb_sel.pack(fill="both", expand=True, padx=4, pady=4)
+
+        def refresh(keep=None):
+            lb_all.delete(0, "end")
+            for k in COLUMNS:
+                if k not in chosen:
+                    lb_all.insert("end", f"{lab(k)}   [{k}]")
+            lb_sel.delete(0, "end")
+            for k in chosen:
+                lb_sel.insert("end", f"{lab(k)}   [{k}]")
+            if keep is not None and 0 <= keep < len(chosen):
+                lb_sel.selection_set(keep)
+                lb_sel.see(keep)
+
+        def key_of(text):
+            return text.rsplit("[", 1)[1].rstrip("]")
+
+        def add():
+            for i in lb_all.curselection():
+                chosen.append(key_of(lb_all.get(i)))
+            refresh(len(chosen) - 1)
+
+        def remove():
+            for i in reversed(lb_sel.curselection()):
+                del chosen[i]
+            refresh()
+
+        def move(d):
+            sel = lb_sel.curselection()
+            if not sel:
+                return
+            i = sel[0]
+            j = i + d
+            if 0 <= j < len(chosen):
+                chosen[i], chosen[j] = chosen[j], chosen[i]
+                refresh(j)
+
+        def rename():
+            sel = lb_sel.curselection()
+            if not sel:
+                return
+            k = chosen[sel[0]]
+            new = simpledialog.askstring("Đổi tên cột", f"Tên cột cho '{COLUMNS[k][0]}':",
+                                         initialvalue=lab(k), parent=win)
+            if new is not None:
+                if new.strip() and new.strip() != COLUMNS[k][0]:
+                    labels[k] = new.strip()
+                else:
+                    labels.pop(k, None)
+                refresh(sel[0])
+
+        lb_all.bind("<Double-1>", lambda e: add())
+        lb_sel.bind("<Double-1>", lambda e: rename())
+        ttk.Button(f2, text="Thêm →", command=add).pack(fill="x", pady=2)
+        ttk.Button(f2, text="← Bỏ", command=remove).pack(fill="x", pady=2)
+        ttk.Button(f4, text="▲ Lên", command=lambda: move(-1)).pack(fill="x", pady=2)
+        ttk.Button(f4, text="▼ Xuống", command=lambda: move(1)).pack(fill="x", pady=2)
+        ttk.Button(f4, text="✎ Đổi tên cột", command=rename).pack(fill="x", pady=2)
+
+        bottom = ttk.Frame(win)
+        bottom.pack(fill="x", padx=8)
+        sf = ttk.LabelFrame(bottom, text="Mục hiển thị trong báo cáo")
+        sf.pack(side="left", fill="y")
+        cur_sec = sections(r)
+        v_sec = {}
+        for i, (k, label) in enumerate(SECTIONS.items()):
+            v = tk.BooleanVar(value=cur_sec[k])
+            v_sec[k] = v
+            ttk.Checkbutton(sf, text=label, variable=v).grid(row=i // 2, column=i % 2, sticky="w", padx=4)
+        of = ttk.LabelFrame(bottom, text="Sắp xếp & trình bày")
+        of.pack(side="left", fill="both", expand=True, padx=(8, 0))
+        ttk.Label(of, text="Sắp xếp theo").grid(row=0, column=0, sticky="e", padx=4, pady=2)
+        sort_cb = ttk.Combobox(of, values=list(SORT_KEYS.values()), state="readonly", width=14)
+        sort_cb.set(SORT_KEYS.get(r.get("sort_by", "thoi_gian"), "Thời gian"))
+        sort_cb.grid(row=0, column=1, sticky="w")
+        v_desc = tk.BooleanVar(value=r.get("sort_desc", False))
+        ttk.Checkbutton(of, text="Giảm dần", variable=v_desc).grid(row=0, column=2, sticky="w", padx=4)
+        ttk.Label(of, text="Khổ giấy PDF").grid(row=1, column=0, sticky="e", padx=4, pady=2)
+        orient = {"auto": "Tự động", "portrait": "Dọc", "landscape": "Ngang"}
+        or_cb = ttk.Combobox(of, values=list(orient.values()), state="readonly", width=14)
+        or_cb.set(orient.get(r.get("pdf_orientation", "auto"), "Tự động"))
+        or_cb.grid(row=1, column=1, sticky="w")
+        ttk.Label(of, text="Màu tiêu đề bảng (Excel/PDF)").grid(row=2, column=0, sticky="e", padx=4, pady=2)
+        v_acc = tk.StringVar(value=r.get("accent_color", "#1F3864"))
+        sw = tk.Label(of, width=4, background=v_acc.get(), relief="solid", borderwidth=1)
+        sw.grid(row=2, column=1, sticky="w")
+
+        def pick():
+            c = colorchooser.askcolor(v_acc.get(), parent=win, title="Chọn màu")[1]
+            if c:
+                v_acc.set(c)
+                sw.configure(background=c)
+        ttk.Button(of, text="Chọn màu…", command=pick).grid(row=2, column=2, sticky="w", padx=4)
+
+        def reset():
+            chosen[:] = list(DEFAULT_COLUMNS_GUI)
+            labels.clear()
+            refresh()
+
+        def ok():
+            if not chosen:
+                messagebox.showerror(APP_NAME, "Hãy chọn ít nhất 1 cột.", parent=win)
+                return
+            r["columns"] = list(chosen)
+            r["column_labels"] = labels
+            r["sections"] = {k: v.get() for k, v in v_sec.items()}
+            r["sort_by"] = next(k for k, v in SORT_KEYS.items() if v == sort_cb.get())
+            r["sort_desc"] = v_desc.get()
+            r["pdf_orientation"] = next(k for k, v in orient.items() if v == or_cb.get())
+            r["accent_color"] = v_acc.get()
+            self.save_cfg()
+            self._update_cols_info()
+            win.destroy()
+
+        btn = ttk.Frame(win)
+        btn.pack(fill="x", padx=8, pady=8)
+        ttk.Button(btn, text="Khôi phục cột mặc định", command=reset).pack(side="left")
+        ttk.Button(btn, text="Hủy", command=win.destroy).pack(side="right")
+        ttk.Button(btn, text="Lưu", command=ok, style="Accent.TButton").pack(side="right", padx=6)
+        refresh()
+        self.after_idle(lambda: recolor_tree(win, self.colors))
+        return win
+
+    # ------------------------------------------------------------------ tab Giao diện
+    def _build_theme_tab(self):
+        t = self.tab_theme
+        ui = self.cfg.setdefault("ui", {"theme": "Sáng", "colors": {}, "font_size": 10})
+        top = ttk.LabelFrame(t, text="Mẫu màu có sẵn")
+        top.pack(fill="x", padx=8, pady=8)
+        self.v_theme = tk.StringVar(value=ui.get("theme", "Sáng"))
+        for i, name in enumerate(THEMES):
+            ttk.Radiobutton(top, text=name, value=name, variable=self.v_theme,
+                            command=self._theme_changed).grid(row=i // 4, column=i % 4, sticky="w", padx=8, pady=2)
+        cf = ttk.LabelFrame(t, text="Tùy chỉnh từng màu (ghi đè lên mẫu)")
+        cf.pack(fill="x", padx=8)
+        self.swatches = {}
+        for i, (key, label) in enumerate(COLOR_KEYS):
+            ttk.Label(cf, text=label).grid(row=i, column=0, sticky="e", padx=4, pady=2)
+            sw = tk.Label(cf, width=6, relief="solid", borderwidth=1)
+            sw.grid(row=i, column=1, sticky="w", padx=4)
+            self.swatches[key] = sw
+            ttk.Button(cf, text="Chọn…", command=lambda k=key: self._pick_color(k)).grid(row=i, column=2, padx=2)
+            ttk.Button(cf, text="Mặc định", command=lambda k=key: self._reset_color(k)).grid(row=i, column=3, padx=2)
+        ff = ttk.Frame(t)
+        ff.pack(fill="x", padx=8, pady=8)
+        ttk.Label(ff, text="Cỡ chữ giao diện:").pack(side="left")
+        self.v_font = tk.IntVar(value=int(ui.get("font_size", 10)))
+        ttk.Spinbox(ff, from_=8, to=18, width=4, textvariable=self.v_font,
+                    command=self._theme_changed).pack(side="left", padx=4)
+        ttk.Button(ff, text="Áp dụng", command=self._theme_changed, style="Accent.TButton").pack(side="left", padx=8)
+        ttk.Button(ff, text="Xóa mọi màu tự chọn", command=self._reset_all_colors).pack(side="left")
+        ttk.Label(t, text="Màu được lưu vào cấu hình và áp dụng ngay, kể cả lần mở sau.",
+                  style="Hint.TLabel").pack(anchor="w", padx=8)
+        self._refresh_swatches()
+
+    def _refresh_swatches(self):
+        c = resolve_colors(self.cfg["ui"])
+        custom = self.cfg["ui"].get("colors") or {}
+        for k, sw in self.swatches.items():
+            h = c[k].lstrip("#")
+            h = "".join(ch * 2 for ch in h) if len(h) == 3 else h
+            lum = 0.299 * int(h[0:2], 16) + 0.587 * int(h[2:4], 16) + 0.114 * int(h[4:6], 16)
+            sw.configure(background=c[k], text="✱" if k in custom else "",
+                         foreground="#000000" if lum > 140 else "#FFFFFF")
+
+    def _theme_changed(self):
+        ui = self.cfg["ui"]
+        if ui.get("theme") != self.v_theme.get():
+            ui["colors"] = {}  # đổi mẫu thì bỏ các màu tự chọn của mẫu cũ
+        ui["theme"] = self.v_theme.get()
+        try:
+            ui["font_size"] = max(8, min(18, int(self.v_font.get())))
+        except (tk.TclError, ValueError):
+            pass
+        self.save_cfg()
+        self.apply_ui()
+
+    def apply_ui(self):
+        self.colors = apply_theme(self, self.cfg["ui"])
+        self._refresh_swatches()
+
+    def _pick_color(self, key):
+        cur = resolve_colors(self.cfg["ui"])[key]
+        c = colorchooser.askcolor(cur, parent=self, title="Chọn màu")[1]
+        if c:
+            self.cfg["ui"].setdefault("colors", {})[key] = c
+            self.save_cfg()
+            self.apply_ui()
+
+    def _reset_color(self, key):
+        self.cfg["ui"].get("colors", {}).pop(key, None)
+        self.save_cfg()
+        self.apply_ui()
+
+    def _reset_all_colors(self):
+        self.cfg["ui"]["colors"] = {}
+        self.save_cfg()
+        self.apply_ui()
 
     # ------------------------------------------------------------------ tab Nhật ký
     def _build_log_tab(self):

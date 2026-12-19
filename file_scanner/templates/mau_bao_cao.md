@@ -6,7 +6,7 @@
 **Tuần:** {{tuan}}/{{nam}} (Thứ Hai {{tuan_tu}} – Chủ Nhật {{tuan_den}})
 **Ngày lập:** {{ngay_lap}}
 
-## I. Tổng quan
+{{#hien_tong_quan}}## {{so_tong_quan}}. Tổng quan
 
 | Chỉ tiêu | Số lượng |
 |---|---|
@@ -16,46 +16,52 @@
 | Tổng file có hoạt động | {{tong}} |
 | Tổng dung lượng file mới/sửa | {{tong_dung_luong}} |
 
-## II. Hoạt động theo ngày
+{{/hien_tong_quan}}{{#hien_theo_ngay}}## {{so_theo_ngay}}. Hoạt động theo ngày
 
 | Ngày | Thứ | Tuần | Tạo mới | Chỉnh sửa | Đã xóa |
 |---|---|---|---|---|---|
 {{#theo_ngay}}| {{ngay}} | {{thu}} | {{tuan}} | {{moi}} | {{sua}} | {{xoa}} |
 {{/theo_ngay}}
 
-## III. Theo loại file
+{{/hien_theo_ngay}}{{#hien_theo_loai}}## {{so_theo_loai}}. Theo loại file
 
 | Loại file | Số file |
 |---|---|
 {{#theo_loai}}| {{loai}} | {{so}} |
 {{/theo_loai}}
 
-## IV. Theo thư mục
+{{/hien_theo_loai}}{{#hien_theo_thu_muc}}## {{so_theo_thu_muc}}. Theo thư mục
 
 | Thư mục | Số file |
 |---|---|
 {{#theo_thu_muc}}| {{thu_muc}} | {{so}} |
 {{/theo_thu_muc}}
 
-## V. Chi tiết file tạo mới ({{so_moi}})
+{{/hien_theo_thu_muc}}{{#hien_bang_chi_tiet}}## {{so_bang_chi_tiet}}. Bảng chi tiết file ({{so_moi}} mới, {{so_sua}} sửa)
+
+{{bang_chi_tiet}}
+
+{{/hien_bang_chi_tiet}}{{#hien_phieu_tom_tat}}## {{so_phieu_tom_tat}}. Phiếu tóm tắt từng file
+
+### File tạo mới ({{so_moi}})
 
 {{#ds_moi}}{{phieu}}
 {{/ds_moi}}{{^ds_moi}}Không có file tạo mới trong kỳ.
 {{/ds_moi}}
 
-## VI. Chi tiết file chỉnh sửa ({{so_sua}})
+### File chỉnh sửa ({{so_sua}})
 
 {{#ds_sua}}{{phieu}}
 {{/ds_sua}}{{^ds_sua}}Không có file chỉnh sửa trong kỳ.
 {{/ds_sua}}
 
-{{#co_xoa}}## VII. File đã xóa ({{so_xoa}})
+{{/hien_phieu_tom_tat}}{{#hien_ds_xoa}}## {{so_ds_xoa}}. File đã xóa ({{so_xoa}})
 
 {{#ds_xoa}}- {{duong_dan}} (phát hiện lúc {{thoi_gian}})
 {{/ds_xoa}}
-{{/co_xoa}}
-## Nhận xét / Kế hoạch tiếp theo
+
+{{/hien_ds_xoa}}{{#hien_nhan_xet}}## {{so_nhan_xet}}. Nhận xét / Kế hoạch tiếp theo
 
 - …
 
-*Báo cáo được tạo tự động bởi KiScan lúc {{ngay_lap}}.*
+{{/hien_nhan_xet}}*Báo cáo được tạo tự động bởi KiScan lúc {{ngay_lap}}.*

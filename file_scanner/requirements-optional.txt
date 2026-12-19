@@ -1,3 +1,5 @@
-# KHÔNG bắt buộc. KiScan chạy offline chỉ với Python chuẩn.
-pypdf>=4.0        # đọc & tóm tắt file PDF
-anthropic>=1.0    # tóm tắt bằng AI Claude (cần Internet + API key)
+# KHÔNG bắt buộc. KiScan chạy offline chỉ với Python chuẩn (khi thiếu sẽ tự dùng cách dự phòng).
+fpdf2>=2.7        # xuất báo cáo PDF (dự phòng: Word / LibreOffice đã cài trên máy)
+pypdf>=4.0        # đọc nội dung & số trang file PDF
+Pillow>=10.0      # thông tin ảnh: kích thước, ngày chụp, thiết bị (EXIF)
+anthropic>=1.0    # tóm tắt / mô tả ảnh bằng AI Claude (cần Internet + API key)

@@ -238,3 +238,78 @@ def extract_text(path: str, max_chars: int = 200000) -> str:
     text = re.sub(r"[ \t\u00a0]+", " ", text)
     text = re.sub(r"\n\s*\n+", "\n", text).strip()
     return text[:max_chars]
+
+
+# ---------------------------------------------------------------- siêu dữ liệu (metadata)
+FILE_TYPES.update({".xlsb": "Excel", ".xltx": "Excel", ".xltm": "Excel", ".dot": "Word",
+                   ".dotm": "Word", ".tif": "Ảnh", ".tiff": "Ảnh", ".heic": "Ảnh", ".heif": "Ảnh",
+                   ".svg": "Ảnh", ".ico": "Ảnh", ".jfif": "Ảnh"})
+
+
+def _office_props(z: zipfile.ZipFile) -> dict:
+    out = {}
+    names = z.namelist()
+    if "docProps/core.xml" in names:
+        try:
+            root = ET.fromstring(z.read("docProps/core.xml"))
+            for el in root:
+                tag = _local(el.tag)
+                if tag == "title" and (el.text or "").strip():
+                    out["tieu_de_tl"] = el.text.strip()
+                elif tag == "creator" and (el.text or "").strip():
+                    out["tac_gia"] = el.text.strip()
+        except ET.ParseError:
+            pass
+    if "docProps/app.xml" in names:
+        try:
+            root = ET.fromstring(z.read("docProps/app.xml"))
+            for el in root:
+                if _local(el.tag) in ("Pages", "Slides") and (el.text or "").isdigit():
+                    out["so_trang"] = f"{el.text} trang"
+        except ET.ParseError:
+            pass
+    return out
+
+
+def extract_meta(path: str) -> dict:
+    """Số trang / sheet, tác giả, tiêu đề; với ảnh: kích thước, ngày chụp, thiết bị."""
+    ext = os.path.splitext(path)[1].lower()
+    meta = {}
+    try:
+        if ext in (".docx", ".docm", ".dotx", ".dotm", ".pptx", ".pptm"):
+            with zipfile.ZipFile(path) as z:
+                meta.update(_office_props(z))
+        elif ext in (".xlsx", ".xlsm", ".xltx", ".xltm"):
+            with zipfile.ZipFile(path) as z:
+                meta.update(_office_props(z))
+                if "xl/workbook.xml" in z.namelist():
+                    wb = ET.fromstring(z.read("xl/workbook.xml"))
+                    n = sum(1 for s in wb.iter() if _local(s.tag) == "sheet")
+                    meta["so_trang"] = f"{n} sheet"
+        elif ext == ".pdf":
+            try:
+                from pypdf import PdfReader  # type: ignore
+                r = PdfReader(path)
+                meta["so_trang"] = f"{len(r.pages)} trang"
+                info = r.metadata or {}
+                if info.get("/Title"):
+                    meta["tieu_de_tl"] = str(info.get("/Title"))
+                if info.get("/Author"):
+                    meta["tac_gia"] = str(info.get("/Author"))
+            except ImportError:
+                pass
+        else:
+            from .filetypes import IMAGE_EXT
+            if ext in IMAGE_EXT:
+                from .imageinfo import image_info
+                im = image_info(path)
+                if im.get("width"):
+                    meta["kich_thuoc_anh"] = f"{im['width']}×{im['height']} px"
+                if im.get("taken"):
+                    meta["ngay_chup"] = im["taken"]
+                if im.get("camera"):
+                    meta["thiet_bi"] = im["camera"]
+                meta["_image"] = im
+    except Exception as e:  # file hỏng / đang khóa
+        meta["_error"] = str(e)
+    return meta
