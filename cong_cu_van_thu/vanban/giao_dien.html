@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soạn thảo &amp; rà soát văn bản – NĐ 30/2020, HD 05-HD/VPTW</title>
+<style>
+  :root {
+    --nen: #f6f5f1; --the: #ffffff; --chu: #1d1d1b; --phu: #5f5e5a; --vien: #dedcd4;
+    --chinh: #9b1c1c; --chinh-nhat: #fbeaea; --xanh: #1f6f43; --xanh-nhat: #e5f3ea;
+    --vang: #8a5a00; --vang-nhat: #fdf3dc; --lam: #234e8c; --lam-nhat: #e7eef9;
+    --bo: 10px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+         background: var(--nen); color: var(--chu); }
+  header { background: var(--chinh); color: #fff; padding: 14px 24px; display: flex; align-items: center; gap: 14px; }
+  header h1 { margin: 0; font-size: 19px; font-weight: 600; }
+  header .phu { opacity: .85; font-size: 13px; }
+  nav { display: flex; gap: 4px; padding: 0 24px; background: #fff; border-bottom: 1px solid var(--vien);
+        position: sticky; top: 0; z-index: 5; }
+  nav button { border: 0; background: none; padding: 13px 16px; font: inherit; font-weight: 600; color: var(--phu);
+               cursor: pointer; border-bottom: 3px solid transparent; }
+  nav button.dang-chon { color: var(--chinh); border-bottom-color: var(--chinh); }
+  main { max-width: 1180px; margin: 0 auto; padding: 22px 24px 60px; }
+  .the { background: var(--the); border: 1px solid var(--vien); border-radius: var(--bo); padding: 18px 20px; margin-bottom: 16px; }
+  .the h2 { margin: 0 0 12px; font-size: 16px; }
+  .luoi { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px 16px; }
+  .rong { grid-column: 1 / -1; }
+  label { display: block; font-size: 13px; font-weight: 600; color: var(--phu); margin-bottom: 4px; }
+  label small { font-weight: 400; }
+  input, select, textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--vien); border-radius: 7px;
+                            font: inherit; background: #fff; color: var(--chu); }
+  textarea { min-height: 76px; resize: vertical; font-family: "Times New Roman", Times, serif; font-size: 15px; }
+  textarea.lon { min-height: 230px; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--lam); outline-offset: 0; border-color: var(--lam); }
+  .nut { display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 8px; padding: 10px 18px;
+         font: inherit; font-weight: 600; cursor: pointer; background: var(--chinh); color: #fff; }
+  .nut.phu { background: #fff; color: var(--chu); border: 1px solid var(--vien); }
+  .nut:disabled { opacity: .55; cursor: wait; }
+  .hang { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .chon-he { display: flex; gap: 8px; }
+  .chon-he label { display: flex; align-items: center; gap: 6px; border: 1px solid var(--vien); border-radius: 8px;
+                   padding: 8px 12px; cursor: pointer; color: var(--chu); font-size: 14px; margin: 0; }
+  .chon-he input { width: auto; }
+  .goi-y { font-size: 12.5px; color: var(--phu); margin-top: 4px; }
+  .xem-truoc { font-family: "Times New Roman", Times, serif; background: #fff; border: 1px dashed var(--vien);
+               border-radius: 8px; padding: 10px 14px; font-size: 15px; }
+  .tha { border: 2px dashed var(--vien); border-radius: var(--bo); padding: 34px; text-align: center; background: #fff;
+         cursor: pointer; }
+  .tha.keo { border-color: var(--lam); background: var(--lam-nhat); }
+  .tom-tat { display: flex; gap: 10px; flex-wrap: wrap; margin: 6px 0 14px; }
+  .the-so { border-radius: 9px; padding: 10px 16px; min-width: 120px; }
+  .the-so b { display: block; font-size: 24px; line-height: 1.1; }
+  .s-loi { background: var(--chinh-nhat); color: var(--chinh); }
+  .s-cb { background: var(--vang-nhat); color: var(--vang); }
+  .s-gy { background: var(--lam-nhat); color: var(--lam); }
+  .s-dat { background: var(--xanh-nhat); color: var(--xanh); }
+  .muc { border: 1px solid var(--vien); border-left-width: 4px; border-radius: 8px; padding: 9px 12px; margin: 8px 0; background: #fff; }
+  .muc.LOI { border-left-color: var(--chinh); }
+  .muc.CANH_BAO { border-left-color: #d19a00; }
+  .muc.GOI_Y { border-left-color: var(--lam); }
+  .nhan { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 1px 7px; border-radius: 99px; margin-right: 6px; }
+  .LOI .nhan { background: var(--chinh-nhat); color: var(--chinh); }
+  .CANH_BAO .nhan { background: var(--vang-nhat); color: var(--vang); }
+  .GOI_Y .nhan { background: var(--lam-nhat); color: var(--lam); }
+  .muc .cc { font-size: 12.5px; color: var(--phu); }
+  .muc ul { margin: 4px 0 0; padding-left: 20px; font-size: 13px; color: var(--phu); }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { border-bottom: 1px solid var(--vien); text-align: left; padding: 7px 8px; vertical-align: top; }
+  th { color: var(--phu); font-weight: 600; font-size: 13px; }
+  .dc { display: inline-block; font-size: 11px; background: var(--vang-nhat); color: var(--vang); border-radius: 99px; padding: 0 7px; }
+  .an { display: none !important; }
+  .thong-bao { padding: 10px 14px; border-radius: 8px; background: var(--chinh-nhat); color: var(--chinh); margin: 10px 0; }
+  .nhat-ky { font-size: 13.5px; }
+  .nhat-ky li { margin: 2px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  footer { text-align: center; color: var(--phu); font-size: 12.5px; padding: 20px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Soạn thảo &amp; rà soát thể thức văn bản</h1>
+    <div class="phu">Văn bản hành chính theo Nghị định 30/2020/NĐ-CP · Văn bản của Đảng theo Hướng dẫn 05-HD/VPTW (27/5/2026)</div>
+  </div>
+</header>
+<nav>
+  <button data-tab="soan" class="dang-chon">Soạn thảo văn bản</button>
+  <button data-tab="ra-soat">Rà soát Word / Excel</button>
+  <button data-tab="tra-cuu">Tra cứu quy định</button>
+</nav>
+<main>
+
+<!-- ============ SOẠN THẢO ============ -->
+<section id="tab-soan">
+  <div class="the">
+    <h2>1. Loại văn bản</h2>
+    <div class="luoi">
+      <div>
+        <label>Hệ thống văn bản</label>
+        <div class="chon-he">
+          <label><input type="radio" name="he_thong" value="hanh_chinh" checked> Hành chính (NĐ 30)</label>
+          <label><input type="radio" name="he_thong" value="dang"> Đảng (HD 05)</label>
+        </div>
+      </div>
+      <div>
+        <label for="loai">Loại văn bản</label>
+        <select id="loai"></select>
+        <div class="goi-y" id="goi-y-loai"></div>
+      </div>
+      <div class="hang" style="align-items:flex-end">
+        <button class="nut phu" id="nut-mau" type="button">Điền dữ liệu mẫu</button>
+      </div>
+    </div>
+  </div>
+
+  <form id="form-soan">
+  <div class="the">
+    <h2>2. Phần đầu văn bản</h2>
+    <div class="luoi">
+      <div><label for="co_quan_chu_quan"><span id="nhan-cq-tren">Cơ quan chủ quản</span> <small>(nếu có)</small></label>
+        <input id="co_quan_chu_quan" placeholder="ỦY BAN NHÂN DÂN TỈNH NINH BÌNH"></div>
+      <div><label for="co_quan_ban_hanh">Cơ quan ban hành</label>
+        <input id="co_quan_ban_hanh" placeholder="SỞ NỘI VỤ" required></div>
+      <div><label for="viet_tat_co_quan">Chữ viết tắt tên cơ quan <small>(trong ký hiệu)</small></label>
+        <input id="viet_tat_co_quan" placeholder="SNV / UBND / TU"></div>
+      <div id="o-don-vi"><label for="don_vi_soan_thao">Đơn vị soạn thảo <small>(công văn: UBND-<b>VP</b>)</small></label>
+        <input id="don_vi_soan_thao" placeholder="VP"></div>
+      <div><label for="so">Số <small>(để trống cho văn thư ghi)</small></label>
+        <input id="so" type="number" min="1" placeholder="5"></div>
+      <div><label for="dia_danh">Địa danh</label><input id="dia_danh" placeholder="Hà Nội"></div>
+      <div><label for="ngay">Ngày ban hành <small>(để trống: ngày … tháng …)</small></label><input id="ngay" type="date"></div>
+      <div><label for="do_khan">Độ khẩn</label>
+        <select id="do_khan"><option value="">Không</option><option>KHẨN</option><option>THƯỢNG KHẨN</option><option>HỎA TỐC</option></select></div>
+      <div><label for="pham_vi_luu_hanh">Phạm vi lưu hành</label>
+        <select id="pham_vi_luu_hanh"><option value="">Không</option><option>LƯU HÀNH NỘI BỘ</option><option>XEM XONG TRẢ LẠI</option><option>TRẢ LẠI SAU KHI HỌP (HỘI NGHỊ)</option></select></div>
+      <div class="rong"><label>Xem trước</label><div class="xem-truoc" id="xem-truoc">…</div></div>
+    </div>
+  </div>
+
+  <div class="the">
+    <h2>3. Tên loại, trích yếu, căn cứ</h2>
+    <div class="luoi">
+      <div class="rong"><label for="trich_yeu">Trích yếu nội dung <small id="goi-y-ty"></small></label>
+        <input id="trich_yeu" placeholder="Về việc ..."></div>
+      <div class="rong"><label for="kinh_gui">Kính gửi <small>(mỗi nơi một dòng – công văn, tờ trình)</small></label>
+        <textarea id="kinh_gui"></textarea></div>
+      <div class="rong"><label for="tham_quyen_ban_hanh">Thẩm quyền ban hành <small>(quyết định, nghị quyết: ví dụ "CHỦ TỊCH ỦY BAN NHÂN DÂN TỈNH ...")</small></label>
+        <input id="tham_quyen_ban_hanh"></div>
+      <div class="rong"><label for="can_cu">Căn cứ ban hành <small>(mỗi căn cứ một dòng; chương trình tự thêm dấu ";" và "." cuối)</small></label>
+        <textarea id="can_cu"></textarea></div>
+    </div>
+  </div>
+
+  <div class="the">
+    <h2>4. Nội dung</h2>
+    <label for="noi_dung">Nội dung <small>– mỗi đoạn một dòng. Tự nhận dạng: "Chương I", "Mục 1", "Điều 1.", "I.", "1.", "a)"</small></label>
+    <textarea id="noi_dung" class="lon"></textarea>
+    <div class="luoi" style="margin-top:10px">
+      <div><label for="co_chu_noi_dung">Cỡ chữ nội dung</label>
+        <select id="co_chu_noi_dung"><option>13</option><option selected>14</option><option>15</option></select>
+        <div class="goi-y" id="goi-y-co"></div></div>
+      <div><label for="gian_dong">Khoảng cách dòng <small>(1,0 – 1,5)</small></label>
+        <select id="gian_dong"><option value="1">1,0 (Single)</option><option value="1.15">1,15</option><option value="1.2" selected>1,2</option><option value="1.3">1,3</option><option value="1.5">1,5</option></select></div>
+    </div>
+  </div>
+
+  <div class="the">
+    <h2>5. Chữ ký, nơi nhận</h2>
+    <div class="luoi">
+      <div><label for="dong_ky">Quyền hạn, chức vụ người ký <small>(mỗi dòng một dòng)</small></label>
+        <textarea id="dong_ky" placeholder="KT. GIÁM ĐỐC&#10;PHÓ GIÁM ĐỐC"></textarea>
+        <div class="goi-y" id="goi-y-ky"></div></div>
+      <div><label for="ho_ten">Họ và tên người ký</label><input id="ho_ten" placeholder="Nguyễn Văn A">
+        <div class="goi-y">Không ghi học hàm, học vị trước họ tên.</div></div>
+      <div><label for="dong_ky_ben_trai">Bên ký thứ hai <small>(biên bản: THƯ KÝ; hợp đồng: ĐẠI DIỆN BÊN A)</small></label>
+        <textarea id="dong_ky_ben_trai"></textarea></div>
+      <div><label for="ho_ten_ben_trai">Họ tên bên ký thứ hai</label><input id="ho_ten_ben_trai"></div>
+      <div><label for="noi_nhan">Nơi nhận <small>(mỗi nơi một dòng, không cần gõ "-" và ";")</small></label>
+        <textarea id="noi_nhan" placeholder="Như trên&#10;Lãnh đạo Sở"></textarea></div>
+      <div><label for="luu">Lưu <small id="goi-y-luu"></small></label><input id="luu" placeholder="VT, VP"></div>
+      <div class="rong"><label for="dia_chi">Địa chỉ, điện thoại, thư điện tử <small>(nếu có – ô số 13)</small></label><input id="dia_chi"></div>
+    </div>
+  </div>
+  <div class="hang">
+    <button class="nut" id="nut-soan" type="submit">Tạo văn bản (.docx) và tự rà soát</button>
+  </div>
+  </form>
+  <div id="kq-soan" class="the an" style="margin-top:16px"></div>
+</section>
+
+<!-- ============ RÀ SOÁT ============ -->
+<section id="tab-ra-soat" class="an">
+  <div class="the">
+    <h2>Rà soát tệp Word (.docx) hoặc Excel (.xlsx)</h2>
+    <div class="tha" id="tha">
+      <div style="font-size:16px;font-weight:600">Kéo thả tệp vào đây hoặc bấm để chọn</div>
+      <div class="goi-y">Có thể chọn nhiều tệp. Tệp được xử lý ngay trên máy này, không gửi lên Internet.</div>
+      <input type="file" id="chon-tep" accept=".docx,.xlsx,.xlsm" multiple class="an">
+    </div>
+    <div class="luoi" style="margin-top:12px">
+      <div><label for="he-ra-soat">Áp dụng quy định</label>
+        <select id="he-ra-soat"><option value="">Tự nhận diện</option><option value="hanh_chinh">Văn bản hành chính (NĐ 30/2020)</option><option value="dang">Văn bản của Đảng (HD 05-HD/VPTW)</option></select></div>
+      <div><label>&nbsp;</label><label style="display:flex;gap:8px;align-items:center;color:var(--chu)">
+        <input type="checkbox" id="tu-sua" checked style="width:auto"> Tự sửa lỗi kỹ thuật trình bày và cho tải bản đã sửa</label></div>
+    </div>
+  </div>
+  <div id="kq-ra-soat"></div>
+</section>
+
+<!-- ============ TRA CỨU ============ -->
+<section id="tab-tra-cuu" class="an">
+  <div id="noi-dung-tra-cuu"></div>
+</section>
+</main>
+<footer>Chương trình hỗ trợ soạn thảo – kết quả rà soát cần được cán bộ văn thư, pháp chế kiểm tra lại trước khi ban hành.
+Mục đánh dấu <span class="dc">cần đối chiếu</span> là thông số chưa đối chiếu được với bản gốc văn bản quy định.</footer>
+
+<script>
+const $ = (s) => document.querySelector(s);
+let QD = null;
+const TRUONG = ["co_quan_chu_quan","co_quan_ban_hanh","viet_tat_co_quan","don_vi_soan_thao","so","dia_danh","ngay",
+  "do_khan","pham_vi_luu_hanh","trich_yeu","kinh_gui","tham_quyen_ban_hanh","can_cu","noi_dung","co_chu_noi_dung",
+  "gian_dong","dong_ky","ho_ten","dong_ky_ben_trai","ho_ten_ben_trai","noi_nhan","luu","dia_chi"];
+
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c])); }
+async function api(url, data) {
+  const r = await fetch(url, {method: data ? "POST" : "GET", headers: {"Content-Type": "application/json"},
+                               body: data ? JSON.stringify(data) : undefined});
+  return r.json();
+}
+function he() { return document.querySelector("input[name=he_thong]:checked").value; }
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("dang-chon", x === b));
+  ["soan","ra-soat","tra-cuu"].forEach(t => $("#tab-" + t).classList.toggle("an", t !== b.dataset.tab));
+});
+
+function napLoai() {
+  const bo = QD[he()];
+  $("#loai").innerHTML = bo.loai.map(l => `<option value="${l.ma}">${esc(l.ten)}${l.viet_tat ? " (" + l.viet_tat + ")" : ""}${l.doi_chieu ? " *" : ""}</option>`).join("");
+  capNhatGoiY();
+}
+function capNhatGoiY() {
+  const h = he(), bo = QD[h];
+  const l = bo.loai.find(x => x.ma === $("#loai").value) || bo.loai[0];
+  $("#nhan-cq-tren").textContent = h === "dang" ? "Cơ quan cấp trên" : "Cơ quan chủ quản";
+  $("#o-don-vi").classList.toggle("an", !(h === "hanh_chinh" && l.ma === "cong_van"));
+  $("#goi-y-loai").textContent = l.doi_chieu ? "* Chữ viết tắt cần đối chiếu với bản gốc quy định." :
+    (l.viet_tat ? `Ký hiệu dùng chữ viết tắt "${l.viet_tat}".` : "Không ghi tên loại; ký hiệu là tên cơ quan (- đơn vị soạn thảo).");
+  $("#goi-y-ky").textContent = "Quyền hạn ký đúng: " + bo.tham_quyen_ky.join(", ");
+  $("#goi-y-luu").textContent = h === "dang" ? "(ví dụ: Văn phòng Tỉnh ủy)" : "(ví dụ: VT, VP – chữ \"VT\" tự thêm)";
+  $("#goi-y-co").textContent = h === "dang" ? "Văn bản của Đảng: 14–15." : "Văn bản hành chính: 13–14.";
+  $("#goi-y-ty").textContent = l.ma === "cong_van" ? "(công văn: chương trình tự thêm \"V/v\")" :
+    (h === "dang" ? "(Đảng: viết thường chữ đầu, ví dụ \"về tăng cường...\")" : "(ví dụ: \"Về việc ...\" hoặc \"Ban hành Quy chế ...\")");
+  xemTruoc();
+}
+function pad(n) { return String(n).padStart(2, "0"); }
+function xemTruoc() {
+  const h = he(), bo = QD[h];
+  const l = bo.loai.find(x => x.ma === $("#loai").value) || bo.loai[0];
+  const cq = ($("#viet_tat_co_quan").value || "...").toUpperCase().trim();
+  const so = $("#so").value ? pad(parseInt($("#so").value, 10)) : "";
+  let skh;
+  if (h === "dang") skh = `Số ${so || "     "}-${l.viet_tat}/${cq}`;
+  else {
+    const kh = l.ma === "cong_van" ? cq + ($("#don_vi_soan_thao").value ? "-" + $("#don_vi_soan_thao").value.toUpperCase().trim() : "")
+             : (l.viet_tat ? l.viet_tat + "-" + cq : cq);
+    skh = `Số: ${so || "      "}/${kh}`;
+  }
+  const dd = $("#dia_danh").value || "...";
+  let ng;
+  if ($("#ngay").value) {
+    const [y, m, d] = $("#ngay").value.split("-").map(Number);
+    ng = `${dd}, ngày ${pad(d)} tháng ${m <= 2 ? pad(m) : m} năm ${y}`;
+  } else ng = `${dd}, ngày     tháng     năm ${new Date().getFullYear()}`;
+  $("#xem-truoc").innerHTML = `<div>${esc(skh)}</div><div><i>${esc(ng)}</i></div>` +
+    (l.co_ten_loai ? `<div><b>${esc(l.ten.toUpperCase())}</b></div>` : "") +
+    (l.ma === "cong_van" && $("#trich_yeu").value ? `<div>V/v ${esc($("#trich_yeu").value.replace(/^v\/v\s*/i, ""))}</div>` : "");
+}
+document.querySelectorAll("input[name=he_thong]").forEach(r => r.onchange = napLoai);
+$("#loai").onchange = capNhatGoiY;
+["viet_tat_co_quan","so","dia_danh","ngay","don_vi_soan_thao","trich_yeu"].forEach(id => $("#" + id).addEventListener("input", xemTruoc));
+
+$("#nut-mau").onclick = async () => {
+  const r = await api("/api/mau", {he_thong: he(), loai: $("#loai").value});
+  const t = r.thong_tin;
+  for (const k of TRUONG) {
+    const el = $("#" + k); if (!el) continue;
+    let v = t[k];
+    if (Array.isArray(v)) v = v.join("\n");
+    el.value = v ?? "";
+  }
+  $("#co_chu_noi_dung").value = String(Math.round(t.co_chu_noi_dung));
+  xemTruoc();
+};
+
+$("#form-soan").onsubmit = async (e) => {
+  e.preventDefault();
+  const d = {he_thong: he(), loai: $("#loai").value};
+  for (const k of TRUONG) { const el = $("#" + k); if (el) d[k] = el.value; }
+  const nut = $("#nut-soan"); nut.disabled = true; nut.textContent = "Đang tạo…";
+  try {
+    const r = await api("/api/soan", d);
+    const kq = $("#kq-soan"); kq.classList.remove("an");
+    if (r.loi) { kq.innerHTML = `<div class="thong-bao">${esc(r.loi)}</div>`; return; }
+    kq.innerHTML = `<h2>Đã tạo: ${esc(r.ten_tep)}</h2>
+      <div class="hang"><a class="nut" download="${esc(r.ten_tep)}" href="data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,${r.tep_b64}">Tải văn bản .docx</a></div>
+      <h2 style="margin-top:16px">Kết quả tự rà soát</h2>` + hienKetQua(r.ra_soat);
+    kq.scrollIntoView({behavior: "smooth"});
+  } finally { nut.disabled = false; nut.textContent = "Tạo văn bản (.docx) và tự rà soát"; }
+};
+
+function hienKetQua(k) {
+  let h = `<div class="tom-tat">
+    <div class="the-so ${k.dat ? "s-dat" : "s-loi"}"><b>${k.dat ? "ĐẠT" : "CHƯA ĐẠT"}</b>${esc(k.ten_he_thong)}</div>
+    <div class="the-so s-loi"><b>${k.so_loi}</b>lỗi</div>
+    <div class="the-so s-cb"><b>${k.so_canh_bao}</b>cảnh báo</div>
+    <div class="the-so s-gy"><b>${k.so_goi_y}</b>gợi ý</div></div>`;
+  if (k.loai_van_ban) h += `<div class="goi-y">Loại văn bản nhận diện: <b>${esc(k.loai_van_ban)}</b></div>`;
+  if (!k.loi.length) h += `<p>Không phát hiện lỗi thể thức, kỹ thuật trình bày.</p>`;
+  for (const x of k.loi) {
+    h += `<div class="muc ${x.muc}"><span class="nhan">${esc(x.ten_muc)}</span><b>${esc(x.nhom)}:</b> ${esc(x.noi_dung)}`;
+    if (x.can_cu) h += `<div class="cc">Căn cứ: ${esc(x.can_cu)}</div>`;
+    if (x.vi_tri && x.vi_tri.length) {
+      h += "<ul>" + x.vi_tri.slice(0, 10).map(v => `<li>${esc(v)}</li>`).join("") +
+           (x.so_vi_tri > 10 ? `<li>… và ${x.so_vi_tri - 10} vị trí khác</li>` : "") + "</ul>";
+    }
+    h += "</div>";
+  }
+  return h;
+}
+
+// ---- Rà soát ----
+const tha = $("#tha");
+tha.onclick = () => $("#chon-tep").click();
+tha.ondragover = (e) => { e.preventDefault(); tha.classList.add("keo"); };
+tha.ondragleave = () => tha.classList.remove("keo");
+tha.ondrop = (e) => { e.preventDefault(); tha.classList.remove("keo"); raSoat(e.dataTransfer.files); };
+$("#chon-tep").onchange = (e) => raSoat(e.target.files);
+
+function docB64(f) {
+  return new Promise((ok, loi) => { const r = new FileReader();
+    r.onload = () => ok(r.result.split(",")[1]); r.onerror = loi; r.readAsDataURL(f); });
+}
+async function raSoat(tep) {
+  const noi = $("#kq-ra-soat"); noi.innerHTML = "";
+  for (const f of tep) {
+    const the = document.createElement("div"); the.className = "the";
+    the.innerHTML = `<h2>${esc(f.name)}</h2><p>Đang rà soát…</p>`; noi.appendChild(the);
+    const r = await api("/api/ra-soat", {ten_tep: f.name, tep_b64: await docB64(f),
+                                         he_thong: $("#he-ra-soat").value, sua: $("#tu-sua").checked});
+    if (r.loi) { the.innerHTML = `<h2>${esc(f.name)}</h2><div class="thong-bao">${esc(r.loi)}</div>`; continue; }
+    let h = `<h2>${esc(f.name)}</h2>` + hienKetQua(r.ra_soat);
+    if (r.tep_b64) {
+      const mime = f.name.toLowerCase().endsWith(".xlsx") ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                 : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+      h += `<div class="the" style="background:var(--xanh-nhat);border-color:#bcdcc8;margin-top:14px">
+        <h2>Bản đã tự sửa: còn ${r.ra_soat_sau.so_loi} lỗi, ${r.ra_soat_sau.so_canh_bao} cảnh báo</h2>
+        <div class="hang"><a class="nut" download="${esc(r.ten_tep)}" href="data:${mime};base64,${r.tep_b64}">Tải ${esc(r.ten_tep)}</a></div>
+        <details style="margin-top:10px"><summary>Những gì đã sửa (${r.nhat_ky.length})</summary>
+        <ul class="nhat-ky">${r.nhat_ky.map(x => `<li>${esc(x)}</li>`).join("") || "<li>Không có gì cần sửa tự động.</li>"}</ul></details>
+        <details style="margin-top:6px"><summary>Các mục còn lại cần xử lý thủ công</summary>${hienKetQua(r.ra_soat_sau)}</details></div>`;
+    }
+    the.innerHTML = h;
+  }
+}
+
+// ---- Tra cứu ----
+function napTraCuu() {
+  let h = "";
+  for (const ma of ["hanh_chinh", "dang"]) {
+    const bo = QD[ma];
+    h += `<div class="the"><h2>${esc(bo.ten)}</h2><div class="goi-y">Căn cứ: ${esc(bo.can_cu)}</div>
+      <h3>Quy định chung</h3><ul>${bo.ghi_chu.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+      <h3>Thành phần thể thức</h3><table><tr><th>Thành phần</th><th>Trình bày</th><th>Nguồn</th></tr>
+      ${bo.thanh_phan.map(t => `<tr><td>${esc(t.ten)}</td><td>${esc(t.mo_ta)}</td><td>${esc(t.nguon)} ${t.doi_chieu ? '<span class="dc">cần đối chiếu</span>' : ""}</td></tr>`).join("")}</table>
+      <h3>Loại văn bản và chữ viết tắt</h3><table><tr><th>#</th><th>Tên loại</th><th>Viết tắt</th></tr>
+      ${bo.loai.map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.ten)}</td><td><b>${esc(l.viet_tat || "—")}</b> ${l.doi_chieu ? '<span class="dc">cần đối chiếu</span>' : ""}</td></tr>`).join("")}</table></div>`;
+  }
+  h += `<div class="the"><h2>Bản sao văn bản (NĐ 30/2020)</h2><table><tr><th>Hình thức</th><th>Viết tắt</th></tr>
+    ${Object.entries(QD.ban_sao).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v.join(" / "))} ${v.length > 1 ? '<span class="dc">cần đối chiếu</span>' : ""}</td></tr>`).join("")}</table></div>`;
+  h += `<div class="the"><h2>Viết hoa trong văn bản (Phụ lục II – NĐ 30/2020)</h2><ul>${QD.viet_hoa.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
+  $("#noi-dung-tra-cuu").innerHTML = h;
+}
+
+(async () => { QD = await api("/api/quy-dinh"); napLoai(); napTraCuu(); })();
+</script>
+</body>
+</html>

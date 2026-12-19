@@ -35,6 +35,12 @@ Chrome và Edge, giao diện "khí năng lượng" cam–xanh với linh vật g
 > WebKit (Chrome, Edge trên iPhone cũng vậy). Dùng `flutter_inappwebview` giúp một mã nguồn
 > chạy được cả hai nền tảng: WebKit trên iOS, Android System WebView (Chromium) trên Android.
 
+## Công cụ soạn thảo và rà soát văn bản (thư mục `cong_cu_van_thu/`)
+
+Chương trình Python độc lập, chạy trên máy: soạn thảo văn bản `.docx` đúng thể thức theo **Nghị định 30/2020/NĐ-CP**
+(văn bản hành chính) và **Hướng dẫn 05-HD/VPTW năm 2026** (văn bản của Đảng); rà soát và tự sửa tệp Word, Excel.
+Xem `cong_cu_van_thu/README.md`.
+
 ## Cấu trúc
 
 ```

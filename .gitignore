@@ -12,3 +12,7 @@
 pubspec.lock
 *.jks
 key.properties
+
+# Python
+__pycache__/
+*.pyc
