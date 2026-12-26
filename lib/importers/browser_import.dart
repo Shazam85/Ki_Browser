@@ -11,7 +11,7 @@ class ImportedBookmark {
   final String url;
 
   /// Đường dẫn thư mục (không tính thư mục gốc như "Thanh dấu trang").
-  /// Rỗng = dấu trang nằm ngay ở gốc -> vào "Yêu thích" của Ki.
+  /// Rỗng = dấu trang nằm ngay ở gốc -> vào "Yêu thích" của Kii.
   final List<String> folders;
   final DateTime? added;
 }
@@ -145,7 +145,7 @@ class BrowserImport {
       .replaceAll('&nbsp;', ' ')
       .replaceAll('&amp;', '&');
 
-  /// Xuất Yêu thích của Ki ra HTML (nhập được vào mọi trình duyệt khác).
+  /// Xuất Yêu thích của Kii ra HTML (nhập được vào mọi trình duyệt khác).
   static String exportNetscapeHtml(
       List<({String title, String url, DateTime time})> favorites,
       Map<String, List<({String title, String url, DateTime time})>> folders) {

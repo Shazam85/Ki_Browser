@@ -1,24 +1,24 @@
-# Chính sách quyền riêng tư – Ki
+# Chính sách quyền riêng tư – Kii
 
-Cập nhật: 17/12/2026 · Áp dụng cho Ki trên Windows, Android và iOS.
+Cập nhật: 17/12/2026 · Áp dụng cho Kii trên Windows, Android và iOS.
 
-Ki ("ứng dụng") do **[Họ tên / tên đơn vị của bạn]** phát triển. Ki **không có máy chủ riêng**:
+Kii ("ứng dụng") do **[Họ tên / tên đơn vị của bạn]** phát triển. Kii **không có máy chủ riêng**:
 nhà phát triển không nhận, không lưu và không bán bất kỳ dữ liệu nào của bạn.
 
 ## 1. Dữ liệu chỉ lưu trên thiết bị của bạn
 Lịch sử duyệt web, Yêu thích, Bộ sưu tập, tab đang mở, liên kết nhanh, ảnh nền, cài đặt, cookie và bộ
 nhớ đệm của trang web. Địa chỉ và thông tin tự điền (họ tên, email, số điện thoại, địa chỉ) bạn chọn lưu
 cũng được mã hóa trên máy. Mật khẩu đã lưu được **mã hóa AES-256-GCM**, khóa nằm trong kho bảo mật của hệ
-điều hành (Windows DPAPI, Android Keystore, iOS Keychain).
+điều hành (Windows Credential Manager, Android Keystore, iOS Keychain).
 Tab InPrivate không lưu lịch sử, cookie hay bộ nhớ đệm. Bạn xóa được mọi dữ liệu trong
 Cài đặt → Xóa dữ liệu duyệt web, và trong Trình quản lý mật khẩu.
 
 ## 2. Đồng bộ (chỉ khi bạn đăng nhập – không bắt buộc)
 Khi bạn chọn **Đăng nhập bằng Google hoặc Microsoft**:
-- Ki nhận **tên, email, ảnh đại diện** để hiển thị tài khoản trên máy của bạn.
-- Ki lưu file đồng bộ vào **chính tài khoản đám mây của bạn**: thư mục dữ liệu ứng dụng ẩn của Google
-  Drive (quyền `drive.appdata`), hoặc thư mục `Ứng dụng/Ki` trên OneDrive (quyền
-  `Files.ReadWrite.AppFolder`). Ki không đọc được các file khác của bạn.
+- Kii nhận **tên, email, ảnh đại diện** để hiển thị tài khoản trên máy của bạn.
+- Kii lưu file đồng bộ vào **chính tài khoản đám mây của bạn**: thư mục dữ liệu ứng dụng ẩn của Google
+  Drive (quyền `drive.appdata`), hoặc thư mục `Ứng dụng/Kii` trên OneDrive (quyền
+  `Files.ReadWrite.AppFolder`). Kii không đọc được các file khác của bạn.
 - Dữ liệu đồng bộ: Yêu thích, Bộ sưu tập, liên kết nhanh, cài đặt, danh sách tab đang mở, địa chỉ và
   thông tin tự điền, và lịch sử nếu bạn bật "Đồng bộ cả lịch sử".
 - **Mật khẩu** chỉ được đồng bộ khi bạn đặt "mật khẩu đồng bộ". Chúng được **mã hóa đầu-cuối** trên
@@ -27,12 +27,12 @@ Khi bạn chọn **Đăng nhập bằng Google hoặc Microsoft**:
 - Đăng xuất là ngừng đồng bộ. Bạn có thể xóa bản trên mây, xem `HUONG_DAN_DANG_NHAP.md`, hoặc thu hồi
   quyền tại myaccount.google.com/permissions và account.live.com/consent/Manage.
 
-**Google API Services User Data Policy:** Ki sử dụng và chuyển thông tin nhận từ Google API tuân theo
+**Google API Services User Data Policy:** Kii sử dụng và chuyển thông tin nhận từ Google API tuân theo
 [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy),
 bao gồm các yêu cầu Limited Use. Dữ liệu Google chỉ dùng để đồng bộ giữa các thiết bị của chính bạn,
 không dùng cho quảng cáo, không chuyển cho bên thứ ba, và không ai đọc được.
 
-## 3. Kết nối Ki tự thực hiện
+## 3. Kết nối Kii tự thực hiện
 | Dịch vụ | Khi nào | Gửi gì |
 |---|---|---|
 | Trang web, công cụ tìm kiếm bạn chọn | Khi bạn duyệt web | Như mọi trình duyệt |
@@ -44,10 +44,10 @@ không dùng cho quảng cáo, không chuyển cho bên thứ ba, và không ai 
 
 ## 4. Quyền của ứng dụng
 Internet (duyệt web). Vân tay / khuôn mặt / Windows Hello chỉ để xác minh bạn trước khi hiện mật khẩu;
-Ki không nhận dữ liệu sinh trắc học. Micro/camera chỉ dùng khi trang web xin và bạn cho phép.
+Kii không nhận dữ liệu sinh trắc học. Micro/camera chỉ dùng khi trang web xin và bạn cho phép.
 
 ## 5. Trẻ em
-Ki không dành riêng cho trẻ dưới 13 tuổi và không cố ý thu thập dữ liệu của trẻ em.
+Kii không dành riêng cho trẻ dưới 13 tuổi và không cố ý thu thập dữ liệu của trẻ em.
 
 ## 6. Thay đổi và liên hệ
 Khi chính sách thay đổi, ngày cập nhật ở đầu trang sẽ được sửa.

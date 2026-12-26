@@ -16,7 +16,7 @@ class UpdateInfo {
   final String notes;
 }
 
-/// Kiểm tra bản Ki mới trên GitHub Releases (mỗi ngày 1 lần), giống Edge báo
+/// Kiểm tra bản Kii mới trên GitHub Releases (mỗi ngày 1 lần), giống Edge báo
 /// "Có bản cập nhật". Chỉ đọc thông tin công khai, không gửi dữ liệu của bạn.
 class Updater extends ChangeNotifier {
   UpdateInfo? available;
@@ -54,14 +54,14 @@ class Updater extends ChangeNotifier {
       try {
         final req = await client.getUrl(Uri.https('api.github.com', '/repos/$kiRepo/releases/latest'));
         req.headers.set('Accept', 'application/vnd.github+json');
-        req.headers.set('User-Agent', 'Ki-Browser-Updater');
+        req.headers.set('User-Agent', 'Kii-Browser-Updater');
         final res = await req.close();
         if (res.statusCode != 200) return;
         raw = await res.transform(utf8.decoder).join();
         await prefs.setString('upd_json', raw);
         await prefs.setString('upd_day', today);
       } catch (e) {
-        debugPrint('Ki update check: $e');
+        debugPrint('Kii update check: $e');
         return;
       } finally {
         client.close();
@@ -87,7 +87,7 @@ class Updater extends ChangeNotifier {
   double? progress;
   String? error;
 
-  /// Windows: tải bộ cài về thư mục tạm, cài im lặng rồi mở lại Ki.
+  /// Windows: tải bộ cài về thư mục tạm, cài im lặng rồi mở lại Kii.
   /// Android: mở trang tải APK (Android sẽ hỏi cài).
   Future<void> install() async {
     final a = available;
@@ -103,11 +103,11 @@ class Updater extends ChangeNotifier {
     final client = HttpClient();
     try {
       final req = await client.getUrl(Uri.parse(url));
-      req.headers.set('User-Agent', 'Ki-Browser-Updater');
+      req.headers.set('User-Agent', 'Kii-Browser-Updater');
       final res = await req.close();
       if (res.statusCode != 200) throw HttpException('HTTP ${res.statusCode}');
       final total = res.contentLength;
-      final file = File('${Directory.systemTemp.path}${Platform.pathSeparator}Ki-Setup-${a.version}.exe');
+      final file = File('${Directory.systemTemp.path}${Platform.pathSeparator}Kii-Setup-${a.version}.exe');
       final sink = file.openWrite();
       var got = 0;
       await for (final chunk in res) {
@@ -123,7 +123,7 @@ class Updater extends ChangeNotifier {
       await Process.start(file.path,
           ['/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS', '/KIUPDATE'],
           mode: ProcessStartMode.detached);
-      exit(0); // bộ cài sẽ thay file rồi mở lại Ki
+      exit(0); // bộ cài sẽ thay file rồi mở lại Kii
     } catch (e) {
       error = 'Không tải được bản cập nhật: $e';
       progress = null;

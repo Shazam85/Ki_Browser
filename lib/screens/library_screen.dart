@@ -166,7 +166,7 @@ class _OtherDevices extends StatelessWidget {
           padding: EdgeInsets.all(24),
           child: Text(
             'Đăng nhập cùng tài khoản Google/Microsoft trên máy khác để thấy các tab đang mở ở đó.\n'
-            'Tab được cập nhật mỗi khi Ki đồng bộ (khoảng 10 phút một lần).',
+            'Tab được cập nhật mỗi khi Kii đồng bộ (khoảng 10 phút một lần).',
             textAlign: TextAlign.center,
           ),
         ),

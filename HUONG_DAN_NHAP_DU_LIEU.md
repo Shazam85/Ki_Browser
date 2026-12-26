@@ -1,7 +1,7 @@
-# Chuyển dữ liệu từ Chrome, Edge, Cốc Cốc, Firefox… sang Ki
+# Chuyển dữ liệu từ Chrome, Edge, Cốc Cốc, Firefox… sang Kii
 
 Mở: **Cài đặt → Nhập dữ liệu từ trình duyệt khác** (hoặc Menu → *Nhập dữ liệu từ Chrome/Edge*).
-Trên Windows, lần đầu mở Ki, trang thẻ mới cũng hiện thẻ **"Chuyển Yêu thích và mật khẩu sang Ki"**.
+Trên Windows, lần đầu mở Kii, trang thẻ mới cũng hiện thẻ **"Chuyển Yêu thích và mật khẩu sang Kii"**.
 
 | Dữ liệu | Chrome / Edge / Cốc Cốc / Brave / Opera / Vivaldi | Firefox | Safari |
 |---|---|---|---|
@@ -10,20 +10,20 @@ Trên Windows, lần đầu mở Ki, trang thẻ mới cũng hiện thẻ **"Chu
 | Mật khẩu | Xuất file CSV rồi nhập | Xuất file CSV rồi nhập | – |
 | Cookie, phiên đăng nhập, tiện ích | Không chuyển (giống Chrome/Edge khi nhập từ trình duyệt khác) | | |
 
-Ki sắp xếp như Edge: dấu trang ở **thanh dấu trang** và ngoài gốc vào **Yêu thích** (hiện trên thanh
+Kii sắp xếp như Edge: dấu trang ở **thanh dấu trang** và ngoài gốc vào **Yêu thích** (hiện trên thanh
 Yêu thích). Mỗi **thư mục** trở thành một **Bộ sưu tập** cùng tên (thư mục con: `Công việc / Học`).
-Trang đã có trong Ki được bỏ qua, nên nhập lại nhiều lần không bị trùng.
+Trang đã có trong Kii được bỏ qua, nên nhập lại nhiều lần không bị trùng.
 
 ## 1. Yêu thích và lịch sử – tự động (Windows)
 
-1. Mở **Nhập dữ liệu từ trình duyệt khác**. Ki liệt kê các trình duyệt (Chrome, Edge, Cốc Cốc,
+1. Mở **Nhập dữ liệu từ trình duyệt khác**. Kii liệt kê các trình duyệt (Chrome, Edge, Cốc Cốc,
    Firefox, Brave, Opera, Vivaldi) và từng hồ sơ người dùng, kèm số dấu trang.
 2. Bấm **Nhập…** → chọn **Yêu thích** và/hoặc **Lịch sử duyệt web** → **Nhập**.
    Hoặc bấm **Nhập Yêu thích và lịch sử từ tất cả**.
-3. Thường không cần đóng trình duyệt kia. Nếu Ki báo *"Trình duyệt đang khóa file dữ liệu"*, hãy đóng
+3. Thường không cần đóng trình duyệt kia. Nếu Kii báo *"Trình duyệt đang khóa file dữ liệu"*, hãy đóng
    trình duyệt đó rồi bấm lại. Mới thêm dấu trang ở trình duyệt cũ thì bấm 🔄 để tìm lại.
 
-Ki chỉ **đọc bản sao** của file dữ liệu (`Bookmarks`, `History`, `places.sqlite`), không sửa gì ở
+Kii chỉ **đọc bản sao** của file dữ liệu (`Bookmarks`, `History`, `places.sqlite`), không sửa gì ở
 trình duyệt cũ.
 
 ## 2. Yêu thích – từ file (mọi trình duyệt, cả điện thoại)
@@ -34,34 +34,34 @@ Xuất file HTML ở trình duyệt cũ:
 - **Firefox:** `Ctrl+Shift+O` → **Nhập và sao lưu** → **Xuất dấu trang ra HTML**
 - **Safari (Mac):** Tệp → Xuất → Dấu trang
 
-Rồi trong Ki: **Chọn file dấu trang** → chọn file `.html` vừa lưu.
+Rồi trong Kii: **Chọn file dấu trang** → chọn file `.html` vừa lưu.
 Có thể chọn cả file `Bookmarks` chép từ máy khác
 (`%LOCALAPPDATA%\Google\Chrome\User Data\Default\Bookmarks`, Edge: `...\Microsoft\Edge\User Data\...`).
 
-Trên **Android**, Ki không đọc được dữ liệu của app khác (Android không cho phép). Hãy xuất file HTML
-từ máy tính, chép sang điện thoại rồi chọn file, hoặc đăng nhập **đồng bộ Ki** (xem
+Trên **Android**, Kii không đọc được dữ liệu của app khác (Android không cho phép). Hãy xuất file HTML
+từ máy tính, chép sang điện thoại rồi chọn file, hoặc đăng nhập **đồng bộ Kii** (xem
 `HUONG_DAN_DANG_NHAP.md`) để Yêu thích nhập trên máy tính tự về điện thoại.
 
 ## 3. Mật khẩu
 
 Chrome, Edge, Cốc Cốc khóa mật khẩu bằng khóa riêng gắn với chính trình duyệt đó (Chrome từ bản 127
-còn dùng *App-Bound Encryption*). Vì vậy **không trình duyệt nào khác đọc thẳng được**, kể cả Ki.
+còn dùng *App-Bound Encryption*). Vì vậy **không trình duyệt nào khác đọc thẳng được**, kể cả Kii.
 Cách đúng và an toàn là xuất file CSV:
 
-1. Trong Ki, ở mục *Nhập mật khẩu*, bấm 📋 cạnh tên trình duyệt để sao chép địa chỉ:
+1. Trong Kii, ở mục *Nhập mật khẩu*, bấm 📋 cạnh tên trình duyệt để sao chép địa chỉ:
    - Chrome: `chrome://password-manager/settings` → **Xuất mật khẩu → Tải tệp xuống**
    - Edge: `edge://wallet/passwords` → ⚙ Cài đặt → **Xuất mật khẩu** (Edge cũ: `edge://settings/passwords` → ⋯)
    - Cốc Cốc: `coccoc://password-manager/settings` (hoặc ⋮ → Cài đặt → Tự động điền → Mật khẩu)
    - Brave: `brave://password-manager/settings` · Opera: `opera://settings/passwords`
    - Firefox: `about:logins` → ⋯ → **Xuất mật khẩu**
 2. Dán địa chỉ vào ô địa chỉ của trình duyệt cũ → Enter → xuất (thường phải nhập mã PIN Windows).
-3. Trong Ki bấm **Chọn file CSV mật khẩu** → chọn file vừa xuất.
+3. Trong Kii bấm **Chọn file CSV mật khẩu** → chọn file vừa xuất.
 4. **Xóa file CSV** (và dọn Thùng rác), vì file chứa mật khẩu ở dạng chữ thường.
 
-Ki đọc được CSV của Chrome, Edge, Cốc Cốc, Brave, Opera, Firefox, Bitwarden, 1Password (cột `url`,
+Kii đọc được CSV của Chrome, Edge, Cốc Cốc, Brave, Opera, Firefox, Bitwarden, 1Password (cột `url`,
 `username`, `password`). Mật khẩu đã có thì được cập nhật, không bị nhân đôi.
 
-## 4. Chuyển ngược từ Ki sang trình duyệt khác
+## 4. Chuyển ngược từ Kii sang trình duyệt khác
 
 - **Xuất Yêu thích ra file HTML:** gồm Yêu thích (thành *Thanh dấu trang*) và mỗi Bộ sưu tập thành một thư mục.
   Mở trình duyệt kia → Nhập dấu trang → chọn file HTML.

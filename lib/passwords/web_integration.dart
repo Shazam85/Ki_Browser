@@ -10,13 +10,13 @@ import '../autofill/address_js.dart';
 import 'vault.dart';
 
 /// Script chạy trong mọi trang (khung chính):
-/// - bắt lúc bạn bấm Đăng nhập / Enter / gửi form -> gửi tên + mật khẩu về Ki để hỏi lưu;
-/// - khi trang có ô mật khẩu (kể cả xuất hiện sau, ở trang SPA) -> hỏi Ki có mật khẩu
+/// - bắt lúc bạn bấm Đăng nhập / Enter / gửi form -> gửi tên + mật khẩu về Kii để hỏi lưu;
+/// - khi trang có ô mật khẩu (kể cả xuất hiện sau, ở trang SPA) -> hỏi Kii có mật khẩu
 ///   đã lưu cho đúng trang này không rồi tự điền.
 const _js = r'''(function(){
   if (window.__kiPw) return; window.__kiPw = true;
-  // Khóa bí mật của tab, chỉ script của Ki ở khung chính biết: iframe (quảng cáo của bên
-  // thứ ba...) không thể xin mật khẩu từ Ki.
+  // Khóa bí mật của tab, chỉ script của Kii ở khung chính biết: iframe (quảng cáo của bên
+  // thứ ba...) không thể xin mật khẩu từ Kii.
   var KEY = '__KI_KEY__';
   var H = function(){ return window.flutter_inappwebview; };
   function vis(e){ return !!(e && (e.offsetWidth || e.offsetHeight || e.getClientRects().length)); }
@@ -106,15 +106,16 @@ const _js = r'''(function(){
   window.addEventListener('flutterInAppWebViewPlatformReady', later);
 })();''';
 
-/// Script của Ki cho một tab: trình quản lý mật khẩu (gắn khóa bí mật của tab) + [extra].
+/// Script của Kii cho một tab: trình quản lý mật khẩu (gắn khóa bí mật của tab) + [extra].
 ///
 /// Gộp thành MỘT script vì flutter_inappwebview_windows 0.6 chỉ chạy script "cuối trang"
 /// đầu tiên (các script dùng chung một cờ đã-chạy).
-UnmodifiableListView<UserScript> kiPasswordScripts(PasswordBridge bridge, {String extra = ''}) =>
+UnmodifiableListView<UserScript> kiPasswordScripts(PasswordBridge bridge,
+        {String extra = '', String keyedExtra = ''}) =>
     UnmodifiableListView<UserScript>([
       UserScript(
         // Mật khẩu + tự điền địa chỉ dùng chung khóa bí mật của tab.
-        source: '${'$_js\n$kiAddressJs'.replaceAll('__KI_KEY__', bridge.key)}\n$extra',
+        source: '${'$_js\n$kiAddressJs\n$keyedExtra'.replaceAll('__KI_KEY__', bridge.key)}\n$extra',
         injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
         forMainFrameOnly: true,
       ),
@@ -132,7 +133,15 @@ class PendingSave {
 
 /// Gắn trình quản lý mật khẩu vào một WebView.
 class PasswordBridge {
-  PasswordBridge({required this.tabId, required this.onAskSave, this.onAskAddress, this.onManageAddresses})
+  PasswordBridge({
+    required this.tabId,
+    required this.onAskSave,
+    this.onAskAddress,
+    this.onManageAddresses,
+    this.onTranslate,
+    this.onAskAi,
+    this.onImage,
+  })
       : key = List.generate(24, (_) => _rnd.nextInt(16).toRadixString(16)).join();
 
   static final _rnd = Random.secure();
@@ -145,6 +154,11 @@ class PasswordBridge {
   /// Trang vừa gửi form có thông tin liên hệ chưa lưu -> hỏi "Lưu thông tin?".
   final void Function(Map<String, String> fields)? onAskAddress;
   final void Function()? onManageAddresses;
+
+  /// Công cụ bôi đen / ảnh (select_js.dart).
+  final void Function(String text)? onTranslate;
+  final void Function(String text)? onAskAi;
+  final void Function(String imageUrl)? onImage;
   String _pendingUser = '';
   String _pendingUserOrigin = '';
   String _lastKey = '';
@@ -170,6 +184,28 @@ class PasswordBridge {
   }
 
   void attach(InAppWebViewController c) {
+    // ------------------------------------------------ bôi đen: Dịch / Hỏi AI; Alt+bấm ảnh: Lens
+    for (final (name, cb) in [('kiTranslate', onTranslate), ('kiAskAi', onAskAi)]) {
+      c.addJavaScriptHandler(
+        handlerName: name,
+        callback: (args) {
+          final m = _args(args);
+          final t = '${m?['text'] ?? ''}'.trim();
+          if (m != null && t.isNotEmpty) cb?.call(t.length > 5000 ? t.substring(0, 5000) : t);
+          return null;
+        },
+      );
+    }
+    c.addJavaScriptHandler(
+      handlerName: 'kiImage',
+      callback: (args) {
+        final m = _args(args);
+        final src = '${m?['src'] ?? ''}';
+        if (m != null && (src.startsWith('https://') || src.startsWith('http://'))) onImage?.call(src);
+        return null;
+      },
+    );
+
     // ------------------------------------------------ tự điền địa chỉ / thông tin
     c.addJavaScriptHandler(
       handlerName: 'kiAddrList',

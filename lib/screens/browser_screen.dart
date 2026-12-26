@@ -17,6 +17,7 @@ import '../autofill/address_book.dart';
 import '../passwords/vault.dart';
 import '../passwords/web_integration.dart';
 import '../platform/webview_env.dart';
+import '../features/select_js.dart';
 import '../services/updater.dart';
 import '../spell/spell_js.dart';
 import '../theme.dart';
@@ -187,6 +188,89 @@ class _BrowserScreenState extends State<BrowserScreen> {
   }
 
   void _openInNewTab(String url) => s.newTab(private: s.privateMode, url: url);
+
+  /// Mở [url] bên cạnh trang đang xem: máy tính -> chia đôi màn hình (trang bên trái,
+  /// [url] bên phải, giống thanh bên Copilot của Edge); điện thoại -> tab mới.
+  void _openBeside(String url) {
+    final left = s.current;
+    if (MediaQuery.sizeOf(context).width < 900) {
+      _openInNewTab(url);
+      return;
+    }
+    final r = s.newTab(private: left.incognito, url: url);
+    setState(() {
+      _splitLeft = left.id;
+      _splitRight = r.id;
+      _splitRatio = 0.55;
+    });
+  }
+
+  /// Google Dịch cho đoạn chữ: tiếng Việt -> tiếng Anh, ngôn ngữ khác -> tiếng Việt.
+  void _translateText(String text) {
+    final vi = RegExp(r'[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]', caseSensitive: false)
+        .hasMatch(text);
+    _openBeside(Uri.https('translate.google.com', '/', {
+      'sl': 'auto',
+      'tl': vi ? 'en' : 'vi',
+      'text': text,
+      'op': 'translate',
+    }).toString());
+  }
+
+  /// Dịch / tìm chữ trong ảnh bằng Google Lens (Alt + bấm vào ảnh).
+  void _lensImage(String src) =>
+      _openBeside(Uri.https('lens.google.com', '/uploadbyurl', {'url': src}).toString());
+
+  static const _ais = [
+    ('Copilot', 'https://copilot.microsoft.com/', Icons.auto_awesome),
+    ('ChatGPT', 'https://chatgpt.com/', Icons.chat_outlined),
+    ('Gemini', 'https://gemini.google.com/app', Icons.diamond_outlined),
+    ('Claude', 'https://claude.ai/new', Icons.psychology_alt_outlined),
+  ];
+
+  /// "Hỏi AI về trang này" (giống Hỏi AI của Cốc Cốc, Copilot của Edge): chép câu hỏi kèm nội dung
+  /// trang (hoặc đoạn đã bôi đen) vào bộ nhớ tạm rồi mở trợ lý AI bên cạnh để dán (Ctrl+V).
+  Future<void> _askAi({String? selection}) async {
+    final t = s.current;
+    final ai = await showDialog<(String, String, IconData)>(
+      context: context,
+      builder: (d) => SimpleDialog(
+        title: Text(selection == null ? 'Hỏi AI về trang này' : 'Hỏi AI về đoạn đã chọn'),
+        children: [
+          for (final a in _ais)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(d, a),
+              child: Row(children: [Icon(a.$3, color: KiColors.orange), const SizedBox(width: 12), Text(a.$1)]),
+            ),
+        ],
+      ),
+    );
+    if (ai == null) return;
+    final url = t.url ?? '';
+    final youtube = RegExp(r'^https://(www\.|m\.)?(youtube\.com/watch|youtu\.be/)').hasMatch(url);
+    String prompt;
+    if (selection != null) {
+      prompt = 'Giải thích và tóm tắt bằng tiếng Việt đoạn sau (trích từ $url):
+
+$selection';
+    } else if (youtube) {
+      prompt = 'Tóm tắt bằng tiếng Việt các ý chính của video YouTube này: $url';
+    } else {
+      final a = await _extractArticle(t);
+      var body = a?.text.trim() ?? '';
+      if (body.length > 12000) body = '${body.substring(0, 12000)}…';
+      prompt = 'Tóm tắt bằng tiếng Việt các ý chính của trang web sau, rồi chờ câu hỏi tiếp theo của tôi.
+'
+          'Tiêu đề: ${a?.title ?? t.title}
+Địa chỉ: $url
+
+Nội dung:
+$body';
+    }
+    await Clipboard.setData(ClipboardData(text: prompt));
+    _openBeside(ai.$2);
+    _toast('Đã chép câu hỏi kèm nội dung. Bấm vào ô chat của ${ai.$1} rồi nhấn Ctrl+V (hoặc giữ để Dán).');
+  }
 
   void _goHome(BrowserTab t) {
     t
@@ -369,6 +453,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
                   if (mounted) setState(() => _pendingAddr = (tabId: t.id, fields: f));
                 },
                 onManageAddresses: _openAddresses,
+                onTranslate: _translateText,
+                onAskAi: (text) => _askAi(selection: text),
+                onImage: _lensImage,
               ));
 
   void _openAddresses() => Navigator.of(context)
@@ -407,7 +494,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
     setState(() => _pendingSave = null);
     if (never) {
       await kiVault.block(p.origin);
-      _toast('Ki sẽ không hỏi lưu mật khẩu cho ${Uri.parse(p.origin).host} nữa');
+      _toast('Kii sẽ không hỏi lưu mật khẩu cho ${Uri.parse(p.origin).host} nữa');
     } else if (save) {
       await kiVault.upsert(origin: p.origin, username: p.username, password: p.password);
       _toast(p.existing == null ? 'Đã lưu mật khẩu' : 'Đã cập nhật mật khẩu');
@@ -431,7 +518,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
     _toast('Đã điền mật khẩu mạnh và sao chép vào bộ nhớ tạm');
   }
 
-  /// Thanh "Đã có Ki x.y.z" (giống Edge báo cập nhật).
+  /// Thanh "Đã có Kii x.y.z" (giống Edge báo cập nhật).
   Widget _updateBar(ColorScheme scheme) => ListenableBuilder(
         listenable: kiUpdater,
         builder: (context, _) {
@@ -449,8 +536,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
                   child: Text(
                     kiUpdater.error ??
                         (p != null
-                            ? 'Đang tải Ki ${u.version}… ${(p * 100).round()}%'
-                            : 'Đã có Ki ${u.version}. Cập nhật để có tính năng và bản vá bảo mật mới.'),
+                            ? 'Đang tải Kii ${u.version}… ${(p * 100).round()}%'
+                            : 'Đã có Kii ${u.version}. Cập nhật để có tính năng và bản vá bảo mật mới.'),
                   ),
                 ),
                 if (p != null)
@@ -635,7 +722,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
       final now = DateTime.now();
       String two(int x) => x.toString().padLeft(2, '0');
       final uri = await FilePicker.saveFile(
-        fileName: 'Ki chụp ${now.year}-${two(now.month)}-${two(now.day)} ${two(now.hour)}${two(now.minute)}${two(now.second)}.png',
+        fileName: 'Kii chụp ${now.year}-${two(now.month)}-${two(now.day)} ${two(now.hour)}${two(now.minute)}${two(now.second)}.png',
         bytes: png,
         mimeType: 'image/png',
         dialogTitle: 'Lưu ảnh chụp trang',
@@ -723,6 +810,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
           'Ctrl+Shift+S'),
       _MenuItem(Icons.library_add_outlined, 'Thêm vào\nbộ sưu tập',
           onPage ? () => _addToCollection(t) : null),
+      _MenuItem(Icons.auto_awesome, 'Hỏi AI\nvề trang này', onPage ? () => _askAi() : null),
       _MenuItem(Icons.translate, 'Dịch trang\nsang tiếng Anh', () => _translatePage(t, 'en')),
       _MenuItem(Icons.g_translate, 'Dịch trang\nsang tiếng Việt',
           onPage ? () => _translatePage(t, 'vi') : null),
@@ -861,7 +949,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
       findInteractionController: t.find,
       // Chính tả tiếng Việt: Windows chưa có sẵn; Android/iOS dùng bàn phím của máy.
       initialUserScripts: kiPasswordScripts(_bridgeFor(t),
-          extra: !isMobile && SpellSettings.enabled ? kiSpellJs : ''),
+          extra: !isMobile && SpellSettings.enabled ? kiSpellJs : '',
+          keyedExtra: s.selectionTools ? kiSelectJs : ''),
       onWebViewCreated: (c) {
         t.controller = c;
         _bridgeFor(t).attach(c);
@@ -1474,7 +1563,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
               padding: const EdgeInsets.only(left: 6),
               child: FilledButton.tonalIcon(
                 icon: const Icon(Icons.extension, size: 18),
-                label: const Text('Cài vào Ki'),
+                label: const Text('Cài vào Kii'),
                 onPressed: () async {
                   _toast('Đang tải tiện ích…');
                   try {

@@ -49,7 +49,7 @@ class KiExtension {
   String get version => '${manifest?['version'] ?? ''}';
 }
 
-/// Cài tiện ích Chrome / Edge cho Ki trên Windows (WebView2 hỗ trợ tiện ích; plugin
+/// Cài tiện ích Chrome / Edge cho Kii trên Windows (WebView2 hỗ trợ tiện ích; plugin
 /// đã được vá trong third_party/flutter_inappwebview_windows).
 class KiExtensions extends ChangeNotifier {
   List<KiExtension> items = [];
@@ -98,7 +98,7 @@ class KiExtensions extends ChangeNotifier {
             KiExtension('${e['id']}', '${e['name']}', e['enabled'] == true, folder: folders['${e['id']}']),
       ];
     } catch (e) {
-      debugPrint('Ki extensions: $e');
+      debugPrint('Kii extensions: $e');
     }
     notifyListeners();
   }
@@ -210,7 +210,7 @@ class KiExtensions extends ChangeNotifier {
   Future<void> remove(KiExtension e) async {
     await _ch.invokeMethod('kiRemoveBrowserExtension', {'id': e.id});
     final f = e.folder;
-    // Chỉ xóa thư mục do Ki tải về (không đụng thư mục bạn tự chọn).
+    // Chỉ xóa thư mục do Kii tải về (không đụng thư mục bạn tự chọn).
     if (f != null && f.startsWith(extensionsDir)) {
       try {
         Directory(f).deleteSync(recursive: true);
@@ -229,3 +229,12 @@ class KiExtensionException implements Exception {
 }
 
 final kiExtensions = KiExtensions();
+
+/// Tiện ích đề xuất (cài một chạm từ Chrome Web Store).
+const kiRecommendedExtensions = [
+  (id: 'ddkjiahejlhfcafbddmgiahcphecmpfh', name: 'uBlock Origin Lite', desc: 'Chặn quảng cáo và trình theo dõi'),
+  (id: 'eimadpbcbfnmbkopoojfekhnkhdbieeh', name: 'Dark Reader', desc: 'Chế độ tối cho mọi trang web'),
+  (id: 'ndnaehgpjlnokgebbaldlmgkapkpjkkb', name: 'Mailtrack', desc: 'Biết khi nào email Gmail đã được mở'),
+];
+
+String kiStoreLink(String id) => 'https://chromewebstore.google.com/detail/$id';

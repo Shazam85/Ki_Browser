@@ -87,7 +87,7 @@ class SettingsScreen extends StatelessWidget {
               title: Text(switch (m) {
                 BackgroundMode.bing => 'Ảnh nền: Ảnh của ngày (Bing), đổi mỗi tab mới',
                 BackgroundMode.custom => 'Ảnh nền: Ảnh của tôi',
-                BackgroundMode.none => 'Không ảnh nền (màu Ki)',
+                BackgroundMode.none => 'Không ảnh nền (màu Kii)',
               }),
               trailing: state.backgroundMode == m
                   ? const Icon(Icons.check_circle, color: KiColors.orange)
@@ -170,6 +170,14 @@ class SettingsScreen extends StatelessWidget {
               onChanged: state.setVerticalTabs,
             ),
           SwitchListTile(
+            title: const Text('Nút "Dịch / Hỏi AI" khi bôi đen chữ'),
+            subtitle: Text(isMobile
+                ? 'Áp dụng cho tab mở sau khi đổi'
+                : 'Giữ Alt và bấm vào ảnh để dịch chữ trong ảnh (Google Lens). Áp dụng cho tab mở sau khi đổi'),
+            value: state.selectionTools,
+            onChanged: state.setSelectionTools,
+          ),
+          SwitchListTile(
             title: const Text('Hiện tin tức trên trang thẻ mới'),
             subtitle: const Text('VnExpress, Tuổi Trẻ, Thanh Niên, Google News – theo chuyên mục'),
             value: state.showNews,
@@ -230,7 +238,9 @@ class SettingsScreen extends StatelessWidget {
           const _Header('Quyền riêng tư & bảo mật'),
           SwitchListTile(
             title: const Text('Ngăn chặn theo dõi'),
-            subtitle: const Text('Chặn quảng cáo và trình theo dõi đã biết (áp dụng cho tab mới)'),
+            subtitle: Text(isMobile
+                ? 'Chặn quảng cáo và trình theo dõi đã biết (áp dụng cho tab mới)'
+                : 'Trên Windows: cài tiện ích uBlock Origin Lite để chặn quảng cáo – Menu → Tiện ích → Đề xuất'),
             value: state.trackingPrevention,
             onChanged: state.setTrackingPrevention,
           ),
@@ -277,21 +287,21 @@ class SettingsScreen extends StatelessWidget {
                   await kiUpdater.check(force: true);
                   if (context.mounted && kiUpdater.available == null) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Bạn đang dùng bản Ki mới nhất')));
+                        const SnackBar(content: Text('Bạn đang dùng bản Kii mới nhất')));
                   }
                 },
               ),
             ),
           ListTile(
             leading: const Icon(Icons.info_outline),
-            title: const Text('Về Ki & giấy phép mã nguồn mở'),
+            title: const Text('Về Kii & giấy phép mã nguồn mở'),
             onTap: () => showAboutDialog(
               context: context,
-              applicationName: 'Ki',
+              applicationName: 'Kii',
               applicationVersion: kiVersion,
               applicationIcon: const KiMascot(size: 56),
               applicationLegalese:
-                  'Nhân vật "Kai" là linh vật gốc của trình duyệt Ki.\n'
+                  'Nhân vật "Kai" là linh vật gốc của trình duyệt Kii.\n'
                   'Xây dựng bằng Flutter và các thư viện mã nguồn mở.',
             ),
           ),

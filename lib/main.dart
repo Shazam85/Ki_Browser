@@ -26,7 +26,7 @@ Future<void> main(List<String> args) async {
     await state.load();
   } catch (e, st) {
     // Không để lỗi đọc dữ liệu cũ làm app không mở được.
-    debugPrint('Ki: load() failed: $e\n$st');
+    debugPrint('Kii: load() failed: $e\n$st');
     state.ensureTab();
   }
   // Bước tự kiểm tra trên máy build: thử tìm và nhập dấu trang từ trình duyệt khác.
@@ -51,6 +51,19 @@ Future<void> main(List<String> args) async {
     }
   }
   await SpellSettings.load();
+  // Bước tự kiểm tra: tải các tiện ích đề xuất thật từ Chrome Web Store (mã đúng? WebView2 nạp được?).
+  if (Platform.environment['KI_SMOKE_STORE'] != null) {
+    final out = <String>[];
+    for (final r in kiRecommendedExtensions) {
+      try {
+        final e = await kiExtensions.installFromStore(kiStoreLink(r.id));
+        out.add('${r.id.substring(0, 6)}=${e.name}');
+      } catch (e) {
+        out.add('${r.id.substring(0, 6)}=ERR:${'$e'.replaceAll('|', '/')}');
+      }
+    }
+    SmokeTest.storeResult = out.join(';');
+  }
   // Bước tự kiểm tra: nạp một tiện ích thử trước khi mở trang.
   final smokeExt = Platform.environment['KI_SMOKE_EXT'];
   if (smokeExt != null) {
@@ -82,13 +95,13 @@ Future<void> main(List<String> args) async {
   try {
     await kiPwSync.load();
   } catch (e) {
-    debugPrint('Ki pw sync load: $e');
+    debugPrint('Kii pw sync load: $e');
   }
   kiSync.extraSync = kiPwSync.sync;
   kiVault.onChanged = kiSync.schedule;
   // Đồng bộ chạy nền, không chặn lúc mở app.
-  kiSync.start().catchError((Object e) => debugPrint('Ki sync start: $e'));
-  // "Ki.exe https://..." hoặc mở bằng Ki từ liên kết -> mở trong tab mới.
+  kiSync.start().catchError((Object e) => debugPrint('Kii sync start: $e'));
+  // "Kii.exe https://..." hoặc mở bằng Kii từ liên kết -> mở trong tab mới.
   final urls = args.where((a) => !a.startsWith('-')).toList();
   if (urls.isNotEmpty) {
     state.newTab(url: state.resolveInput(urls.first));
@@ -107,7 +120,7 @@ class KiBrowserApp extends StatelessWidget {
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: state.themeMode,
       builder: (context, mode, _) => MaterialApp(
-        title: 'Ki',
+        title: 'Kii',
         debugShowCheckedModeBanner: false,
         theme: KiTheme.light(),
         darkTheme: KiTheme.dark(),

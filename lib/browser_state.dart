@@ -69,6 +69,9 @@ class BrowserState extends ChangeNotifier {
 
   /// Tab dọc (cột bên trái) và trạng thái thu gọn của cột.
   bool verticalTabs = false;
+
+  /// Nút "Dịch / Hỏi AI" khi bôi đen chữ, Alt+bấm ảnh để dịch ảnh (giống Cốc Cốc).
+  bool selectionTools = true;
   bool verticalTabsCollapsed = false;
 
   /// Ứng dụng thanh bên bị ẩn (theo địa chỉ).
@@ -425,6 +428,13 @@ class BrowserState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setSelectionTools(bool v) {
+    selectionTools = v;
+    _prefs?.setBool('seltools', v);
+    _dirty();
+    notifyListeners();
+  }
+
   void setVerticalTabs(bool v) {
     verticalTabs = v;
     _prefs?.setBool('vtabs', v);
@@ -596,7 +606,7 @@ class BrowserState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Nhập lịch sử từ trình duyệt khác; gộp với lịch sử của Ki theo thời gian.
+  /// Nhập lịch sử từ trình duyệt khác; gộp với lịch sử của Kii theo thời gian.
   /// Trả về số trang mới.
   int importHistory(List<ImportedVisit> visits) {
     final known = {for (final h in history) h.url};
@@ -615,7 +625,7 @@ class BrowserState extends ChangeNotifier {
     return added;
   }
 
-  /// HTML dấu trang của Ki (Yêu thích + Bộ sưu tập) để nhập vào trình duyệt khác.
+  /// HTML dấu trang của Kii (Yêu thích + Bộ sưu tập) để nhập vào trình duyệt khác.
   String exportBookmarksHtml() => BrowserImport.exportNetscapeHtml(
         [for (final b in bookmarks) (title: b.title, url: b.url, time: b.time)],
         {
@@ -645,6 +655,7 @@ class BrowserState extends ChangeNotifier {
           'news': showNews,
           'sleep': sleepMinutes,
           'vtabs': verticalTabs,
+          'seltools': selectionTools,
           'sidebarHidden': hiddenSidebarApps.toList(),
           'bgmode': backgroundMode.name,
           'bgcustom': customBackgrounds,
@@ -689,6 +700,7 @@ class BrowserState extends ChangeNotifier {
         showNews = st['news'] as bool? ?? showNews;
         sleepMinutes = (st['sleep'] as num?)?.toInt() ?? sleepMinutes;
         verticalTabs = st['vtabs'] as bool? ?? verticalTabs;
+        selectionTools = st['seltools'] as bool? ?? selectionTools;
         backgroundMode = BackgroundMode.values.firstWhere((e) => e.name == st['bgmode'],
             orElse: () => backgroundMode);
         final hidden = (st['sidebarHidden'] as List?)?.cast<String>() ?? const <String>[];
@@ -755,6 +767,7 @@ class BrowserState extends ChangeNotifier {
     p.setBool('news', showNews);
     p.setInt('sleep_min', sleepMinutes);
     p.setBool('vtabs', verticalTabs);
+    p.setBool('seltools', selectionTools);
     p.setStringList('sidebar_hidden', hiddenSidebarApps.toList());
     p.setString('bgmode', backgroundMode.name);
     p.setStringList('bgcustom', customBackgrounds);
@@ -791,6 +804,7 @@ class BrowserState extends ChangeNotifier {
     showNews = p.getBool('news') ?? true;
     sleepMinutes = p.getInt('sleep_min') ?? 30;
     verticalTabs = p.getBool('vtabs') ?? false;
+    selectionTools = p.getBool('seltools') ?? true;
     verticalTabsCollapsed = p.getBool('vtabs_small') ?? false;
     syncHistory = p.getBool('sync_history') ?? false;
     hiddenSidebarApps.addAll(p.getStringList('sidebar_hidden') ?? const <String>[]);
@@ -824,7 +838,7 @@ class BrowserState extends ChangeNotifier {
       _createTab(false, url: u.isEmpty ? null : u);
     }
     if (tabs.isEmpty) _createTab(false);
-    // Các tab khôi phục (trừ tab đang xem) ở trạng thái ngủ: Ki mở nhanh và nhẹ máy hơn,
+    // Các tab khôi phục (trừ tab đang xem) ở trạng thái ngủ: Kii mở nhanh và nhẹ máy hơn,
     // trang chỉ tải khi bạn bấm vào tab đó (giống Edge).
     for (final t in tabs) {
       if (t != _currentNormal && t.url != null) t.asleep = true;

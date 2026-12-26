@@ -29,7 +29,7 @@ class PasswordGuard {
       builder: (d) => AlertDialog(
         icon: const Icon(Icons.lock_outline),
         title: const Text('Xác nhận'),
-        content: Text('$reason\n\nMáy này chưa bật Windows Hello / khóa màn hình nên Ki '
+        content: Text('$reason\n\nMáy này chưa bật Windows Hello / khóa màn hình nên Kii '
             'không thể xác minh bạn. Nên bật để bảo vệ mật khẩu đã lưu '
             '(Windows: Cài đặt → Tài khoản → Tùy chọn đăng nhập).'),
         actions: [

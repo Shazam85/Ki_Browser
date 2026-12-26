@@ -226,7 +226,7 @@ const kiSpellJs = r'''(function(){
       b.addEventListener('click', function(ev){ ev.preventDefault(); closeMenu(); fn(); });
       box.appendChild(b);
     }
-    var h = document.createElement('div'); h.className = 'h'; h.textContent = 'Ki – chính tả tiếng Việt';
+    var h = document.createElement('div'); h.className = 'h'; h.textContent = 'Kii – chính tả tiếng Việt';
     box.appendChild(h);
     if (!sugg.length) { var n = document.createElement('div'); n.className = 'h'; n.textContent = '(không có gợi ý)'; box.appendChild(n); }
     sugg.forEach(function(s){ item(s, 's', function(){ apply(el, hit, s); }); });

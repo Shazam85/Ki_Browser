@@ -178,7 +178,7 @@ class PasswordSync extends ChangeNotifier {
     } catch (e) {
       state = PwSyncState.error;
       error = '$e';
-      debugPrint('Ki password sync: $e');
+      debugPrint('Kii password sync: $e');
     }
     notifyListeners();
   }

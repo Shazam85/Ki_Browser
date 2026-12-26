@@ -72,7 +72,7 @@ class AddressesScreen extends StatelessWidget {
             SwitchListTile(
               title: const Text('Lưu và tự điền thông tin'),
               subtitle: const Text('Bấm vào ô Họ tên / Số điện thoại / Địa chỉ trên trang web để chọn thông tin '
-                  'đã lưu. Ki hỏi lưu khi bạn gửi form có thông tin mới. Không áp dụng cho form đăng nhập.'),
+                  'đã lưu. Kii hỏi lưu khi bạn gửi form có thông tin mới. Không áp dụng cho form đăng nhập.'),
               value: kiAddressBook.enabled,
               onChanged: kiAddressBook.setEnabled,
             ),
@@ -110,7 +110,7 @@ class AddressesScreen extends StatelessWidget {
               padding: EdgeInsets.all(16),
               child: Text(
                 'Thông tin được mã hóa trên máy. Khi đăng nhập Google/Microsoft, nó được đồng bộ cùng cài đặt '
-                'vào thư mục riêng của Ki trên Drive/OneDrive của bạn. Ki không lưu số thẻ ngân hàng.',
+                'vào thư mục riêng của Kii trên Drive/OneDrive của bạn. Kii không lưu số thẻ ngân hàng.',
                 style: TextStyle(fontSize: 12),
               ),
             ),

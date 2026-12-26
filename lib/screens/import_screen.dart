@@ -122,7 +122,7 @@ class _ImportScreenState extends State<ImportScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
   String _summary(({int favorites, int inCollections, int collections}) r) {
-    if (r.favorites + r.inCollections == 0) return 'Không có mục mới (đã có sẵn trong Ki)';
+    if (r.favorites + r.inCollections == 0) return 'Không có mục mới (đã có sẵn trong Kii)';
     final parts = [
       if (r.favorites > 0) '${r.favorites} Yêu thích',
       if (r.inCollections > 0) '${r.inCollections} trang trong ${r.collections} Bộ sưu tập',
@@ -185,10 +185,10 @@ class _ImportScreenState extends State<ImportScreen> {
   Future<void> _exportHtml() async {
     try {
       final uri = await FilePicker.saveFile(
-        fileName: 'Ki Yeu thich.html',
+        fileName: 'Kii Yeu thich.html',
         bytes: Uint8List.fromList(utf8.encode(s.exportBookmarksHtml())),
         mimeType: 'text/html',
-        dialogTitle: 'Lưu Yêu thích của Ki',
+        dialogTitle: 'Lưu Yêu thích của Kii',
       );
       if (uri != null) _toast('Đã xuất Yêu thích và Bộ sưu tập ra file HTML');
     } catch (e) {
@@ -215,9 +215,9 @@ class _ImportScreenState extends State<ImportScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Text(
-            'Chuyển Yêu thích (dấu trang) và mật khẩu từ Chrome, Edge, Cốc Cốc, Firefox… sang Ki. '
+            'Chuyển Yêu thích (dấu trang) và mật khẩu từ Chrome, Edge, Cốc Cốc, Firefox… sang Kii. '
             'Dấu trang ở thanh dấu trang / gốc vào Yêu thích; mỗi thư mục trở thành một Bộ sưu tập '
-            'cùng tên. Mục đã có trong Ki được bỏ qua, nên nhập lại nhiều lần cũng không bị trùng.',
+            'cùng tên. Mục đã có trong Kii được bỏ qua, nên nhập lại nhiều lần cũng không bị trùng.',
             style: small,
           ),
         ),
@@ -324,8 +324,8 @@ class _ImportScreenState extends State<ImportScreen> {
           ),
         ),
 
-        // ------------------------------------------------ xuất từ Ki
-        const _Header('Chuyển từ Ki sang trình duyệt khác'),
+        // ------------------------------------------------ xuất từ Kii
+        const _Header('Chuyển từ Kii sang trình duyệt khác'),
         ListTile(
           leading: const Icon(Icons.ios_share),
           title: const Text('Xuất Yêu thích ra file HTML'),

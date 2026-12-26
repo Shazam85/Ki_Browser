@@ -1,4 +1,4 @@
-# Ki 🔥 – trình duyệt mã nguồn mở phong cách anime võ thuật
+# Kii 🔥 – trình duyệt mã nguồn mở phong cách anime võ thuật
 
 Trình duyệt di động (Android + iOS) viết bằng **Flutter**, gộp các tính năng quen thuộc của
 Chrome và Edge, giao diện "khí năng lượng" cam–xanh với linh vật gốc **Kai**.
@@ -93,7 +93,7 @@ và trong `ios/Podfile` đặt `platform :ios, '13.0'`.
 gói `flutter_launcher_icons` để sinh icon cho cả hai nền tảng.
 
 ## Mở rộng gợi ý
-- Ki Pro (mua trong ứng dụng): thêm linh vật/skin, bộ chặn quảng cáo EasyList đầy đủ – dùng gói `in_app_purchase`.
+- Kii Pro (mua trong ứng dụng): thêm linh vật/skin, bộ chặn quảng cáo EasyList đầy đủ – dùng gói `in_app_purchase`.
 - Đăng nhập Microsoft / Google để đồng bộ dấu trang, cài đặt, mật khẩu: cần tự đăng ký
   ứng dụng OAuth (Google Cloud Console, Microsoft Entra) và nơi lưu (Google Drive appData /
   OneDrive) – mật khẩu phải được mã hóa trước khi đồng bộ.
@@ -101,23 +101,23 @@ gói `flutter_launcher_icons` để sinh icon cho cả hai nền tảng.
 
 ## Tiện ích (Windows)
 
-Menu → **Tiện ích**, hoặc mở trang tiện ích trên Chrome Web Store / Edge Add-ons rồi bấm **Cài vào Ki**
+Menu → **Tiện ích**, hoặc mở trang tiện ích trên Chrome Web Store / Edge Add-ons rồi bấm **Cài vào Kii**
 trên thanh công cụ. Tiện ích chạy trên trang web (chặn quảng cáo, chế độ tối, dịch, Mailtrack…) dùng được.
 WebView2 chưa hiển thị nút tiện ích trên thanh công cụ, nên cửa sổ của tiện ích mở bằng nút **Mở** trong
 trang Tiện ích. Một số tiện ích dùng API mà WebView2 chưa hỗ trợ sẽ không chạy hết chức năng.
-Ki dùng bản vá của plugin WebView2 ở `third_party/flutter_inappwebview_windows` (xem `KI_PATCHES.md`).
+Kii dùng bản vá của plugin WebView2 ở `third_party/flutter_inappwebview_windows` (xem `KI_PATCHES.md`).
 
 ## Giấy phép
 Mã nguồn của bạn: chọn MIT/Apache-2.0 tùy ý. Các thư viện dùng: flutter_inappwebview (Apache-2.0),
 shared_preferences, url_launcher (BSD-3), flutter_tts (MIT) – đều cho phép dùng thương mại;
-màn hình "Về Ki" đã hiển thị danh sách giấy phép theo yêu cầu.
+màn hình "Về Kii" đã hiển thị danh sách giấy phép theo yêu cầu.
 
 Xem **HUONG_DAN_PHAT_HANH.md** để đưa app lên App Store / Google Play và nhận tiền.
 
 ## Bộ cài Windows (.exe) & build tự động
-- `.github/workflows/build.yml` – GitHub Actions build **Ki-Setup.exe** (Inno Setup, kèm WebView2 offline),
+- `.github/workflows/build.yml` – GitHub Actions build **Kii-Setup.exe** (Inno Setup, kèm WebView2 offline),
   bản portable `.zip` và **APK demo** Android.
-- `windows_installer/Ki.iss` – script Inno Setup.
+- `windows_installer/Kii.iss` – script Inno Setup.
 - `codemagic.yaml` – build iOS và gửi TestFlight không cần máy Mac.
 - `tools/patch_android.py`, `tools/patch_ios.py` – vá cấu hình sau `flutter create`.
 - `assets/icon/` – icon linh vật Kai (PNG 1024, ICO cho Windows).
@@ -127,15 +127,15 @@ Xem **HUONG_DAN_PHAT_HANH.md** để đưa app lên App Store / Google Play và 
 ## Phát hành bản mới (cho người phát triển)
 
 1. Sửa dòng `version:` trong `pubspec.yaml` (vd `1.2.0+3`; số sau dấu `+` tự tăng trên GitHub).
-2. Đẩy lên `main`, chờ **Actions → Build Ki** xanh (có bước tự kiểm tra cài đặt, mở web, mật khẩu,
+2. Đẩy lên `main`, chờ **Actions → Build Kii** xanh (có bước tự kiểm tra cài đặt, mở web, mật khẩu,
    nhập dữ liệu, chính tả).
 3. Phát hành – chọn **một** trong hai cách:
    - **Cách A (dễ nhất, cả trên điện thoại):** trang repo → **Releases** → **Draft a new release** →
      **Choose a tag** → gõ `v1.2.0` → **Create new tag: v1.2.0 on publish** → Target: `main` →
-     Release title `Ki 1.2.0` → **Publish release**.
-   - **Cách B (máy tính):** **Actions** → bấm **Build Ki** ở cột trái → nút **Run workflow** (góc phải) →
+     Release title `Kii 1.2.0` → **Publish release**.
+   - **Cách B (máy tính):** **Actions** → bấm **Build Kii** ở cột trái → nút **Run workflow** (góc phải) →
      Branch `main` → tick **Phát hành bản này** → **Run workflow**.
-4. Khoảng 15 phút sau, trang **Releases** có đủ `Ki-Setup-1.2.0.exe`, bản portable, APK và `SHA256SUMS.txt`.
-   Ki đã cài trên Windows/Android tự báo **"Đã có Ki 1.2.0"** trong vòng một ngày.
-5. Google Play: tải `Ki-1.2.0-GooglePlay.aab` (chỉ có khi đã thêm khóa ký `KEYSTORE_BASE64`…) lên Play Console.
+4. Khoảng 15 phút sau, trang **Releases** có đủ `Kii-Setup-1.2.0.exe`, bản portable, APK và `SHA256SUMS.txt`.
+   Kii đã cài trên Windows/Android tự báo **"Đã có Kii 1.2.0"** trong vòng một ngày.
+5. Google Play: tải `Kii-1.2.0-GooglePlay.aab` (chỉ có khi đã thêm khóa ký `KEYSTORE_BASE64`…) lên Play Console.
    iOS: chạy Codemagic.

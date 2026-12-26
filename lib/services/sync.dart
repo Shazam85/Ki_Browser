@@ -24,8 +24,8 @@ abstract class CloudStore {
           : _OneDriveStore(auth, fileName);
 }
 
-/// Google Drive – thư mục ẩn "appDataFolder": chỉ Ki đọc/ghi được, không lẫn
-/// với file của bạn và Ki cũng không xem được file khác trong Drive.
+/// Google Drive – thư mục ẩn "appDataFolder": chỉ Kii đọc/ghi được, không lẫn
+/// với file của bạn và Kii cũng không xem được file khác trong Drive.
 class _GoogleDriveStore implements CloudStore {
   _GoogleDriveStore(this.auth, this.fileName);
   final AuthService auth;
@@ -127,7 +127,7 @@ enum SyncStatus { off, syncing, ok, error }
 /// Đồng bộ cài đặt, Yêu thích, liên kết nhanh, Bộ sưu tập, thanh bên... giữa các máy.
 ///
 /// - Thay đổi trên máy này được đẩy lên sau vài giây.
-/// - Khi mở Ki và mỗi 10 phút: tải bản trên mây về. Nếu máy này không có thay đổi
+/// - Khi mở Kii và mỗi 10 phút: tải bản trên mây về. Nếu máy này không có thay đổi
 ///   chưa đẩy thì lấy nguyên bản trên mây (kể cả những mục đã xóa ở máy khác);
 ///   nếu cả hai bên cùng thay đổi thì gộp lại (danh sách cộng dồn, cài đặt giữ của máy này).
 class SyncService extends ChangeNotifier {
@@ -195,8 +195,11 @@ class SyncService extends ChangeNotifier {
     try {
       final p = _prefs ??= await SharedPreferences.getInstance();
       final store = CloudStore.of(auth);
-      final dirty = p.getBool('sync_dirty') ?? true;
       final account = auth.account!.email;
+      // Lần đầu đồng bộ với tài khoản này (máy mới, hoặc vừa đổi tài khoản): luôn GỘP dữ liệu
+      // trên máy với dữ liệu trên mây, không ghi đè dữ liệu trên máy.
+      final firstForAccount = p.getString('sync_account') != account;
+      final dirty = (p.getBool('sync_dirty') ?? true) || firstForAccount;
       // Đổi sang tài khoản khác -> coi như lần đầu với tài khoản đó.
       final lastSeen = p.getString('sync_account') == account ? p.getString('sync_seen') : null;
 
@@ -238,7 +241,7 @@ class SyncService extends ChangeNotifier {
     } catch (e) {
       status = SyncStatus.error;
       error = '$e';
-      debugPrint('Ki sync: $e');
+      debugPrint('Kii sync: $e');
     } finally {
       _running = false;
       notifyListeners();

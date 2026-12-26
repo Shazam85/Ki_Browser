@@ -6,13 +6,13 @@ ios = pathlib.Path(__file__).resolve().parent.parent / "ios"
 
 p = ios / "Runner" / "Info.plist"
 info = plistlib.loads(p.read_bytes())
-info["CFBundleDisplayName"] = "Ki"
+info["CFBundleDisplayName"] = "Kii"
 info["NSAppTransportSecurity"] = {"NSAllowsArbitraryLoadsInWebContent": True}
 info["LSApplicationQueriesSchemes"] = ["tel", "mailto", "zalo", "momo", "https"]
 # Mã hóa chỉ dùng cho HTTPS và để bảo vệ mật khẩu của chính người dùng (được miễn khai báo).
 info["ITSAppUsesNonExemptEncryption"] = False
 # Bắt buộc khi dùng Face ID (xác minh trước khi xem mật khẩu) – thiếu dòng này app sẽ bị đóng.
-info["NSFaceIDUsageDescription"] = "Ki dùng Face ID để xác minh bạn trước khi hiện hoặc sao chép mật khẩu đã lưu."
+info["NSFaceIDUsageDescription"] = "Kii dùng Face ID để xác minh bạn trước khi hiện hoặc sao chép mật khẩu đã lưu."
 p.write_bytes(plistlib.dumps(info))
 
 pbx = ios / "Runner.xcodeproj" / "project.pbxproj"

@@ -1,8 +1,8 @@
-; Inno Setup 6 – tạo bộ cài Ki-Setup-x.y.z.exe
-; Biên dịch: ISCC.exe windows_installer\Ki.iss  (sau khi chạy: flutter build windows --release)
+; Inno Setup 6 – tạo bộ cài Kii-Setup-x.y.z.exe
+; Biên dịch: ISCC.exe windows_installer\Kii.iss  (sau khi chạy: flutter build windows --release)
 
-#define MyAppName "Ki"
-#define MyAppExe "Ki.exe"
+#define MyAppName "Kii"
+#define MyAppExe "Kii.exe"
 #define MyAppVersion GetEnv("KI_VERSION")
 #if MyAppVersion == ""
   #undef MyAppVersion
@@ -16,16 +16,16 @@ AppId={{6F1B7C2A-4E8D-4B6A-9C3F-2D7E8A1B5C90}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
-AppPublisher=Ki
+AppPublisher=Kii
 VersionInfoVersion={#MyAppVersion}
 VersionInfoProductName={#MyAppName}
-VersionInfoDescription=Ki – trình duyệt
+VersionInfoDescription=Kii – trình duyệt
 CloseApplications=yes
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 OutputDir=..\dist
-OutputBaseFilename=Ki-Setup-{#MyAppVersion}
+OutputBaseFilename=Kii-Setup-{#MyAppVersion}
 SetupIconFile=..\assets\icon\app_icon.ico
 UninstallDisplayIcon={app}\{#MyAppExe}
 UninstallDisplayName={#MyAppName}
@@ -49,6 +49,13 @@ Source: "{#BuildDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs c
 ; Bản WebView2 Runtime cài offline (chỉ cài khi máy chưa có)
 Source: "{#WV2}"; DestDir: "{tmp}"; Flags: deleteafterinstall; Check: NeedsWebView2
 #endif
+
+; Bản 1.1.0 trở về trước tên là "Ki": xóa file chạy và lối tắt cũ khi cập nhật lên Kii.
+; (Giữ nguyên dữ liệu người dùng: Yêu thích, mật khẩu, cookie… nằm trong AppData, không bị xóa.)
+[InstallDelete]
+Type: files; Name: "{app}\Ki.exe"
+Type: files; Name: "{group}\Ki.lnk"
+Type: files; Name: "{autodesktop}\Ki.lnk"
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExe}"

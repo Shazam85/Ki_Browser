@@ -7,7 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../passwords/crypto_box.dart';
 
-/// Các loại ô Ki biết điền (khớp với `fieldType()` trong script trang).
+/// Các loại ô Kii biết điền (khớp với `fieldType()` trong script trang).
 const addressFields = <String, String>{
   'name': 'Họ và tên',
   'email': 'Email',
@@ -101,7 +101,7 @@ class AddressBook extends ChangeNotifier {
           ..addAll([for (final e in list) AddressProfile.fromJson(e as Map<String, dynamic>)]);
       }
     } catch (e) {
-      debugPrint('Ki address book: $e');
+      debugPrint('Kii address book: $e');
     }
     notifyListeners();
   }

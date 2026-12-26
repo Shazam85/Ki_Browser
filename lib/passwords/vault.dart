@@ -82,7 +82,7 @@ String? originOf(String url) {
   return u.origin;
 }
 
-/// Trình quản lý mật khẩu của Ki – giống Chrome / Cốc Cốc:
+/// Trình quản lý mật khẩu của Kii – giống Chrome / Cốc Cốc:
 /// mật khẩu được mã hóa AES-256-GCM, khóa giữ trong kho bảo mật của hệ điều hành.
 class PasswordVault extends ChangeNotifier {
   final _secure = const FlutterSecureStorage();

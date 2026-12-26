@@ -103,14 +103,14 @@ class AuthService extends ChangeNotifier {
         account = Account.fromJson(jsonDecode(a) as Map<String, dynamic>);
       }
     } catch (e) {
-      debugPrint('Ki auth load: $e');
+      debugPrint('Kii auth load: $e');
     }
   }
 
   // ------------------------------------------------------------ sign in
   Future<Account> signIn(AuthProvider p) async {
     if (!OAuthConfig.configured(p)) {
-      throw AuthException('Bản Ki này chưa được cấu hình mã ứng dụng ${p.label}. '
+      throw AuthException('Bản Kii này chưa được cấu hình mã ứng dụng ${p.label}. '
           'Xem HUONG_DAN_DANG_NHAP.md để tạo và thêm vào GitHub Secrets.');
     }
     if (!OAuthConfig.platformSupported) {
@@ -366,11 +366,11 @@ class AuthService extends ChangeNotifier {
   }
 
   static String _resultPage(bool ok) => '''<!doctype html><html lang="vi"><meta charset="utf-8">
-<title>Ki</title><body style="font-family:Segoe UI,Arial;background:#0b1e4d;color:#fff;
+<title>Kii</title><body style="font-family:Segoe UI,Arial;background:#0b1e4d;color:#fff;
 display:flex;align-items:center;justify-content:center;height:100vh;margin:0">
 <div style="text-align:center"><div style="font-size:64px">${ok ? '✅' : '⚠️'}</div>
-<h2>${ok ? 'Đăng nhập Ki thành công' : 'Đăng nhập chưa thành công'}</h2>
-<p>Bạn có thể đóng trang này và quay lại Ki.</p></div></body></html>''';
+<h2>${ok ? 'Đăng nhập Kii thành công' : 'Đăng nhập chưa thành công'}</h2>
+<p>Bạn có thể đóng trang này và quay lại Kii.</p></div></body></html>''';
 }
 
 /// Gọi HTTP đơn giản bằng dart:io (không cần thêm thư viện).

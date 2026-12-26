@@ -26,7 +26,7 @@ Future<void> initWebViewEnvironment() async {
     final version = await WebViewEnvironment.getAvailableVersion();
     if (version == null) {
       kiWebViewError = 'Máy chưa có Microsoft Edge WebView2 Runtime. '
-          'Hãy cài lại Ki bằng bộ cài đầy đủ hoặc tải WebView2 Runtime từ trang của Microsoft.';
+          'Hãy cài lại Kii bằng bộ cài đầy đủ hoặc tải WebView2 Runtime từ trang của Microsoft.';
       return;
     }
     final sep = Platform.pathSeparator;
@@ -99,6 +99,9 @@ class SmokeTest {
   static String extResult = '';
   static String newsResult = '';
   static String addrResult = '';
+  static String storeResult = '';
+  static String adResult = '';
+  static String selResult = '';
 
   static Future<void> report(InAppWebViewController c, String title, String url) async {
     final f = _file;
@@ -138,7 +141,7 @@ class SmokeTest {
       ''');
       await Future<void>.delayed(const Duration(milliseconds: 800));
       pwAttack = '${await c.evaluateJavascript(source: 'window.__kiAttack')}';
-      // 2) Tự điền thật: form đăng nhập mới xuất hiện -> Ki phải điền đúng mật khẩu.
+      // 2) Tự điền thật: form đăng nhập mới xuất hiện -> Kii phải điền đúng mật khẩu.
       await c.evaluateJavascript(source: r'''(function(){
         var f = document.createElement('form');
         f.innerHTML = '<input id="fu" type="email"><input id="fp" type="password">';
@@ -178,6 +181,38 @@ class SmokeTest {
     } catch (e) {
       addrResult = 'error=$e';
     }
+    // Bôi đen chữ -> nút "Dịch / Hỏi AI" phải hiện.
+    try {
+      await c.evaluateJavascript(source: r'''(function(){
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+        var p = document.createElement('p'); p.id = 'kisel'; p.textContent = 'Kii thử chức năng bôi đen chữ';
+        document.body.appendChild(p);
+        var r = document.createRange(); r.selectNodeContents(p);
+        var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+        document.dispatchEvent(new MouseEvent('mouseup', {bubbles: true, button: 0}));
+      })();''');
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      selResult = '${await c.evaluateJavascript(source: "!!document.querySelector('[data-ki-sel-bubble]')")}';
+    } catch (e) {
+      selResult = 'error=$e';
+    }
+    // Chặn quảng cáo (uBlock Origin Lite, nếu đã cài): tải thử script quảng cáo của Google.
+    if (storeResult.isNotEmpty) {
+      try {
+        await c.evaluateJavascript(source: r'''
+          window.__kiAd = 'pending';
+          fetch('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js', {mode: 'no-cors', cache: 'no-store'})
+            .then(function(){ window.__kiAd = 'loaded'; }, function(){ window.__kiAd = 'blocked'; });
+        ''');
+        for (var i = 0; i < 20; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+          adResult = '${await c.evaluateJavascript(source: 'window.__kiAd')}';
+          if (adResult != 'pending') break;
+        }
+      } catch (e) {
+        adResult = 'error=$e';
+      }
+    }
     // Tiện ích thử (nếu có) đã chạy trên trang chưa?
     if (extResult.isNotEmpty) {
       try {
@@ -210,7 +245,7 @@ class SmokeTest {
     }
     try {
       File(f).writeAsStringSync(
-          '$title|$url|$page|pw=$pwCaptured|attack=$pwAttack|autofill=$pwAutofill|import=$importResult|spell=$spellResult|ext=$extResult|news=$newsResult|addr=$addrResult');
+          '$title|$url|$page|pw=$pwCaptured|attack=$pwAttack|autofill=$pwAutofill|import=$importResult|spell=$spellResult|ext=$extResult|news=$newsResult|addr=$addrResult|sel=$selResult|store=$storeResult|ad=$adResult');
     } catch (_) {}
   }
 }

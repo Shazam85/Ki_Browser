@@ -211,7 +211,7 @@ class _PasswordsScreenState extends State<PasswordsScreen> {
     if (go != true) return;
     try {
       final uri = await FilePicker.saveFile(
-        fileName: 'Ki Passwords.csv',
+        fileName: 'Kii Passwords.csv',
         bytes: Uint8List.fromList(utf8.encode('\uFEFF${kiVault.exportCsv()}')),
         mimeType: 'text/csv',
         dialogTitle: 'Lưu file mật khẩu',
@@ -289,7 +289,7 @@ class _PasswordsScreenState extends State<PasswordsScreen> {
               const Padding(
                 padding: EdgeInsets.all(24),
                 child: Text(
-                  'Chưa có mật khẩu nào. Khi bạn đăng nhập một trang web, Ki sẽ hỏi lưu.\n'
+                  'Chưa có mật khẩu nào. Khi bạn đăng nhập một trang web, Kii sẽ hỏi lưu.\n'
                   'Hoặc dùng ⋮ → "Nhập mật khẩu từ file CSV" để chuyển từ Chrome / Cốc Cốc / Edge.',
                   textAlign: TextAlign.center,
                 ),
@@ -342,7 +342,7 @@ class _Favicon extends StatelessWidget {
   }
 }
 
-/// Chọn file CSV mật khẩu (xuất từ Chrome, Edge, Cốc Cốc, Firefox...) và nhập vào Ki.
+/// Chọn file CSV mật khẩu (xuất từ Chrome, Edge, Cốc Cốc, Firefox...) và nhập vào Kii.
 /// Trả về số mật khẩu đã nhập, hoặc null nếu hủy / lỗi.
 Future<int?> importPasswordsCsv(BuildContext context) async {
   void toast(String m) =>

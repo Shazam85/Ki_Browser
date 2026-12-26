@@ -1,12 +1,12 @@
 # Tự động build Ki trên máy chủ của GitHub (miễn phí):
-#  - Windows: bộ cài Ki-Setup-x.y.z.exe (kèm WebView2 offline) + bản portable .zip
-#  - Android: Ki-demo.apk (cài thử offline) + .aab (nộp Google Play khi đã cấu hình khóa ký)
-# Chạy: tab "Actions" -> "Build Ki" -> "Run workflow". Tải kết quả ở mục "Artifacts".
+#  - Windows: bộ cài Kii-Setup-x.y.z.exe (kèm WebView2 offline) + bản portable .zip
+#  - Android: Kii-demo.apk (cài thử offline) + .aab (nộp Google Play khi đã cấu hình khóa ký)
+# Chạy: tab "Actions" -> "Build Kii" -> "Run workflow". Tải kết quả ở mục "Artifacts".
 # Phát hành (chọn 1 trong 2 cách, xem README mục "Phát hành bản mới"):
 #  - Trang Releases -> "Draft a new release" -> tag v1.1.0 (trùng version trong pubspec.yaml) -> Publish.
-#  - Actions -> Build Ki -> Run workflow -> tick "Phát hành bản này".
+#  - Actions -> Build Kii -> Run workflow -> tick "Phát hành bản này".
 # GitHub tự build rồi gắn bộ cài vào bản phát hành; Ki đã cài sẽ tự báo có bản mới.
-name: Build Ki
+name: Build Kii
 
 on:
   workflow_dispatch:
@@ -72,10 +72,13 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item assets/icon/app_icon.ico windows/runner/resources/app_icon.ico -Force
-          (Get-Content windows/runner/main.cpp -Raw) -replace 'L"ki_browser"', 'L"Ki"' | Set-Content windows/runner/main.cpp -NoNewline
-          (Get-Content windows/runner/Runner.rc -Raw) -replace 'ki_browser\.exe', 'Ki.exe' -replace '"ki_browser"', '"Ki"' | Set-Content windows/runner/Runner.rc -NoNewline
-          # Tên file chạy: Ki.exe
-          (Get-Content windows/CMakeLists.txt -Raw) -replace 'set\(BINARY_NAME "ki_browser"\)', 'set(BINARY_NAME "Ki")' | Set-Content windows/CMakeLists.txt -NoNewline
+          (Get-Content windows/runner/main.cpp -Raw) -replace 'L"ki_browser"', 'L"Kii"' | Set-Content windows/runner/main.cpp -NoNewline
+          # ProductName giữ "Ki": Windows dùng nó đặt tên thư mục dữ liệu (%APPDATA%\com.tenban\Ki) –
+          # đổi sẽ làm người dùng bản cũ mất Yêu thích, cài đặt. Tên hiển thị và file chạy là Kii.
+          (Get-Content windows/runner/Runner.rc -Raw) -replace 'ki_browser\.exe', 'Kii.exe' -replace '"ProductName", "ki_browser"', '"ProductName", "Ki"' -replace '"ki_browser"', '"Kii"' | Set-Content windows/runner/Runner.rc -NoNewline
+          Select-String -Path windows/runner/Runner.rc -Pattern 'ProductName|FileDescription|OriginalFilename'
+          # Tên file chạy: Kii.exe
+          (Get-Content windows/CMakeLists.txt -Raw) -replace 'set\(BINARY_NAME "ki_browser"\)', 'set(BINARY_NAME "Kii")' | Set-Content windows/CMakeLists.txt -NoNewline
           Select-String -Path windows/CMakeLists.txt -Pattern 'BINARY_NAME "'
 
       # Visual Studio 2026 (bản 18) chặn <experimental/coroutine> mà flutter_inappwebview_windows còn dùng.
@@ -137,13 +140,13 @@ jobs:
           MSIX_PUBLISHER_NAME: ${{ vars.MSIX_PUBLISHER_NAME }}
         run: |
           $real = [bool]$env:MSIX_IDENTITY_NAME
-          $id   = if ($real) { $env:MSIX_IDENTITY_NAME } else { 'KiBrowser.ThuNghiem' }
+          $id   = if ($real) { $env:MSIX_IDENTITY_NAME } else { 'KiiBrowser.ThuNghiem' }
           $pub  = if ($real) { $env:MSIX_PUBLISHER } else { 'CN=00000000-0000-0000-0000-000000000000' }
-          $name = if ($real) { $env:MSIX_PUBLISHER_NAME } else { 'Ki (thu nghiem)' }
-          $out  = if ($real) { "Ki-$env:KI_VERSION-MicrosoftStore" } else { "Ki-$env:KI_VERSION-MicrosoftStore-chi-de-kiem-tra" }
+          $name = if ($real) { $env:MSIX_PUBLISHER_NAME } else { 'Kii (thu nghiem)' }
+          $out  = if ($real) { "Kii-$env:KI_VERSION-MicrosoftStore" } else { "Kii-$env:KI_VERSION-MicrosoftStore-chi-de-kiem-tra" }
           New-Item -ItemType Directory -Force dist | Out-Null
           dart run msix:create --store --build-windows false --architecture x64 `
-            --display-name Ki --identity-name $id --publisher $pub --publisher-display-name $name `
+            --display-name Kii --identity-name $id --publisher $pub --publisher-display-name $name `
             --version "$env:KI_VERSION.0" --logo-path assets/icon/app_icon_1024.png `
             --capabilities "internetClient,privateNetworkClientServer" --languages "vi-vn,en-us" `
             --output-path dist --output-name $out
@@ -163,16 +166,16 @@ jobs:
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
-          & $iscc windows_installer/Ki.iss
+          & $iscc windows_installer/Kii.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Bản portable (giải nén là chạy)
         shell: pwsh
-        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath dist/Ki-Portable-Windows.zip
+        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath dist/Kii-Portable-Windows.zip
 
       - uses: actions/upload-artifact@v7
         with:
-          name: Ki-Windows
+          name: Kii-Windows
           path: dist/*
 
       # Cài bằng bộ cài thật rồi mở app: nếu Ki tắt ngay khi khởi động, bước này báo lỗi.
@@ -180,9 +183,9 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force smoke | Out-Null
-          $setup = Get-ChildItem dist/Ki-Setup-*.exe | Select-Object -First 1
+          $setup = Get-ChildItem dist/Kii-Setup-*.exe | Select-Object -First 1
           Start-Process $setup.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TASKS=desktopicon' -Wait
-          $exe = "$env:ProgramFiles\Ki\Ki.exe"
+          $exe = "$env:ProgramFiles\Kii\Kii.exe"
           if (-not (Test-Path $exe)) { "Bộ cài không tạo ra $exe" | Tee-Object smoke/result.txt; exit 1 }
           $start = Get-Date
           # Hồ sơ Cốc Cốc + Firefox giả để kiểm tra chức năng nhập dấu trang và lịch sử.
@@ -191,8 +194,10 @@ jobs:
           $env:KI_SMOKE_FILE = "$PWD\smoke\loaded.txt"
           # Tiện ích thử: đánh dấu trang example.com nếu tiện ích chạy được trong Ki.
           $env:KI_SMOKE_EXT = "$PWD\test\fixtures\ki_test_extension"
+          # Tải thật các tiện ích đề xuất từ Chrome Web Store (chỉ để kiểm tra, ghi kết quả vào log).
+          $env:KI_SMOKE_STORE = '1'
           $p = Start-Process $exe -ArgumentList 'https://example.com/' -PassThru
-          for ($i = 0; $i -lt 75 -and -not (Test-Path $env:KI_SMOKE_FILE); $i++) { Start-Sleep -Seconds 1 }
+          for ($i = 0; $i -lt 120 -and -not (Test-Path $env:KI_SMOKE_FILE); $i++) { Start-Sleep -Seconds 1 }
           Start-Sleep -Seconds 3
           $p.Refresh()
           try {
@@ -210,7 +215,7 @@ jobs:
           "loaded='$loaded'" | Tee-Object -Append smoke/result.txt
           $dataDir = Join-Path $env:LOCALAPPDATA 'Ki\WebView2'
           "webview2-data=$(Test-Path $dataDir) ($dataDir)" | Tee-Object -Append smoke/result.txt
-          "data-in-program-files=$(Test-Path "$env:ProgramFiles\Ki\Ki.exe.WebView2")" | Tee-Object -Append smoke/result.txt
+          "data-in-program-files=$(Test-Path "$env:ProgramFiles\Kii\Kii.exe.WebView2")" | Tee-Object -Append smoke/result.txt
           if ($running) { Stop-Process -Id $p.Id -Force }
           else { "exit code: $($p.ExitCode)" | Tee-Object -Append smoke/result.txt; Get-Content smoke/events.txt; exit 1 }
           if ($loaded -notmatch 'Example Domain') { "Ki mở được nhưng KHÔNG tải được trang web" | Tee-Object -Append smoke/result.txt; exit 1 }
@@ -220,6 +225,7 @@ jobs:
           if ($loaded -notmatch 'autofill=true') { "Tự điền mật khẩu KHÔNG điền được vào form đăng nhập thử" | Tee-Object -Append smoke/result.txt; exit 1 }
           if ($loaded -notmatch 'ext=added=Ki test extension,dom=ok') { "Tiện ích thử KHÔNG chạy được trong Ki" | Tee-Object -Append smoke/result.txt; exit 1 }
           if ($loaded -notmatch 'addr=menu=true,attack=blocked') { "Tự điền địa chỉ KHÔNG hoạt động đúng (menu / bảo mật)" | Tee-Object -Append smoke/result.txt; exit 1 }
+          if ($loaded -notmatch '\|sel=true') { "Nút Dịch / Hỏi AI khi bôi đen KHÔNG hiện" | Tee-Object -Append smoke/result.txt; exit 1 }
           if ($loaded -notmatch 'pw=true') { "Trình quản lý mật khẩu KHÔNG bắt được lần đăng nhập thử" | Tee-Object -Append smoke/result.txt; exit 1 }
 
       # Giống lúc Ki tự cập nhật: Ki đang mở -> chạy bộ cài im lặng -> Ki phải được đóng,
@@ -228,10 +234,10 @@ jobs:
         shell: pwsh
         timeout-minutes: 6
         run: |
-          $exe = "$env:ProgramFiles\Ki\Ki.exe"
+          $exe = "$env:ProgramFiles\Kii\Kii.exe"
           $p = Start-Process $exe -PassThru
           Start-Sleep -Seconds 12
-          $setup = Get-ChildItem dist/Ki-Setup-*.exe | Select-Object -First 1
+          $setup = Get-ChildItem dist/Kii-Setup-*.exe | Select-Object -First 1
           $sw = [Diagnostics.Stopwatch]::StartNew()
           # Chỉ chờ chính bộ cài (-Wait của PowerShell 7 chờ cả Ki được mở lại).
           $sp = Start-Process $setup.FullName -ArgumentList '/SILENT','/SUPPRESSMSGBOXES','/NORESTART','/CLOSEAPPLICATIONS','/KIUPDATE','/LOG=smoke\update.log' -PassThru
@@ -249,7 +255,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: Ki-Windows-kiem-tra
+          name: Kii-Windows-kiem-tra
           path: smoke/
 
   android:
@@ -361,17 +367,17 @@ jobs:
           retry flutter build appbundle --release "${common[@]}" --dart-define=KI_CHANNEL=store
           mkdir -p dist
           if [ "$KI_SIGNED" = "1" ]; then
-            cp build/app/outputs/flutter-apk/app-release.apk "dist/Ki-$KI_VERSION.apk"
-            cp build/app/outputs/bundle/release/app-release.aab "dist/Ki-$KI_VERSION-GooglePlay.aab"
+            cp build/app/outputs/flutter-apk/app-release.apk "dist/Kii-$KI_VERSION.apk"
+            cp build/app/outputs/bundle/release/app-release.aab "dist/Kii-$KI_VERSION-GooglePlay.aab"
           else
-            cp build/app/outputs/flutter-apk/app-release.apk "dist/Ki-demo-$KI_VERSION.apk"
+            cp build/app/outputs/flutter-apk/app-release.apk "dist/Kii-demo-$KI_VERSION.apk"
           fi
           rm -f android/app/upload.jks android/key.properties
           ls -la dist
 
       - uses: actions/upload-artifact@v7
         with:
-          name: Ki-Android
+          name: Kii-Android
           path: dist/*
 
   # Khi đẩy tag v1.2.3: tạo trang Releases kèm bộ cài Windows, bản portable và APK.
@@ -394,12 +400,12 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
         run: |
           mkdir -p files
-          find out/Ki-Windows out/Ki-Android -type f \( -name '*.exe' -o -name '*.zip' -o -name '*.apk' \) -exec cp {} files/ \;
+          find out/Kii-Windows out/Kii-Android -type f \( -name '*.exe' -o -name '*.zip' -o -name '*.apk' \) -exec cp {} files/ \;
           (cd files && sha256sum * > SHA256SUMS.txt)
           ls -la files
           cat > notes.md <<'MD'
           ## Tải về
-          - **Windows 10/11:** `Ki-Setup-*.exe` (cài đặt) hoặc `Ki-Portable-Windows.zip` (giải nén là chạy).
+          - **Windows 10/11:** `Kii-Setup-*.exe` (cài đặt) hoặc `Kii-Portable-Windows.zip` (giải nén là chạy).
           - **Android:** file `.apk` (cho phép "Cài ứng dụng không rõ nguồn gốc" khi được hỏi).
           - Kiểm tra file: so mã trong `SHA256SUMS.txt`.
 
@@ -414,5 +420,5 @@ jobs:
             gh release upload "$TAG" files/* --repo "$GITHUB_REPOSITORY" --clobber
           else
             gh release create "$TAG" files/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-              --title "Ki ${TAG#v}" --notes-file notes.md --generate-notes
+              --title "Kii ${TAG#v}" --notes-file notes.md --generate-notes
           fi

@@ -3,7 +3,7 @@
 ///
 /// - Nhận diện ô theo `autocomplete` chuẩn HTML, rồi theo tên/nhãn tiếng Việt và tiếng Anh.
 /// - Bấm vào ô địa chỉ -> menu chọn hồ sơ -> điền cả form.
-/// - Gửi form có thông tin liên hệ (không phải form đăng nhập) -> Ki hỏi lưu.
+/// - Gửi form có thông tin liên hệ (không phải form đăng nhập) -> Kii hỏi lưu.
 const kiAddressJs = r'''(function(){
   if (window.__kiAddr) return; window.__kiAddr = true;
   var KEY = '__KI_KEY__';
@@ -107,7 +107,7 @@ const kiAddressJs = r'''(function(){
       'overflow:hidden;text-overflow:ellipsis}button:hover{background:#fff3e0}.h{padding:4px 12px;color:#6b7280;' +
       'font-size:12px}hr{border:0;border-top:1px solid #e5e7eb;margin:4px 0}</style><div class="m"></div>';
     var box = root.querySelector('.m');
-    var h = document.createElement('div'); h.className = 'h'; h.textContent = 'Ki – điền thông tin đã lưu';
+    var h = document.createElement('div'); h.className = 'h'; h.textContent = 'Kii – điền thông tin đã lưu';
     box.appendChild(h);
     list.forEach(function(p){
       var b = document.createElement('button'); b.textContent = p.label;

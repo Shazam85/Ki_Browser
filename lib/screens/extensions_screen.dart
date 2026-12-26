@@ -55,7 +55,7 @@ class _ExtensionsScreenState extends State<ExtensionsScreen> {
           ? const Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
-                child: Text('Tiện ích Chrome/Edge hiện chỉ dùng được trên Ki cho Windows.',
+                child: Text('Tiện ích Chrome/Edge hiện chỉ dùng được trên Kii cho Windows.',
                     textAlign: TextAlign.center),
               ),
             )
@@ -67,7 +67,7 @@ class _ExtensionsScreenState extends State<ExtensionsScreen> {
                   child: Text(
                     'Cài tiện ích từ Chrome Web Store hoặc Microsoft Edge Add-ons: mở trang tiện ích, sao chép '
                     'địa chỉ rồi dán vào ô dưới. Phần lớn tiện ích chạy trên trang web (chặn quảng cáo, '
-                    'chế độ tối, dịch, Mailtrack trên Gmail…) dùng được. Ki chưa có nút tiện ích trên thanh '
+                    'chế độ tối, dịch, Mailtrack trên Gmail…) dùng được. Kii chưa có nút tiện ích trên thanh '
                     'công cụ: dùng nút "Mở" bên dưới để mở cửa sổ của tiện ích trong một tab.',
                     style: small,
                   ),
@@ -129,6 +129,23 @@ class _ExtensionsScreenState extends State<ExtensionsScreen> {
                           },
                   ),
                 ]),
+                const Divider(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                  child: Text('Đề xuất', style: Theme.of(context).textTheme.titleSmall),
+                ),
+                for (final r in kiRecommendedExtensions)
+                  ListTile(
+                    leading: const Icon(Icons.extension_outlined, color: KiColors.orange),
+                    title: Text(r.name),
+                    subtitle: Text(r.desc),
+                    trailing: kiExtensions.items.any((e) => e.name.toLowerCase().startsWith(r.name.toLowerCase()))
+                        ? const Icon(Icons.check_circle, color: Colors.green)
+                        : OutlinedButton(
+                            onPressed: _busy ? null : () => _run(() => kiExtensions.installFromStore(kiStoreLink(r.id))),
+                            child: const Text('Cài'),
+                          ),
+                  ),
                 const Divider(),
                 if (kiExtensions.items.isEmpty)
                   const Padding(

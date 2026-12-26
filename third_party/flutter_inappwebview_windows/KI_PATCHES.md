@@ -1,7 +1,7 @@
-# Thay đổi của Ki so với flutter_inappwebview_windows 0.6.0 (Apache-2.0)
+# Thay đổi của Kii so với flutter_inappwebview_windows 0.6.0 (Apache-2.0)
 
 Mã gốc: https://github.com/pichillilorenzo/flutter_inappwebview (tác giả Lorenzo Pichilli).
-Các chỗ sửa đều có ghi chú `[Ki]`:
+Các chỗ sửa đều có ghi chú `[Kii]`:
 
 1. `windows/webview_environment/webview_environment.cpp` – bật `AreBrowserExtensionsEnabled`
    cho môi trường WebView2 (cho phép tiện ích Chrome/Edge).

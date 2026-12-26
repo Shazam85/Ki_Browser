@@ -89,7 +89,7 @@ class _NewTabPageState extends State<NewTabPage> {
                 title: Text(switch (m) {
                   BackgroundMode.bing => 'Ảnh của ngày (Bing) – đổi mỗi tab mới',
                   BackgroundMode.custom => 'Ảnh của tôi (${s.customBackgrounds.length})',
-                  BackgroundMode.none => 'Không ảnh – màu Ki',
+                  BackgroundMode.none => 'Không ảnh – màu Kii',
                 }),
                 trailing: s.backgroundMode == m
                     ? const Icon(Icons.check_circle, color: KiColors.orange)
@@ -195,7 +195,7 @@ class _NewTabPageState extends State<NewTabPage> {
     final quote = _quotes[DateTime.now().day % _quotes.length];
 
     return Stack(fit: StackFit.expand, children: [
-      // Nền mặc định: màu Ki như hiện tại.
+      // Nền mặc định: màu Kii như hiện tại.
       DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(
@@ -232,7 +232,7 @@ class _NewTabPageState extends State<NewTabPage> {
             ShaderMask(
               shaderCallback: (r) => KiTheme.kiGradient.createShader(r),
               child: Text(
-                widget.incognito ? 'InPrivate' : 'Ki',
+                widget.incognito ? 'InPrivate' : 'Kii',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.displaySmall?.copyWith(
                     fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 1),
@@ -489,7 +489,7 @@ class _NewsCard extends StatelessWidget {
   }
 }
 
-/// Thẻ "Chuyển dữ liệu sang Ki" (giống lời mời nhập dữ liệu của Edge lần đầu chạy).
+/// Thẻ "Chuyển dữ liệu sang Kii" (giống lời mời nhập dữ liệu của Edge lần đầu chạy).
 class _ImportOffer extends StatelessWidget {
   const _ImportOffer({required this.state});
   final BrowserState state;
@@ -503,7 +503,7 @@ class _ImportOffer extends StatelessWidget {
         color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.92),
         child: ListTile(
           leading: const Icon(Icons.move_down, color: KiColors.orange),
-          title: const Text('Chuyển Yêu thích và mật khẩu sang Ki'),
+          title: const Text('Chuyển Yêu thích và mật khẩu sang Kii'),
           subtitle: Text('Tìm thấy: $names'),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
             FilledButton(

@@ -128,7 +128,7 @@ class _AccountPanelState extends State<AccountPanel> {
       builder: (d) => AlertDialog(
         title: const Text('Đăng xuất?'),
         content: const Text(
-            'Ki ngừng đồng bộ. Dữ liệu trên máy này và bản lưu trên Drive/OneDrive vẫn được giữ nguyên.'),
+            'Kii ngừng đồng bộ. Dữ liệu trên máy này và bản lưu trên Drive/OneDrive vẫn được giữ nguyên.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Hủy')),
           FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Đăng xuất')),
@@ -175,12 +175,12 @@ class _AccountPanelState extends State<AccountPanel> {
               Row(children: [
                 const AccountAvatar(radius: 22),
                 const SizedBox(width: 12),
-                Expanded(child: Text('Đăng nhập Ki', style: theme.textTheme.titleMedium)),
+                Expanded(child: Text('Đăng nhập Kii', style: theme.textTheme.titleMedium)),
               ]),
               const SizedBox(height: 10),
               Text(
                 'Đồng bộ Yêu thích, thanh Yêu thích, liên kết nhanh, Bộ sưu tập, thanh bên, '
-                'ảnh nền, cài đặt và mật khẩu (mã hóa đầu-cuối) giữa các máy. Dữ liệu được lưu trong thư mục riêng của Ki '
+                'ảnh nền, cài đặt và mật khẩu (mã hóa đầu-cuối) giữa các máy. Dữ liệu được lưu trong thư mục riêng của Kii '
                 'trên Google Drive hoặc OneDrive của chính bạn.',
                 style: theme.textTheme.bodySmall,
               ),
