@@ -15,6 +15,8 @@ Nguồn tham khảo tính năng mới của các trình duyệt: blog Cốc Cố
 | Thanh tab, ghim tab, kéo thả, mở lại tab đã đóng (Ctrl+Shift+T) | ✅ | ✅ | ✅ | ✅ | Đã build |
 | Tab dọc | ✅ | ✅ | ✅ (4/2026) | ✅ (5/2026) | Đã build |
 | Chia đôi màn hình | ✅ | ✅ | ✅ (2/2026) | – | Đã build |
+| **Nhóm tab**: tên, 8 màu, thu gọn/mở rộng, kéo vào/ra nhóm; nhớ khi mở lại Kii | ✅ (thanh ngang, tab dọc, lưới tab điện thoại) | ✅ | ✅ | – | ✅ kiểm thử đơn vị |
+| **Thanh địa chỉ ở cạnh dưới** (điện thoại, Cài đặt → Giao diện) | ✅ | ✅ (Android) | ✅ (Android) | ✅ | Đã build |
 | Tab ngủ (tiết kiệm RAM) | ✅ | ✅ | ✅ (Memory Saver) | – | Đã build |
 | InPrivate / ẩn danh | ✅ | ✅ | ✅ | ✅ | Đã build |
 | Tìm trong trang, in (Ctrl+P), chụp trang web (Ctrl+Shift+S) | ✅ | ✅ | ✅ | ✅ | Đã build |
@@ -30,6 +32,7 @@ Nguồn tham khảo tính năng mới của các trình duyệt: blog Cốc Cố
 | Đăng nhập Google / Microsoft, đồng bộ Yêu thích, cài đặt, tab, địa chỉ | ✅ (cần mã ứng dụng – `HUONG_DAN_DANG_NHAP.md`) | ✅ | ✅ | ✅ | Chưa (cần tài khoản thật) |
 | Trình quản lý mật khẩu: lưu, tự điền, kiểm tra rò rỉ | ✅ | ✅ | ✅ | ✅ | ✅ bắt + tự điền + chặn giả mạo |
 | Đồng bộ mật khẩu mã hóa đầu-cuối | ✅ | ✅ | ✅ (tùy chọn) | ✅ | Chưa (cần tài khoản thật) |
+| **Gửi tab tới thiết bị** của bạn (chuột phải tab / Menu → Gửi tab) | ✅ (máy nhận thấy ở lần đồng bộ tới, tối đa 10 phút) | ✅ | ✅ | – | ✅ kiểm thử đơn vị; chưa thử với tài khoản thật |
 | Tự điền địa chỉ / thông tin liên hệ | ✅ | ✅ | ✅ | ✅ | ✅ menu + chặn giả mạo |
 | Nhập Yêu thích, lịch sử từ Chrome, Edge, Cốc Cốc, Firefox, Brave, Opera, Vivaldi | ✅ | ✅ | ✅ | ✅ | ✅ hồ sơ thử Cốc Cốc + Firefox |
 | Nhập/xuất mật khẩu CSV | ✅ | ✅ | ✅ | ✅ | ✅ kiểm thử đơn vị |
@@ -51,11 +54,8 @@ Nguồn tham khảo tính năng mới của các trình duyệt: blog Cốc Cố
 
 | Tính năng | Có ở | Vì sao chưa làm |
 |---|---|---|
-| Tải video/nhạc từ YouTube, Facebook, TikTok ("Tải nhanh") | Cốc Cốc | Điều khoản YouTube cấm tải nội dung ngoài cách YouTube cho phép; có rủi ro bản quyền khi phát hành trên Store |
+| Tải video/nhạc từ YouTube, Facebook, TikTok ("Tải nhanh") | Cốc Cốc | **Bạn đã quyết định không làm** (26/12/2026): điều khoản YouTube cấm, rủi ro bị gỡ khỏi Store |
 | Bộ gõ tiếng Việt tích hợp (Telex/VNI trong trình duyệt) | Cốc Cốc (bản cũ) | Đa số người dùng đã có Unikey/EVKey/bàn phím điện thoại; hai bộ gõ chạy cùng lúc dễ gõ sai |
-| Gửi tab sang thiết bị khác | Chrome, Edge | Làm được dựa trên đồng bộ hiện có, cần bạn xác nhận |
-| Thanh địa chỉ ở cạnh dưới (điện thoại) | Cốc Cốc, Chrome Android | Làm được, cần bạn xác nhận |
-| Nhóm tab (tab groups) | Chrome, Edge | Làm được, cần bạn xác nhận |
 | Xem video nổi (Picture-in-Picture) từ menu | Edge, Opera | WebView2 chỉ cho bật khi người dùng bấm trong trang; lệnh từ menu bị từ chối |
 | VPN miễn phí | Opera | Cần máy chủ VPN riêng (chi phí vận hành) |
 | Đồng bộ tiện ích giữa các máy | Chrome, Edge | Có thể làm sau |

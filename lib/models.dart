@@ -22,6 +22,9 @@ class BrowserTab {
   /// Tab ghim (giống Edge/Chrome): luôn ở đầu, chỉ hiện biểu tượng, không có nút đóng.
   bool pinned = false;
 
+  /// Nhóm tab (giống Chrome/Edge): id của [TabGroup], null = không thuộc nhóm nào.
+  String? groupId;
+
   /// Tab ngủ (giống Sleeping tabs của Edge): WebView đã được giải phóng để tiết kiệm
   /// bộ nhớ; bấm vào tab thì tải lại trang [url].
   bool asleep = false;
@@ -30,6 +33,42 @@ class BrowserTab {
   String findStatus = '';
   InAppWebViewController? controller;
   FindInteractionController? find;
+}
+
+/// Nhóm tab: tên, màu, thu gọn. Các tab cùng nhóm luôn nằm liền nhau.
+class TabGroup {
+  TabGroup({required this.id, this.name = '', this.color = 1, this.collapsed = false});
+
+  final String id;
+  String name;
+  int color;
+  bool collapsed;
+
+  /// 8 màu giống Chrome: xám, xanh dương, đỏ, vàng, xanh lá, hồng, tím, xanh ngọc.
+  static const colors = [
+    0xFF5F6368, 0xFF1A73E8, 0xFFD93025, 0xFFF9AB00,
+    0xFF1E8E3E, 0xFFD01884, 0xFF9334E6, 0xFF007B83,
+  ];
+  static const colorNames = ['Xám', 'Xanh dương', 'Đỏ', 'Vàng', 'Xanh lá', 'Hồng', 'Tím', 'Xanh ngọc'];
+
+  int get argb => colors[color.clamp(0, colors.length - 1)];
+
+  Map<String, dynamic> toJson() => {'n': name, 'c': color, 'x': collapsed};
+  factory TabGroup.fromJson(String id, Map<String, dynamic> j) => TabGroup(
+        id: id,
+        name: j['n'] as String? ?? '',
+        color: (j['c'] as num?)?.toInt() ?? 1,
+        collapsed: j['x'] as bool? ?? false,
+      );
+}
+
+/// Tab do thiết bị khác gửi sang (tính năng "Gửi tab tới thiết bị").
+class ReceivedTab {
+  const ReceivedTab({required this.id, required this.url, required this.title, required this.from});
+  final String id;
+  final String url;
+  final String title;
+  final String from;
 }
 
 /// Dùng chung cho dấu trang, lịch sử và Bộ sưu tập.

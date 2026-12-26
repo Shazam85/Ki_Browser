@@ -39,6 +39,8 @@ Chưa làm A–C thì Kii vẫn chạy bình thường, nút đăng nhập ghi *
 | Cài đặt: công cụ tìm kiếm, giao diện sáng/tối, ngăn chặn theo dõi, tab ngủ, tab dọc, thanh bên, ảnh nền, tin tức | ✅ | ✅ |
 | Liên kết nhanh trang thẻ mới | ✅ | ✅ |
 | Tab đang mở trên máy khác (Thư viện → **Thiết bị khác**) | ✅ (cập nhật ~10 phút/lần) | ✅ |
+| **Gửi tab tới thiết bị**: chuột phải vào tab (điện thoại: nhấn giữ thẻ tab) → *Gửi tab tới thiết bị của bạn* | ✅ máy nhận hiện thanh "Tab từ …" ở lần đồng bộ tới (khi mở Kii, hoặc tối đa 10 phút) | ✅ |
+| Nhóm tab | ❌ chỉ lưu trên từng máy | ✅ (Chrome) |
 | Địa chỉ và thông tin tự điền | ✅ | ✅ |
 | Lịch sử | ✅ nếu bật "Đồng bộ cả lịch sử" (500 trang gần nhất) | ✅ |
 | Tiện ích (extension) | ❌ cài lại trên từng máy | ✅ |

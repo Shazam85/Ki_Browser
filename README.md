@@ -17,7 +17,8 @@ Chrome, Edge và Cốc Cốc, giao diện "khí năng lượng" cam–xanh với
 | **Kiểm tra chính tả tiếng Việt** khi gõ trên Windows (gạch đỏ, chuột phải để sửa) | Cốc Cốc |
 | **Tự cập nhật**: báo và cài bản mới từ GitHub Releases | Chrome / Edge |
 | **Tin tức trên trang thẻ mới** theo chuyên mục (VnExpress, Tuổi Trẻ, Thanh Niên, Google News) | Chrome / Edge |
-| **Tab dọc**, **chia đôi màn hình**, **tab ngủ**, ghim / kéo thả tab, mở lại tab đã đóng | Edge |
+| **Tab dọc**, **chia đôi màn hình**, **tab ngủ**, **nhóm tab**, ghim / kéo thả tab, mở lại tab đã đóng | Edge / Chrome |
+| **Gửi tab tới thiết bị** khác cùng tài khoản; **thanh địa chỉ ở cạnh dưới** trên điện thoại | Chrome / Cốc Cốc |
 | **Tự điền địa chỉ và thông tin** (họ tên, SĐT, email, địa chỉ VN) | Chrome / Edge |
 | **Hỏi AI về trang này** / tóm tắt video YouTube; bôi đen → **Dịch / Hỏi AI**; Alt + bấm ảnh → **dịch ảnh** (Google Lens) | Cốc Cốc / Edge / Chrome |
 | **Chặn quảng cáo gốc trên Windows** (trong lõi WebView2, kể cả mạng quảng cáo Việt Nam) + tiện ích đề xuất 1 chạm: Dark Reader, Mailtrack | Cốc Cốc / Brave / Edge |

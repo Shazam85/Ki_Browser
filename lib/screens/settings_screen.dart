@@ -169,6 +169,13 @@ class SettingsScreen extends StatelessWidget {
               value: state.verticalTabs,
               onChanged: state.setVerticalTabs,
             ),
+          if (isMobile)
+            SwitchListTile(
+              title: const Text('Thanh địa chỉ ở cạnh dưới'),
+              subtitle: const Text('Dễ bấm bằng một tay, giống Cốc Cốc / Chrome trên điện thoại'),
+              value: state.addressBarBottom,
+              onChanged: state.setAddressBarBottom,
+            ),
           SwitchListTile(
             title: const Text('Nút "Dịch / Hỏi AI" khi bôi đen chữ'),
             subtitle: Text(isMobile

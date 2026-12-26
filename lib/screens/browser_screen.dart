@@ -24,6 +24,7 @@ import '../theme.dart';
 import '../widgets/account_panel.dart';
 import '../widgets/ki_progress_bar.dart';
 import '../widgets/sidebar.dart';
+import '../widgets/tab_tools.dart';
 import 'library_screen.dart';
 import '../extensions/extensions.dart';
 import 'extensions_screen.dart';
@@ -668,8 +669,11 @@ class _BrowserScreenState extends State<BrowserScreen> {
           const PopupMenuItem(value: 'right', child: Text('Đóng các tab bên phải')),
         if (s.closedTabs.isNotEmpty)
           const PopupMenuItem(value: 'reopen', child: Text('Mở lại tab đã đóng   (Ctrl+Shift+T)')),
+        if (!t.pinned || canSendTab(s, t)) ...tabGroupMenuItems(s, t),
       ],
     );
+    if (!mounted) return;
+    if (handleTabGroupMenu(context, s, t, v)) return;
     switch (v) {
       case 'new':
         final nt = s.newTab(private: t.incognito);
@@ -804,6 +808,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
       _MenuItem(Icons.library_add_outlined, 'Thêm vào\nbộ sưu tập',
           onPage ? () => _addToCollection(t) : null),
       _MenuItem(Icons.auto_awesome, 'Hỏi AI\nvề trang này', onPage ? () => _askAi() : null),
+      if (s.remoteDevices.isNotEmpty)
+        _MenuItem(Icons.send_to_mobile_outlined, 'Gửi tab\ntới thiết bị',
+            canSendTab(s, t) ? () => showSendTabSheet(context, s, t) : null),
       _MenuItem(Icons.translate, 'Dịch trang\nsang tiếng Anh', () => _translatePage(t, 'en')),
       _MenuItem(Icons.g_translate, 'Dịch trang\nsang tiếng Việt',
           onPage ? () => _translatePage(t, 'vi') : null),
@@ -1200,13 +1207,31 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 ReorderableDragStartListener(
                   key: ValueKey('vtab-${list[i].id}'),
                   index: i,
-                  child: _verticalTile(list[i], list[i] == current, small, scheme),
+                  child: _groupedVerticalTile(list, i, current, small, scheme),
                 ),
             ],
           ),
         ),
       ]),
     );
+  }
+
+  Widget _groupedVerticalTile(List<BrowserTab> list, int i, BrowserTab current, bool small, ColorScheme scheme) {
+    final t = list[i];
+    final g = s.groups[t.groupId];
+    final tile = _verticalTile(t, t == current, small, scheme);
+    if (g == null) return tile;
+    final first = i == 0 || list[i - 1].groupId != g.id;
+    final header = first ? TabGroupChip(state: s, group: g, vertical: true, small: small) : null;
+    if (g.collapsed) return header ?? const SizedBox(height: 0);
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      if (header != null) header,
+      Container(
+        padding: const EdgeInsets.only(left: 3),
+        decoration: BoxDecoration(border: Border(left: BorderSide(color: Color(g.argb), width: 3))),
+        child: tile,
+      ),
+    ]);
   }
 
   Widget _verticalTile(BrowserTab t, bool selected, bool small, ColorScheme scheme) {
@@ -1354,13 +1379,19 @@ class _BrowserScreenState extends State<BrowserScreen> {
     final banner = _errorBanner();
     return Column(children: [
       if (banner != null) banner,
-      _mobileTopBar(tab, scheme),
+      // Thanh địa chỉ ở trên (mặc định) hoặc sát thanh điều hướng dưới (Cài đặt → Giao diện).
+      if (!s.addressBarBottom) _mobileTopBar(tab, scheme),
       _updateBar(scheme),
+      ReceivedTabsBar(state: s),
       if (_pendingSave?.tabId == tab.id) _saveBar(_pendingSave!, scheme),
       if (_pendingAddr?.tabId == tab.id) _addrBar(_pendingAddr!.fields, scheme),
-      if (tab.url != null && tab.progress < 1) KiProgressBar(progress: tab.progress),
+      if (!s.addressBarBottom && tab.url != null && tab.progress < 1) KiProgressBar(progress: tab.progress),
       if (_finding && tab.url != null) _findBar(tab),
       Expanded(key: const ValueKey('body'), child: _tabStack(tab)),
+      if (s.addressBarBottom) ...[
+        if (tab.url != null && tab.progress < 1) KiProgressBar(progress: tab.progress),
+        Material(color: scheme.surfaceContainer, child: _mobileTopBar(tab, scheme)),
+      ],
       _bottomBar(tab, scheme),
     ]);
   }
@@ -1379,6 +1410,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
       if (!s.verticalTabs) _tabStrip(tab, scheme),
       _desktopToolbar(tab, scheme),
       _updateBar(scheme),
+      ReceivedTabsBar(state: s),
       if (_pendingSave?.tabId == tab.id) _saveBar(_pendingSave!, scheme),
       if (_pendingAddr?.tabId == tab.id) _addrBar(_pendingAddr!.fields, scheme),
       if (s.showFavoritesBar && s.bookmarks.isNotEmpty && !tab.incognito) _favoritesBar(scheme),
@@ -1430,7 +1462,11 @@ class _BrowserScreenState extends State<BrowserScreen> {
         Expanded(
           child: LayoutBuilder(builder: (context, box) {
             final pinned = list.where((t) => t.pinned).length;
-            final w = ((box.maxWidth - 44 - pinned * 46) / math.max(1, list.length - pinned))
+            // Tab trong nhóm đã thu gọn không chiếm chỗ; mỗi nhãn nhóm chiếm ~90px.
+            final hidden = list.where((t) => s.groups[t.groupId]?.collapsed ?? false).length;
+            final labels = {for (final t in list) if (t.groupId != null) t.groupId}.length;
+            final w = ((box.maxWidth - 44 - pinned * 46 - labels * 90) /
+                    math.max(1, list.length - pinned - hidden))
                 .clamp(60.0, 240.0)
                 .toDouble();
             return Row(children: [
@@ -1447,7 +1483,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
                       ReorderableDragStartListener(
                         key: ValueKey('chip-${list[i].id}'),
                         index: i,
-                        child: _tabChip(list[i], list[i] == current, list[i].pinned ? 44 : w, scheme),
+                        child: _groupedChip(list, i, current, w, scheme),
                       ),
                   ],
                 ),
@@ -1463,6 +1499,26 @@ class _BrowserScreenState extends State<BrowserScreen> {
         ),
       ]),
     );
+  }
+
+  /// Tab trên thanh ngang kèm nhãn nhóm (ở tab đầu của nhóm) và gạch màu nhóm bên dưới.
+  Widget _groupedChip(List<BrowserTab> list, int i, BrowserTab current, double w, ColorScheme scheme) {
+    final t = list[i];
+    final g = s.groups[t.groupId];
+    final chip = _tabChip(t, t == current, t.pinned ? 44 : w, scheme);
+    if (g == null) return chip;
+    final first = i == 0 || list[i - 1].groupId != g.id;
+    if (g.collapsed) {
+      return first ? TabGroupChip(state: s, group: g) : const SizedBox(width: 0, height: 34);
+    }
+    final c = Color(g.argb);
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      if (first) TabGroupChip(state: s, group: g),
+      Column(mainAxisSize: MainAxisSize.min, children: [
+        Expanded(child: chip),
+        Container(width: w + 2, height: 3, color: c),
+      ]),
+    ]);
   }
 
   Widget _tabChip(BrowserTab t, bool selected, double width, ColorScheme scheme) {

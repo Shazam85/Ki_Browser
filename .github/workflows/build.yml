@@ -316,7 +316,7 @@ jobs:
       - run: flutter pub get
 
       - name: Kiểm thử trình nhập dữ liệu và chính tả tiếng Việt
-        run: flutter test test/importers_test.dart test/vi_spell_test.dart test/extensions_test.dart test/news_test.dart
+        run: flutter test test/importers_test.dart test/vi_spell_test.dart test/extensions_test.dart test/news_test.dart test/tab_groups_test.dart
 
       # Plugin cũ (vd flutter_inappwebview_android) còn dùng proguard-android.txt mà Android Gradle Plugin mới đã cấm.
       - name: Vá cấu hình ProGuard của các plugin cũ

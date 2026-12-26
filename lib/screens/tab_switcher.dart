@@ -4,6 +4,7 @@ import '../browser_state.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets/ki_mascot.dart';
+import '../widgets/tab_tools.dart';
 
 /// Lưới tab (Chrome) + chuyển đổi Tab / InPrivate (Edge).
 class TabSwitcher extends StatelessWidget {
@@ -55,6 +56,8 @@ class TabSwitcher extends StatelessWidget {
                   final t = list[i];
                   return _TabCard(
                     tab: t,
+                    group: state.groups[t.groupId],
+                    onLongPress: () => _tabActions(context, t),
                     selected: identical(t, state.current),
                     onTap: () {
                       state.selectTab(t);
@@ -82,15 +85,72 @@ class TabSwitcher extends StatelessWidget {
   }
 }
 
+extension on TabSwitcher {
+  /// Nhấn giữ thẻ tab: nhóm tab, gửi tab (điện thoại).
+  Future<void> _tabActions(BuildContext context, BrowserTab t) async {
+    final s = state;
+    final v = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(shrinkWrap: true, children: [
+          ListTile(title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+          ListTile(
+            leading: const Icon(Icons.add_box_outlined),
+            title: const Text('Thêm tab vào nhóm mới'),
+            onTap: () => Navigator.pop(ctx, 'grp_new'),
+          ),
+          for (final g in s.groups.values)
+            if (g.id != t.groupId && s.groupTabs(g.id).any((x) => x.incognito == t.incognito))
+              ListTile(
+                leading: CircleAvatar(radius: 8, backgroundColor: Color(g.argb)),
+                title: Text('Thêm vào nhóm "${g.name.isEmpty ? 'không tên' : g.name}"'),
+                onTap: () => Navigator.pop(ctx, 'grp:${g.id}'),
+              ),
+          if (t.groupId != null) ...[
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('Đổi tên / màu nhóm'),
+              onTap: () => Navigator.pop(ctx, 'grp_edit'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.remove_circle_outline),
+              title: const Text('Xóa khỏi nhóm'),
+              onTap: () => Navigator.pop(ctx, 'grp_out'),
+            ),
+          ],
+          if (canSendTab(s, t))
+            ListTile(
+              leading: const Icon(Icons.send_to_mobile_outlined),
+              title: const Text('Gửi tab tới thiết bị của bạn'),
+              onTap: () => Navigator.pop(ctx, 'send'),
+            ),
+        ]),
+      ),
+    );
+    if (!context.mounted) return;
+    if (v == 'grp_edit') {
+      final g = s.groups[t.groupId];
+      if (g != null) await showTabGroupEditor(context, s, g);
+      return;
+    }
+    handleTabGroupMenu(context, s, t, v);
+  }
+}
+
 class _TabCard extends StatelessWidget {
   const _TabCard({
     required this.tab,
+    required this.group,
+    required this.onLongPress,
     required this.selected,
     required this.onTap,
     required this.onClose,
   });
 
   final BrowserTab tab;
+  final TabGroup? group;
+  final VoidCallback onLongPress;
   final bool selected;
   final VoidCallback onTap;
   final VoidCallback onClose;
@@ -103,6 +163,7 @@ class _TabCard extends StatelessWidget {
       onDismissed: (_) => onClose(),
       child: GestureDetector(
         onTap: onTap,
+        onLongPress: onLongPress,
         child: Container(
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
@@ -112,6 +173,16 @@ class _TabCard extends StatelessWidget {
                 color: selected ? KiColors.orange : Colors.transparent, width: 3),
           ),
           child: Column(children: [
+            if (group != null)
+              Container(
+                width: double.infinity,
+                color: Color(group!.argb),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                child: Text(group!.name.isEmpty ? 'Nhóm' : group!.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+              ),
             Padding(
               padding: const EdgeInsets.only(left: 10),
               child: Row(children: [

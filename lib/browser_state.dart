@@ -76,6 +76,15 @@ class BrowserState extends ChangeNotifier {
   bool selectionTools = true;
   bool verticalTabsCollapsed = false;
 
+  /// Điện thoại: đặt thanh địa chỉ ở cạnh dưới để dùng một tay (giống Cốc Cốc / Chrome Android).
+  /// Chỉ lưu trên máy này (không đồng bộ).
+  bool addressBarBottom = false;
+  void setAddressBarBottom(bool v) {
+    addressBarBottom = v;
+    _prefs?.setBool('addr_bottom', v);
+    notifyListeners();
+  }
+
   /// Ứng dụng thanh bên bị ẩn (theo địa chỉ).
   final Set<String> hiddenSidebarApps = {};
 
@@ -136,6 +145,11 @@ class BrowserState extends ChangeNotifier {
     (privateMode ? _currentPrivate : _currentNormal)?.lastActive = DateTime.now();
     t.lastActive = DateTime.now();
     t.asleep = false;
+    final g = groups[t.groupId];
+    if (g != null && g.collapsed) {
+      g.collapsed = false;
+      _saveGroups();
+    }
     privateMode = t.incognito;
     if (t.incognito) {
       _currentPrivate = t;
@@ -174,6 +188,7 @@ class BrowserState extends ChangeNotifier {
     // đặt ngay sau tab gốc như Edge
     list.remove(nt);
     list.insert(list.indexOf(t) + 1, nt);
+    nt.groupId = t.groupId; // bản sao ở cùng nhóm, nhóm vẫn liền nhau
     saveTabs();
     notifyListeners();
   }
@@ -181,6 +196,7 @@ class BrowserState extends ChangeNotifier {
   void setPinned(BrowserTab t, bool pinned) {
     final list = t.incognito ? privateTabs : tabs;
     t.pinned = pinned;
+    if (pinned) t.groupId = null;
     list.remove(t);
     final firstUnpinned = list.indexWhere((x) => !x.pinned);
     // ghim: đặt cuối nhóm ghim; bỏ ghim: đặt đầu nhóm thường
@@ -198,8 +214,174 @@ class BrowserState extends ChangeNotifier {
     final pinnedCount = list.where((x) => x.pinned).length;
     dest = t.pinned ? dest.clamp(0, pinnedCount) : dest.clamp(pinnedCount, list.length);
     list.insert(dest, t);
+    // Nhóm tab: thả vào giữa hai tab cùng nhóm -> vào nhóm đó; thả ra ngoài nhóm -> rời nhóm.
+    if (!t.pinned) {
+      final left = dest > 0 ? list[dest - 1].groupId : null;
+      final right = dest + 1 < list.length ? list[dest + 1].groupId : null;
+      if (left != null && left == right) {
+        t.groupId = left;
+      } else if (t.groupId != left && t.groupId != right) {
+        t.groupId = null;
+      }
+    }
     saveTabs();
     notifyListeners();
+  }
+
+  // ----------------------------------------------------------- nhóm tab
+  final Map<String, TabGroup> groups = {};
+  int _nextGroup = 1;
+
+  List<BrowserTab> groupTabs(String id) => [for (final t in allTabs) if (t.groupId == id) t];
+
+  /// Tạo nhóm mới chứa [t] (giống "Thêm tab vào nhóm mới" của Chrome).
+  TabGroup newGroup(BrowserTab t, {String name = ''}) {
+    var id = 'g${_nextGroup++}';
+    while (groups.containsKey(id)) {
+      id = 'g${_nextGroup++}';
+    }
+    final g = TabGroup(id: id, name: name, color: (groups.length + 1) % TabGroup.colors.length);
+    groups[id] = g;
+    addToGroup(t, id);
+    return g;
+  }
+
+  /// Đưa [t] vào nhóm [id]: tab được chuyển ra ngay sau tab cuối của nhóm.
+  void addToGroup(BrowserTab t, String id) {
+    if (!groups.containsKey(id)) return;
+    final list = t.incognito ? privateTabs : tabs;
+    t.pinned = false;
+    t.groupId = null;
+    final old = list.indexOf(t);
+    list.remove(t);
+    final last = list.lastIndexWhere((x) => x.groupId == id);
+    final pinnedCount = list.where((x) => x.pinned).length;
+    // Nhóm đã có tab -> đặt cuối nhóm; nhóm mới -> giữ chỗ cũ (sau các tab ghim).
+    var at = last >= 0 ? last + 1 : (old < 0 ? list.length : old);
+    // Không chen vào giữa một nhóm khác.
+    if (last < 0 && at > 0 && at < list.length) {
+      final g = list[at - 1].groupId;
+      if (g != null && g == list[at].groupId) at = list.lastIndexWhere((x) => x.groupId == g) + 1;
+    }
+    list.insert(at.clamp(pinnedCount, list.length), t);
+    t.groupId = id;
+    saveTabs();
+    notifyListeners();
+  }
+
+  void removeFromGroup(BrowserTab t) {
+    final id = t.groupId;
+    if (id == null) return;
+    final list = t.incognito ? privateTabs : tabs;
+    t.groupId = null;
+    // đặt ngay sau nhóm để các tab trong nhóm vẫn liền nhau
+    list.remove(t);
+    final last = list.lastIndexWhere((x) => x.groupId == id);
+    list.insert(last >= 0 ? last + 1 : list.length, t);
+    saveTabs();
+    notifyListeners();
+  }
+
+  void updateGroup(TabGroup g, {String? name, int? color, bool? collapsed}) {
+    if (name != null) g.name = name.trim();
+    if (color != null) g.color = color;
+    if (collapsed != null) {
+      g.collapsed = collapsed;
+      // Thu gọn nhóm chứa tab đang xem -> chuyển sang tab gần nhất ngoài nhóm (giống Chrome).
+      final cur = privateMode ? _currentPrivate : _currentNormal;
+      if (collapsed && cur?.groupId == g.id) {
+        final list = activeTabs;
+        final i = list.indexOf(cur!);
+        BrowserTab? other;
+        for (var d = 1; d < list.length && other == null; d++) {
+          for (final k in [i + d, i - d]) {
+            if (k >= 0 && k < list.length && list[k].groupId != g.id) {
+              other = list[k];
+              break;
+            }
+          }
+        }
+        if (other != null) {
+          if (other.incognito) {
+            _currentPrivate = other;
+          } else {
+            _currentNormal = other;
+          }
+          other.asleep = false;
+        } else {
+          g.collapsed = false; // không còn tab nào khác để xem
+        }
+      }
+    }
+    _saveGroups();
+    notifyListeners();
+  }
+
+  /// Tách nhóm: giữ các tab, bỏ nhóm.
+  void ungroup(TabGroup g) {
+    for (final t in allTabs) {
+      if (t.groupId == g.id) t.groupId = null;
+    }
+    groups.remove(g.id);
+    saveTabs();
+    notifyListeners();
+  }
+
+  /// Đóng mọi tab trong nhóm.
+  void closeGroup(TabGroup g) {
+    for (final t in groupTabs(g.id)) {
+      closeTab(t);
+    }
+    groups.remove(g.id);
+    saveTabs();
+    notifyListeners();
+  }
+
+  /// Tab mới trong nhóm (đặt cuối nhóm).
+  BrowserTab newTabInGroup(TabGroup g) {
+    final members = groupTabs(g.id);
+    final nt = newTab(private: members.isNotEmpty && members.first.incognito);
+    g.collapsed = false;
+    addToGroup(nt, g.id);
+    return nt;
+  }
+
+  void _saveGroups() {
+    // Xóa nhóm không còn tab nào.
+    final used = {for (final t in allTabs) t.groupId};
+    groups.removeWhere((k, _) => !used.contains(k));
+    final normalIdx = <String, String>{
+      for (var i = 0; i < tabs.length; i++)
+        if (tabs[i].groupId != null) '$i': tabs[i].groupId!,
+    };
+    final normalGroups = normalIdx.values.toSet();
+    _prefs?.setString(
+        'tab_groups',
+        jsonEncode({
+          'g': {for (final e in groups.entries) if (normalGroups.contains(e.key)) e.key: e.value.toJson()},
+          'i': normalIdx,
+        }));
+  }
+
+  void _loadGroups(SharedPreferences p) {
+    try {
+      final j = jsonDecode(p.getString('tab_groups') ?? '{}') as Map<String, dynamic>;
+      (j['g'] as Map<String, dynamic>? ?? const {}).forEach((k, v) {
+        groups[k] = TabGroup.fromJson(k, v as Map<String, dynamic>);
+        final n = int.tryParse(k.substring(1)) ?? 0;
+        if (n >= _nextGroup) _nextGroup = n + 1;
+      });
+      (j['i'] as Map<String, dynamic>? ?? const {}).forEach((k, v) {
+        final i = int.tryParse(k) ?? -1;
+        if (i >= 0 && i < tabs.length && !tabs[i].pinned && groups.containsKey(v)) tabs[i].groupId = '$v';
+      });
+    } catch (_) {
+      groups.clear();
+    }
+    // Tab đang xem không được nằm trong nhóm đã thu gọn.
+    final g = groups[_currentNormal?.groupId];
+    if (g != null) g.collapsed = false;
+    _saveGroups();
   }
 
   void closeOtherTabs(BrowserTab keep) {
@@ -591,11 +773,90 @@ class BrowserState extends ChangeNotifier {
           if (t.url != null && t.url!.startsWith('http')) {'t': t.title, 'u': t.url!},
       ];
 
+  /// "Gửi tab tới thiết bị" (giống Chrome/Edge): tab gửi đi nằm trong mục 'sent' của file đồng bộ
+  /// cho đến khi máy nhận đọc được (hoặc quá 7 ngày).
+  final List<Map<String, dynamic>> _sent = [];
+
+  /// Tab máy khác gửi tới, chưa mở (hiện thanh thông báo).
+  final List<ReceivedTab> receivedTabs = [];
+  bool _sentChanged = false;
+
+  /// Có tab gửi đi / đã nhận cần ghi lại vào file đồng bộ?
+  bool get sentChanged => _sentChanged;
+
+  void sendTabToDevice(String deviceId, BrowserTab t) {
+    final u = t.url;
+    if (u == null || !u.startsWith('http')) return;
+    _sent.add({
+      'id': '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${t.id}',
+      'to': deviceId,
+      'from': deviceName,
+      'u': u,
+      't': t.title,
+      'd': DateTime.now().millisecondsSinceEpoch,
+    });
+    _sentChanged = true;
+    _dirty();
+  }
+
+  void dismissReceivedTab(ReceivedTab r) {
+    receivedTabs.remove(r);
+    notifyListeners();
+  }
+
+  void openReceivedTab(ReceivedTab r) {
+    receivedTabs.remove(r);
+    newTab(url: r.url);
+  }
+
+  void _readSent(Map<String, dynamic> remote) {
+    final cutoff = DateTime.now().subtract(const Duration(days: 7)).millisecondsSinceEpoch;
+    final seen = (_prefs?.getStringList('sent_seen') ?? const <String>[]).toSet();
+    final remoteList = remote['sent'];
+    final keep = <Map<String, dynamic>>[];
+    var got = false;
+    if (remoteList is List) {
+      for (final e in remoteList) {
+        if (e is! Map<String, dynamic>) continue;
+        final id = '${e['id']}';
+        if (((e['d'] as num?) ?? 0) < cutoff) {
+          _sentChanged = true; // quá hạn -> dọn
+          continue;
+        }
+        if (e['to'] == deviceId) {
+          _sentChanged = true; // đã nhận -> xóa khỏi file
+          final u = '${e['u']}';
+          if (!seen.contains(id) && u.startsWith('http')) {
+            seen.add(id);
+            receivedTabs.add(ReceivedTab(
+                id: id, url: u, title: '${e['t'] ?? u}', from: '${e['from'] ?? 'thiết bị khác'}'));
+            got = true;
+          }
+          continue;
+        }
+        keep.add(e);
+      }
+    }
+    // Gộp tab máy này vừa gửi (chưa có trên mây).
+    final ids = {for (final e in keep) e['id']};
+    for (final e in _sent) {
+      if (!ids.contains(e['id'])) keep.add(e);
+    }
+    _sent
+      ..clear()
+      ..addAll(keep);
+    if (got) {
+      final list = seen.toList();
+      _prefs?.setStringList('sent_seen', list.length > 200 ? list.sublist(list.length - 200) : list);
+    }
+  }
+
   /// Tab của máy này đã đổi so với lần đồng bộ trước?
   bool get tabsChangedSinceSync => jsonEncode(_openTabsForSync) != _lastTabsSent;
 
   /// Đọc danh sách thiết bị trong file đồng bộ (gọi mỗi lần đồng bộ).
   void readRemoteDevices(Map<String, dynamic> remote) {
+    _readSent(remote);
     final d = remote['devices'];
     remoteDevices.clear();
     if (d is Map) {
@@ -670,6 +931,7 @@ class BrowserState extends ChangeNotifier {
         },
         if (syncHistory) 'history': [for (final h in history.take(500)) h.toJson()],
         'addresses': kiAddressBook.toSyncJson(),
+        'sent': _markSent(),
         'devices': {
           ...remoteDevices,
           deviceId: {
@@ -679,6 +941,11 @@ class BrowserState extends ChangeNotifier {
           },
         },
       };
+
+  List<Map<String, dynamic>> _markSent() {
+    _sentChanged = false;
+    return [..._sent];
+  }
 
   List<Map<String, String>> _markTabsSent() {
     final t = _openTabsForSync;
@@ -809,6 +1076,7 @@ class BrowserState extends ChangeNotifier {
     verticalTabs = p.getBool('vtabs') ?? false;
     selectionTools = p.getBool('seltools') ?? true;
     verticalTabsCollapsed = p.getBool('vtabs_small') ?? false;
+    addressBarBottom = p.getBool('addr_bottom') ?? false;
     syncHistory = p.getBool('sync_history') ?? false;
     hiddenSidebarApps.addAll(p.getStringList('sidebar_hidden') ?? const <String>[]);
     backgroundMode = BackgroundMode.values.firstWhere(
@@ -852,6 +1120,7 @@ class BrowserState extends ChangeNotifier {
         if (k >= 0 && k < tabs.length) tabs[k].pinned = true;
       }
     } catch (_) {}
+    _loadGroups(p);
   }
 
   /// Bảo đảm luôn có ít nhất một tab (dùng khi đọc dữ liệu đã lưu bị lỗi).
@@ -863,6 +1132,7 @@ class BrowserState extends ChangeNotifier {
     _prefs?.setStringList('tabs', [for (final t in tabs) t.url ?? '']);
     _prefs?.setString('tabs_pinned_idx',
         jsonEncode([for (var i = 0; i < tabs.length; i++) if (tabs[i].pinned) i]));
+    _saveGroups();
   }
 
   List<SavedPage> _decodeList(String? raw) {
