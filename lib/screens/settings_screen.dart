@@ -240,7 +240,7 @@ class SettingsScreen extends StatelessWidget {
             title: const Text('Ngăn chặn theo dõi'),
             subtitle: Text(isMobile
                 ? 'Chặn quảng cáo và trình theo dõi đã biết (áp dụng cho tab mới)'
-                : 'Trên Windows: cài tiện ích uBlock Origin Lite để chặn quảng cáo – Menu → Tiện ích → Đề xuất'),
+                : 'Chặn quảng cáo và trình theo dõi đã biết, kể cả mạng quảng cáo Việt Nam (áp dụng ngay)'),
             value: state.trackingPrevention,
             onChanged: state.setTrackingPrevention,
           ),

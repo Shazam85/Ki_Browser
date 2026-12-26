@@ -39,8 +39,8 @@ Nguồn tham khảo tính năng mới của các trình duyệt: blog Cốc Cố
 | Tính năng | Kii | Edge | Chrome | Cốc Cốc | Kiểm tra tự động |
 |---|---|---|---|---|---|
 | Cài tiện ích từ Chrome Web Store / Edge Add-ons (Windows) | ✅ | ✅ | ✅ | ✅ | ✅ tiện ích thử chạy trên trang |
-| Tiện ích đề xuất 1 chạm: uBlock Origin Lite, Dark Reader, Mailtrack | ✅ | – | – | – | Ghi kết quả tải thật vào log |
-| Chặn quảng cáo | Android/iOS: có sẵn; Windows: qua uBlock Origin Lite | ✅ | ✅ (tiện ích) | ✅ | Ghi kết quả vào log |
+| Tiện ích đề xuất 1 chạm: Dark Reader, Mailtrack | ✅ | – | – | – | ✅ tải thật từ Chrome Web Store |
+| Chặn quảng cáo, trình theo dõi (kể cả mạng quảng cáo Việt Nam) | ✅ có sẵn (Windows: bộ chặn gốc trong WebView2) | ✅ | ✅ (tiện ích) | ✅ | ✅ script quảng cáo thử bị chặn |
 | **Hỏi AI về trang này** / tóm tắt video YouTube (Copilot, ChatGPT, Gemini, Claude) | ✅ chép nội dung + mở AI bên cạnh | ✅ Copilot | ✅ Gemini | ✅ Hỏi AI | Đã build |
 | Bôi đen → **Dịch** / **Hỏi AI** | ✅ | ✅ | ✅ | ✅ | ✅ nút hiện khi bôi đen |
 | **Dịch hình ảnh** (giữ Alt + bấm ảnh → Google Lens) | ✅ | ✅ | ✅ (Lens) | ✅ (6/2026) | Đã build |

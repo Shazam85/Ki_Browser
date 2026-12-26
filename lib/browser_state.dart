@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'adblock.dart';
 import 'autofill/address_book.dart';
+import 'platform/webview_env.dart' show kiWebViewEnvironment;
 import 'importers/browser_import.dart';
 import 'models.dart';
 
@@ -359,6 +361,7 @@ class BrowserState extends ChangeNotifier {
 
   void setTrackingPrevention(bool v) {
     trackingPrevention = v;
+    AdBlock.applyWindows(kiWebViewEnvironment, v);
     _prefs?.setBool('tracking', v);
     _dirty();
     notifyListeners();

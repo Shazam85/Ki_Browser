@@ -20,7 +20,7 @@ Chrome, Edge và Cốc Cốc, giao diện "khí năng lượng" cam–xanh với
 | **Tab dọc**, **chia đôi màn hình**, **tab ngủ**, ghim / kéo thả tab, mở lại tab đã đóng | Edge |
 | **Tự điền địa chỉ và thông tin** (họ tên, SĐT, email, địa chỉ VN) | Chrome / Edge |
 | **Hỏi AI về trang này** / tóm tắt video YouTube; bôi đen → **Dịch / Hỏi AI**; Alt + bấm ảnh → **dịch ảnh** (Google Lens) | Cốc Cốc / Edge / Chrome |
-| **Tiện ích đề xuất 1 chạm**: uBlock Origin Lite (chặn quảng cáo), Dark Reader, Mailtrack (Windows) | Cốc Cốc / Brave |
+| **Chặn quảng cáo gốc trên Windows** (trong lõi WebView2, kể cả mạng quảng cáo Việt Nam) + tiện ích đề xuất 1 chạm: Dark Reader, Mailtrack | Cốc Cốc / Brave / Edge |
 | **Tiện ích Chrome / Edge** (Windows): cài từ Chrome Web Store / Edge Add-ons, bật/tắt, gỡ – Menu → Tiện ích | Chrome / Edge |
 | **Microsoft Store**: gói MSIX tự đóng gói – xem `HUONG_DAN_MICROSOFT_STORE.md` | Edge |
 | Kiểm tra chính tả khi gõ (bộ kiểm tra của Windows / bàn phím điện thoại) | Cả hai |
@@ -28,7 +28,7 @@ Chrome, Edge và Cốc Cốc, giao diện "khí năng lượng" cam–xanh với
 | **Bộ sưu tập** (Collections) | Edge |
 | **Đọc to** (Text-to-Speech, tự nhận tiếng Việt) | Edge |
 | **Trình đọc chân thực** (cỡ chữ, nền sáng/sepia/tối) | Edge |
-| **Ngăn chặn theo dõi** (chặn quảng cáo/tracker có sẵn trên Android/iOS; Windows dùng uBlock Origin Lite) | Edge |
+| **Ngăn chặn theo dõi** (chặn quảng cáo/tracker trên Windows, Android, iOS) | Edge |
 | Yêu thích, Lịch sử, Tìm trong trang, Trang cho máy tính, Sao chép liên kết | Cả hai |
 | Chế độ sáng/tối, xóa dữ liệu duyệt web, cảnh báo trang lừa đảo (Safe Browsing) | Cả hai |
 | Mở `tel:`, `mailto:`, `zalo:`, `momo:`… bằng app tương ứng; tải tệp | Cả hai |

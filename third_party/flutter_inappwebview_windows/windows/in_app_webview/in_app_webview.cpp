@@ -1,3 +1,4 @@
+#include "../ki_adblock.h"
 #include <cstring>
 #include <filesystem>
 #include <nlohmann/json.hpp>
@@ -830,6 +831,20 @@ namespace flutter_inappwebview_plugin
         [this](
           ICoreWebView2* sender, ICoreWebView2WebResourceRequestedEventArgs* args)
         {
+          // [Kii] Chặn quảng cáo / trình theo dõi: trả 403 ngay, yêu cầu không được gửi đi.
+          if (kiAdBlockOn) {
+            wil::com_ptr<ICoreWebView2WebResourceRequest> kiRequest;
+            wil::unique_cotaskmem_string kiUri;
+            if (SUCCEEDED(args->get_Request(&kiRequest)) && SUCCEEDED(kiRequest->get_Uri(&kiUri)) &&
+              kiIsBlockedUrl(kiUri.get())) {
+              wil::com_ptr<ICoreWebView2WebResourceResponse> kiResponse;
+              if (webViewEnv && SUCCEEDED(webViewEnv->CreateWebResourceResponse(
+                nullptr, 403, L"Blocked by Kii", L"", &kiResponse))) {
+                args->put_Response(kiResponse.get());
+                return S_OK;
+              }
+            }
+          }
           wil::com_ptr<ICoreWebView2Deferral> deferral;
           wil::com_ptr<ICoreWebView2WebResourceRequest> webResourceRequest;
           if (channelDelegate && succeededOrLog(args->get_Request(&webResourceRequest)) && succeededOrLog(args->GetDeferral(&deferral))) {

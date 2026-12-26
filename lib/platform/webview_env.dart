@@ -196,13 +196,16 @@ class SmokeTest {
     } catch (e) {
       selResult = 'error=$e';
     }
-    // Chặn quảng cáo (uBlock Origin Lite, nếu đã cài): tải thử script quảng cáo của Google.
-    if (storeResult.isNotEmpty) {
+    // Chặn quảng cáo (bộ chặn gốc của Kii): tải thử script quảng cáo của Google -> phải bị chặn.
+    {
       try {
         await c.evaluateJavascript(source: r'''
           window.__kiAd = 'pending';
-          fetch('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js', {mode: 'no-cors', cache: 'no-store'})
-            .then(function(){ window.__kiAd = 'loaded'; }, function(){ window.__kiAd = 'blocked'; });
+          var sc = document.createElement('script');
+          sc.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?kii=' + Date.now();
+          sc.onload = function(){ window.__kiAd = 'loaded'; };
+          sc.onerror = function(){ window.__kiAd = 'blocked'; };
+          document.head.appendChild(sc);
         ''');
         for (var i = 0; i < 20; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 250));

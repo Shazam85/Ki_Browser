@@ -232,7 +232,6 @@ final kiExtensions = KiExtensions();
 
 /// Tiện ích đề xuất (cài một chạm từ Chrome Web Store).
 const kiRecommendedExtensions = [
-  (id: 'ddkjiahejlhfcafbddmgiahcphecmpfh', name: 'uBlock Origin Lite', desc: 'Chặn quảng cáo và trình theo dõi'),
   (id: 'eimadpbcbfnmbkopoojfekhnkhdbieeh', name: 'Dark Reader', desc: 'Chế độ tối cho mọi trang web'),
   (id: 'ndnaehgpjlnokgebbaldlmgkapkpjkkb', name: 'Mailtrack', desc: 'Biết khi nào email Gmail đã được mở'),
 ];

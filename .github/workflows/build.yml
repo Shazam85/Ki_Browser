@@ -32,6 +32,8 @@ concurrency:
 env:
   APP_ID: com.tenban.kibrowser   # <-- ĐỔI thành định danh của bạn (chỉ chữ thường, số, dấu chấm)
   KI_REPO: ${{ github.repository }}
+  # Ghim phiên bản Flutter để mọi bản build giống nhau (bản mới của Flutter đôi khi làm hỏng build).
+  FLUTTER_VERSION: 3.50.3
 
 jobs:
   windows:
@@ -57,7 +59,7 @@ jobs:
       - name: Cài Flutter (git clone, không cần unzip)
         shell: pwsh
         run: |
-          git clone https://github.com/flutter/flutter.git --branch stable --depth 1 C:\flutter
+          git clone https://github.com/flutter/flutter.git --branch $env:FLUTTER_VERSION --depth 1 C:\flutter
           "C:\flutter\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
       - name: Kiểm tra Flutter
@@ -226,6 +228,7 @@ jobs:
           if ($loaded -notmatch 'ext=added=Ki test extension,dom=ok') { "Tiện ích thử KHÔNG chạy được trong Ki" | Tee-Object -Append smoke/result.txt; exit 1 }
           if ($loaded -notmatch 'addr=menu=true,attack=blocked') { "Tự điền địa chỉ KHÔNG hoạt động đúng (menu / bảo mật)" | Tee-Object -Append smoke/result.txt; exit 1 }
           if ($loaded -notmatch '\|sel=true') { "Nút Dịch / Hỏi AI khi bôi đen KHÔNG hiện" | Tee-Object -Append smoke/result.txt; exit 1 }
+          if ($loaded -notmatch '\|ad=blocked') { "Bộ chặn quảng cáo KHÔNG chặn được script quảng cáo thử" | Tee-Object -Append smoke/result.txt; exit 1 }
           if ($loaded -notmatch 'pw=true') { "Trình quản lý mật khẩu KHÔNG bắt được lần đăng nhập thử" | Tee-Object -Append smoke/result.txt; exit 1 }
 
       # Giống lúc Ki tự cập nhật: Ki đang mở -> chạy bộ cài im lặng -> Ki phải được đóng,
@@ -246,9 +249,9 @@ jobs:
           "Cài đè xong sau $([int]$sw.Elapsed.TotalSeconds) giây"
           Start-Sleep -Seconds 8
           $old = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
-          $ki = Get-Process -Name Ki -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $p.Id }
+          $ki = Get-Process -Name Kii -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $p.Id }
           "ki-cu-da-dong=$(-not $old) ki-moi-dang-chay=$([bool]$ki)" | Tee-Object -Append smoke/result.txt
-          Get-Process -Name Ki -ErrorAction SilentlyContinue | Stop-Process -Force
+          Get-Process -Name Kii -ErrorAction SilentlyContinue | Stop-Process -Force
           if ($old) { "Bộ cài KHÔNG đóng được Ki đang chạy"; Get-Content smoke/update.log -Tail 40; exit 1 }
           if (-not $ki) { "Ki KHÔNG tự mở lại sau khi cập nhật"; exit 1 }
 
@@ -284,6 +287,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
       - name: Tạo thư mục nền tảng Android

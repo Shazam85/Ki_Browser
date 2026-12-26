@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'dart:io' show Platform;
 
 import 'autofill/address_book.dart';
+import 'adblock.dart';
 import 'browser_state.dart';
 import 'extensions/extensions.dart';
 import 'importers/browser_import.dart';
@@ -51,6 +52,8 @@ Future<void> main(List<String> args) async {
     }
   }
   await SpellSettings.load();
+  // Windows: bật bộ chặn quảng cáo gốc theo cài đặt "Ngăn chặn theo dõi" (mặc định bật).
+  await AdBlock.applyWindows(kiWebViewEnvironment, state.trackingPrevention);
   // Bước tự kiểm tra: tải các tiện ích đề xuất thật từ Chrome Web Store (mã đúng? WebView2 nạp được?).
   if (Platform.environment['KI_SMOKE_STORE'] != null) {
     final out = <String>[];

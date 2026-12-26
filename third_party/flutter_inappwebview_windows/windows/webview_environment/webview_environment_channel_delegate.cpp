@@ -6,6 +6,7 @@
 #include "webview_environment_channel_delegate.h"
 
 #include "webview_environment_manager.h"
+#include "../ki_adblock.h"
 
 #include <cstdio>
 #include <functional>
@@ -105,6 +106,19 @@ namespace flutter_inappwebview_plugin
         }
       }
       result->Success();
+    }
+    // [Kii] Bộ chặn quảng cáo gốc: {enabled: bool, hosts: [String]}.
+    else if (string_equals(methodName, "kiSetAdBlock")) {
+      auto& arguments = std::get<flutter::EncodableMap>(*method_call.arguments());
+      kiAdBlockOn = get_fl_map_value<bool>(arguments, "enabled");
+      kiAdBlockHosts.clear();
+      auto it = arguments.find(flutter::EncodableValue("hosts"));
+      if (it != arguments.end() && std::holds_alternative<flutter::EncodableList>(it->second)) {
+        for (const auto& h : std::get<flutter::EncodableList>(it->second)) {
+          if (std::holds_alternative<std::string>(h)) kiAdBlockHosts.insert(utf8_to_wide(std::get<std::string>(h)));
+        }
+      }
+      result->Success(flutter::EncodableValue(static_cast<int64_t>(kiAdBlockHosts.size())));
     }
     // [Ki] Quản lý tiện ích trình duyệt.
     else if (string_equals(methodName, "kiAddBrowserExtension")) {
