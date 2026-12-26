@@ -1,11 +1,11 @@
-# Tự động build Ki trên máy chủ của GitHub (miễn phí):
+# Tự động build Kii trên máy chủ của GitHub (miễn phí):
 #  - Windows: bộ cài Kii-Setup-x.y.z.exe (kèm WebView2 offline) + bản portable .zip
 #  - Android: Kii-demo.apk (cài thử offline) + .aab (nộp Google Play khi đã cấu hình khóa ký)
 # Chạy: tab "Actions" -> "Build Kii" -> "Run workflow". Tải kết quả ở mục "Artifacts".
 # Phát hành (chọn 1 trong 2 cách, xem README mục "Phát hành bản mới"):
 #  - Trang Releases -> "Draft a new release" -> tag v1.1.0 (trùng version trong pubspec.yaml) -> Publish.
 #  - Actions -> Build Kii -> Run workflow -> tick "Phát hành bản này".
-# GitHub tự build rồi gắn bộ cài vào bản phát hành; Ki đã cài sẽ tự báo có bản mới.
+# GitHub tự build rồi gắn bộ cài vào bản phát hành; Kii đã cài sẽ tự báo có bản mới.
 name: Build Kii
 
 on:
@@ -97,7 +97,7 @@ jobs:
         env:
           CL: /D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS
           # Mã ứng dụng đăng nhập Google/Microsoft (Settings → Secrets → Actions).
-          # Không có thì Ki vẫn build, chỉ báo "chưa cấu hình" ở phần đăng nhập.
+          # Không có thì Kii vẫn build, chỉ báo "chưa cấu hình" ở phần đăng nhập.
           KI_GOOGLE_CLIENT_ID: ${{ secrets.KI_GOOGLE_CLIENT_ID }}
           KI_GOOGLE_CLIENT_SECRET: ${{ secrets.KI_GOOGLE_CLIENT_SECRET }}
           KI_MS_CLIENT_ID: ${{ secrets.KI_MS_CLIENT_ID }}
@@ -180,8 +180,8 @@ jobs:
           name: Kii-Windows
           path: dist/*
 
-      # Cài bằng bộ cài thật rồi mở app: nếu Ki tắt ngay khi khởi động, bước này báo lỗi.
-      - name: Thử cài và mở Ki
+      # Cài bằng bộ cài thật rồi mở app: nếu Kii tắt ngay khi khởi động, bước này báo lỗi.
+      - name: Thử cài và mở Kii
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force smoke | Out-Null
@@ -192,9 +192,9 @@ jobs:
           $start = Get-Date
           # Hồ sơ Cốc Cốc + Firefox giả để kiểm tra chức năng nhập dấu trang và lịch sử.
           python tools/make_smoke_profiles.py
-          # Mở Ki với một trang web thật; Ki ghi "tiêu đề|địa chỉ" vào file này khi tải xong.
+          # Mở Kii với một trang web thật; Kii ghi "tiêu đề|địa chỉ" vào file này khi tải xong.
           $env:KI_SMOKE_FILE = "$PWD\smoke\loaded.txt"
-          # Tiện ích thử: đánh dấu trang example.com nếu tiện ích chạy được trong Ki.
+          # Tiện ích thử: đánh dấu trang example.com nếu tiện ích chạy được trong Kii.
           $env:KI_SMOKE_EXT = "$PWD\test\fixtures\ki_test_extension"
           # Tải thật các tiện ích đề xuất từ Chrome Web Store (chỉ để kiểm tra, ghi kết quả vào log).
           $env:KI_SMOKE_STORE = '1'
@@ -220,7 +220,7 @@ jobs:
           "data-in-program-files=$(Test-Path "$env:ProgramFiles\Kii\Kii.exe.WebView2")" | Tee-Object -Append smoke/result.txt
           if ($running) { Stop-Process -Id $p.Id -Force }
           else { "exit code: $($p.ExitCode)" | Tee-Object -Append smoke/result.txt; Get-Content smoke/events.txt; exit 1 }
-          if ($loaded -notmatch 'Example Domain') { "Ki mở được nhưng KHÔNG tải được trang web" | Tee-Object -Append smoke/result.txt; exit 1 }
+          if ($loaded -notmatch 'Example Domain') { "Kii mở được nhưng KHÔNG tải được trang web" | Tee-Object -Append smoke/result.txt; exit 1 }
           if ($loaded -notmatch 'import=profiles=([2-9]|\d\d+),items=([5-9]|\d\d+),history=([4-9]|\d\d+)') { "Trình nhập dữ liệu KHÔNG nhập đủ dấu trang/lịch sử từ Cốc Cốc + Firefox thử" | Tee-Object -Append smoke/result.txt; exit 1 }
           if ($loaded -notmatch 'spell=([2-9]|\d\d+)') { "Kiểm tra chính tả tiếng Việt KHÔNG gạch chân được chữ sai" | Tee-Object -Append smoke/result.txt; exit 1 }
           if ($loaded -notmatch 'attack=blocked') { "LỖI BẢO MẬT: cầu nối mật khẩu trả dữ liệu cho lời gọi không có khóa" | Tee-Object -Append smoke/result.txt; exit 1 }
@@ -231,9 +231,9 @@ jobs:
           if ($loaded -notmatch '\|ad=blocked') { "Bộ chặn quảng cáo KHÔNG chặn được script quảng cáo thử" | Tee-Object -Append smoke/result.txt; exit 1 }
           if ($loaded -notmatch 'pw=true') { "Trình quản lý mật khẩu KHÔNG bắt được lần đăng nhập thử" | Tee-Object -Append smoke/result.txt; exit 1 }
 
-      # Giống lúc Ki tự cập nhật: Ki đang mở -> chạy bộ cài im lặng -> Ki phải được đóng,
+      # Giống lúc Kii tự cập nhật: Kii đang mở -> chạy bộ cài im lặng -> Kii phải được đóng,
       # cài đè, rồi tự mở lại.
-      - name: Thử cập nhật đè khi Ki đang mở
+      - name: Thử cập nhật đè khi Kii đang mở
         shell: pwsh
         timeout-minutes: 6
         run: |
@@ -242,7 +242,7 @@ jobs:
           Start-Sleep -Seconds 12
           $setup = Get-ChildItem dist/Kii-Setup-*.exe | Select-Object -First 1
           $sw = [Diagnostics.Stopwatch]::StartNew()
-          # Chỉ chờ chính bộ cài (-Wait của PowerShell 7 chờ cả Ki được mở lại).
+          # Chỉ chờ chính bộ cài (-Wait của PowerShell 7 chờ cả Kii được mở lại).
           $sp = Start-Process $setup.FullName -ArgumentList '/SILENT','/SUPPRESSMSGBOXES','/NORESTART','/CLOSEAPPLICATIONS','/KIUPDATE','/LOG=smoke\update.log' -PassThru
           if (-not $sp.WaitForExit(240000)) { "Bộ cài chạy quá 4 phút"; Get-Content smoke/update.log -Tail 40; exit 1 }
           "Mã thoát bộ cài: $($sp.ExitCode)"
@@ -252,8 +252,8 @@ jobs:
           $ki = Get-Process -Name Kii -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $p.Id }
           "ki-cu-da-dong=$(-not $old) ki-moi-dang-chay=$([bool]$ki)" | Tee-Object -Append smoke/result.txt
           Get-Process -Name Kii -ErrorAction SilentlyContinue | Stop-Process -Force
-          if ($old) { "Bộ cài KHÔNG đóng được Ki đang chạy"; Get-Content smoke/update.log -Tail 40; exit 1 }
-          if (-not $ki) { "Ki KHÔNG tự mở lại sau khi cập nhật"; exit 1 }
+          if ($old) { "Bộ cài KHÔNG đóng được Kii đang chạy"; Get-Content smoke/update.log -Tail 40; exit 1 }
+          if (-not $ki) { "Kii KHÔNG tự mở lại sau khi cập nhật"; exit 1 }
 
       - uses: actions/upload-artifact@v7
         if: always()

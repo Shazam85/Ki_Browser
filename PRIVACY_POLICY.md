@@ -1,6 +1,6 @@
 # Chính sách quyền riêng tư – Kii
 
-Cập nhật: 17/12/2026 · Áp dụng cho Kii trên Windows, Android và iOS.
+Cập nhật: 26/12/2026 · Áp dụng cho Kii trên Windows, Android và iOS.
 
 Kii ("ứng dụng") do **[Họ tên / tên đơn vị của bạn]** phát triển. Kii **không có máy chủ riêng**:
 nhà phát triển không nhận, không lưu và không bán bất kỳ dữ liệu nào của bạn.
@@ -39,6 +39,9 @@ không dùng cho quảng cáo, không chuyển cho bên thứ ba, và không ai 
 | Bing (ảnh nền trang thẻ mới) | Mỗi ngày 1 lần nếu dùng ảnh Bing | Không có dữ liệu cá nhân |
 | Google (biểu tượng trang `s2/favicons`) | Hiện liên kết nhanh, tab, Yêu thích | Tên miền của trang |
 | Báo VnExpress, Tuổi Trẻ, Thanh Niên, Google News (tin tức trang thẻ mới) | Khi hiện bảng tin | Không có dữ liệu cá nhân |
+| Google Dịch, Google Lens | Chỉ khi bạn bấm **Dịch** (đoạn bôi đen / cả trang) hoặc giữ Alt + bấm ảnh | Đoạn chữ / địa chỉ trang / địa chỉ ảnh bạn chọn |
+| Trợ lý AI (Copilot, ChatGPT, Gemini, Claude) | Chỉ khi bạn chọn **Hỏi AI** | Kii chỉ chép câu hỏi + nội dung trang vào bộ nhớ tạm và mở trang AI; nội dung chỉ được gửi khi **bạn tự dán và gửi** |
+| Chrome Web Store / Edge Add-ons | Khi bạn cài tiện ích | Mã tiện ích |
 | GitHub (kiểm tra bản mới) | Mỗi ngày 1 lần, chỉ bản tải từ GitHub | Không có dữ liệu cá nhân |
 | Have I Been Pwned | Chỉ khi bạn bấm "Kiểm tra mật khẩu" | 5 ký tự đầu của mã băm SHA-1; mật khẩu không rời máy |
 
