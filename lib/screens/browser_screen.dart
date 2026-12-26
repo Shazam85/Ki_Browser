@@ -250,22 +250,15 @@ class _BrowserScreenState extends State<BrowserScreen> {
     final youtube = RegExp(r'^https://(www\.|m\.)?(youtube\.com/watch|youtu\.be/)').hasMatch(url);
     String prompt;
     if (selection != null) {
-      prompt = 'Giải thích và tóm tắt bằng tiếng Việt đoạn sau (trích từ $url):
-
-$selection';
+      prompt = 'Giải thích và tóm tắt bằng tiếng Việt đoạn sau (trích từ $url):\n\n$selection';
     } else if (youtube) {
       prompt = 'Tóm tắt bằng tiếng Việt các ý chính của video YouTube này: $url';
     } else {
       final a = await _extractArticle(t);
       var body = a?.text.trim() ?? '';
       if (body.length > 12000) body = '${body.substring(0, 12000)}…';
-      prompt = 'Tóm tắt bằng tiếng Việt các ý chính của trang web sau, rồi chờ câu hỏi tiếp theo của tôi.
-'
-          'Tiêu đề: ${a?.title ?? t.title}
-Địa chỉ: $url
-
-Nội dung:
-$body';
+      prompt = 'Tóm tắt bằng tiếng Việt các ý chính của trang web sau, rồi chờ câu hỏi tiếp theo của tôi.\n'
+          'Tiêu đề: ${a?.title ?? t.title}\nĐịa chỉ: $url\n\nNội dung:\n$body';
     }
     await Clipboard.setData(ClipboardData(text: prompt));
     _openBeside(ai.$2);

@@ -1,12 +1,12 @@
 # Kii 🔥 – trình duyệt mã nguồn mở phong cách anime võ thuật
 
-Trình duyệt di động (Android + iOS) viết bằng **Flutter**, gộp các tính năng quen thuộc của
-Chrome và Edge, giao diện "khí năng lượng" cam–xanh với linh vật gốc **Kai**.
+Trình duyệt cho **Windows, Android và iOS** viết bằng **Flutter**, gộp các tính năng quen thuộc của
+Chrome, Edge và Cốc Cốc, giao diện "khí năng lượng" cam–xanh với linh vật gốc **Kai**.
 
 | Tính năng | Lấy cảm hứng từ |
 |---|---|
 | Thanh địa chỉ kiêm ô tìm kiếm (Google / Bing / DuckDuckGo / Cốc Cốc) | Chrome |
-| Lưới tab có ảnh xem trước, vuốt để đóng, khôi phục tab khi mở lại | Chrome |
+| Lưới tab có ảnh xem trước (điện thoại), vuốt để đóng, khôi phục tab khi mở lại | Chrome |
 | Trang thẻ mới: ảnh nền Bing đổi mỗi tab, ảnh nền riêng, liên kết nhanh thêm/xóa được | Edge |
 | Thanh tab ngang, thanh Yêu thích, phím tắt Ctrl+T/W/L/F/D/H, Ctrl+Tab, F5 (máy tính) | Chrome / Edge |
 | **Thanh bên**: Google Dịch Việt→Anh, Copilot, Claude, Gmail, Mailtrack, Messenger, Zalo | Cốc Cốc / Edge |
@@ -19,6 +19,8 @@ Chrome và Edge, giao diện "khí năng lượng" cam–xanh với linh vật g
 | **Tin tức trên trang thẻ mới** theo chuyên mục (VnExpress, Tuổi Trẻ, Thanh Niên, Google News) | Chrome / Edge |
 | **Tab dọc**, **chia đôi màn hình**, **tab ngủ**, ghim / kéo thả tab, mở lại tab đã đóng | Edge |
 | **Tự điền địa chỉ và thông tin** (họ tên, SĐT, email, địa chỉ VN) | Chrome / Edge |
+| **Hỏi AI về trang này** / tóm tắt video YouTube; bôi đen → **Dịch / Hỏi AI**; Alt + bấm ảnh → **dịch ảnh** (Google Lens) | Cốc Cốc / Edge / Chrome |
+| **Tiện ích đề xuất 1 chạm**: uBlock Origin Lite (chặn quảng cáo), Dark Reader, Mailtrack (Windows) | Cốc Cốc / Brave |
 | **Tiện ích Chrome / Edge** (Windows): cài từ Chrome Web Store / Edge Add-ons, bật/tắt, gỡ – Menu → Tiện ích | Chrome / Edge |
 | **Microsoft Store**: gói MSIX tự đóng gói – xem `HUONG_DAN_MICROSOFT_STORE.md` | Edge |
 | Kiểm tra chính tả khi gõ (bộ kiểm tra của Windows / bàn phím điện thoại) | Cả hai |
@@ -26,14 +28,16 @@ Chrome và Edge, giao diện "khí năng lượng" cam–xanh với linh vật g
 | **Bộ sưu tập** (Collections) | Edge |
 | **Đọc to** (Text-to-Speech, tự nhận tiếng Việt) | Edge |
 | **Trình đọc chân thực** (cỡ chữ, nền sáng/sepia/tối) | Edge |
-| **Ngăn chặn theo dõi** (chặn quảng cáo/tracker) | Edge |
+| **Ngăn chặn theo dõi** (chặn quảng cáo/tracker có sẵn trên Android/iOS; Windows dùng uBlock Origin Lite) | Edge |
 | Yêu thích, Lịch sử, Tìm trong trang, Trang cho máy tính, Sao chép liên kết | Cả hai |
 | Chế độ sáng/tối, xóa dữ liệu duyệt web, cảnh báo trang lừa đảo (Safe Browsing) | Cả hai |
 | Mở `tel:`, `mailto:`, `zalo:`, `momo:`… bằng app tương ứng; tải tệp | Cả hai |
 
-> Vì sao không phải "Chromium nguyên bản"? Trên iOS, Apple **bắt buộc** mọi trình duyệt dùng
-> WebKit (Chrome, Edge trên iPhone cũng vậy). Dùng `flutter_inappwebview` giúp một mã nguồn
-> chạy được cả hai nền tảng: WebKit trên iOS, Android System WebView (Chromium) trên Android.
+> Lõi hiển thị web: Windows dùng **Microsoft Edge WebView2** (Chromium của Edge), Android dùng Android System
+> WebView (Chromium), iOS dùng WebKit (Apple **bắt buộc** mọi trình duyệt trên iPhone dùng WebKit, kể cả Chrome
+> và Edge). Thư viện `flutter_inappwebview` giúp một mã nguồn chạy được cả ba nền tảng.
+
+Bảng so sánh đầy đủ với Edge, Chrome, Cốc Cốc và các tính năng chưa làm: **`TINH_NANG.md`**.
 
 ## Cấu trúc
 
@@ -94,10 +98,8 @@ gói `flutter_launcher_icons` để sinh icon cho cả hai nền tảng.
 
 ## Mở rộng gợi ý
 - Kii Pro (mua trong ứng dụng): thêm linh vật/skin, bộ chặn quảng cáo EasyList đầy đủ – dùng gói `in_app_purchase`.
-- Đăng nhập Microsoft / Google để đồng bộ dấu trang, cài đặt, mật khẩu: cần tự đăng ký
-  ứng dụng OAuth (Google Cloud Console, Microsoft Entra) và nơi lưu (Google Drive appData /
-  OneDrive) – mật khẩu phải được mã hóa trước khi đồng bộ.
-- Gợi ý tìm kiếm khi gõ, trình quản lý tải xuống riêng (`flutter_downloader`).
+- Gợi ý tìm kiếm khi gõ, trình quản lý tải xuống riêng.
+- Các tính năng đang chờ quyết định: xem cuối `TINH_NANG.md`.
 
 ## Tiện ích (Windows)
 
@@ -108,9 +110,11 @@ trang Tiện ích. Một số tiện ích dùng API mà WebView2 chưa hỗ tr�
 Kii dùng bản vá của plugin WebView2 ở `third_party/flutter_inappwebview_windows` (xem `KI_PATCHES.md`).
 
 ## Giấy phép
-Mã nguồn của bạn: chọn MIT/Apache-2.0 tùy ý. Các thư viện dùng: flutter_inappwebview (Apache-2.0),
-shared_preferences, url_launcher (BSD-3), flutter_tts (MIT) – đều cho phép dùng thương mại;
-màn hình "Về Kii" đã hiển thị danh sách giấy phép theo yêu cầu.
+Mã nguồn của bạn: chọn MIT/Apache-2.0 tùy ý. Thư viện dùng (đều cho phép dùng thương mại):
+flutter_inappwebview và bản vá trong `third_party/` (Apache-2.0 – giữ file LICENSE và `KI_PATCHES.md`),
+cryptography (Apache-2.0), shared_preferences, url_launcher, crypto, flutter_secure_storage, local_auth
+(BSD-3), flutter_tts, file_picker, sqlite3, archive, flutter_web_auth_2, msix (MIT).
+Màn hình **Cài đặt → Về Kii & giấy phép mã nguồn mở** liệt kê đầy đủ giấy phép theo yêu cầu.
 
 Xem **HUONG_DAN_PHAT_HANH.md** để đưa app lên App Store / Google Play và nhận tiền.
 
