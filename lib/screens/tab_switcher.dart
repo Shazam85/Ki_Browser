@@ -57,7 +57,7 @@ class TabSwitcher extends StatelessWidget {
                   return _TabCard(
                     tab: t,
                     group: state.groups[t.groupId],
-                    onLongPress: () => _tabActions(context, t),
+                    onLongPress: () => _tabActions(context, state, t),
                     selected: identical(t, state.current),
                     onTap: () {
                       state.selectTab(t);
@@ -85,57 +85,54 @@ class TabSwitcher extends StatelessWidget {
   }
 }
 
-extension on TabSwitcher {
-  /// Nhấn giữ thẻ tab: nhóm tab, gửi tab (điện thoại).
-  Future<void> _tabActions(BuildContext context, BrowserTab t) async {
-    final s = state;
-    final v = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: ListView(shrinkWrap: true, children: [
-          ListTile(title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+/// Nhấn giữ thẻ tab: nhóm tab, gửi tab (điện thoại).
+Future<void> _tabActions(BuildContext context, BrowserState s, BrowserTab t) async {
+  final v = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: ListView(shrinkWrap: true, children: [
+        ListTile(title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+        ListTile(
+          leading: const Icon(Icons.add_box_outlined),
+          title: const Text('Thêm tab vào nhóm mới'),
+          onTap: () => Navigator.pop(ctx, 'grp_new'),
+        ),
+        for (final g in s.groups.values)
+          if (g.id != t.groupId && s.groupTabs(g.id).any((x) => x.incognito == t.incognito))
+            ListTile(
+              leading: CircleAvatar(radius: 8, backgroundColor: Color(g.argb)),
+              title: Text('Thêm vào nhóm "${g.name.isEmpty ? 'không tên' : g.name}"'),
+              onTap: () => Navigator.pop(ctx, 'grp:${g.id}'),
+            ),
+        if (t.groupId != null) ...[
           ListTile(
-            leading: const Icon(Icons.add_box_outlined),
-            title: const Text('Thêm tab vào nhóm mới'),
-            onTap: () => Navigator.pop(ctx, 'grp_new'),
+            leading: const Icon(Icons.edit_outlined),
+            title: const Text('Đổi tên / màu nhóm'),
+            onTap: () => Navigator.pop(ctx, 'grp_edit'),
           ),
-          for (final g in s.groups.values)
-            if (g.id != t.groupId && s.groupTabs(g.id).any((x) => x.incognito == t.incognito))
-              ListTile(
-                leading: CircleAvatar(radius: 8, backgroundColor: Color(g.argb)),
-                title: Text('Thêm vào nhóm "${g.name.isEmpty ? 'không tên' : g.name}"'),
-                onTap: () => Navigator.pop(ctx, 'grp:${g.id}'),
-              ),
-          if (t.groupId != null) ...[
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: const Text('Đổi tên / màu nhóm'),
-              onTap: () => Navigator.pop(ctx, 'grp_edit'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.remove_circle_outline),
-              title: const Text('Xóa khỏi nhóm'),
-              onTap: () => Navigator.pop(ctx, 'grp_out'),
-            ),
-          ],
-          if (canSendTab(s, t))
-            ListTile(
-              leading: const Icon(Icons.send_to_mobile_outlined),
-              title: const Text('Gửi tab tới thiết bị của bạn'),
-              onTap: () => Navigator.pop(ctx, 'send'),
-            ),
-        ]),
-      ),
-    );
-    if (!context.mounted) return;
-    if (v == 'grp_edit') {
-      final g = s.groups[t.groupId];
-      if (g != null) await showTabGroupEditor(context, s, g);
-      return;
-    }
-    handleTabGroupMenu(context, s, t, v);
+          ListTile(
+            leading: const Icon(Icons.remove_circle_outline),
+            title: const Text('Xóa khỏi nhóm'),
+            onTap: () => Navigator.pop(ctx, 'grp_out'),
+          ),
+        ],
+        if (canSendTab(s, t))
+          ListTile(
+            leading: const Icon(Icons.send_to_mobile_outlined),
+            title: const Text('Gửi tab tới thiết bị của bạn'),
+            onTap: () => Navigator.pop(ctx, 'send'),
+          ),
+      ]),
+    ),
+  );
+  if (!context.mounted) return;
+  if (v == 'grp_edit') {
+    final g = s.groups[t.groupId];
+    if (g != null) await showTabGroupEditor(context, s, g);
+    return;
   }
+  handleTabGroupMenu(context, s, t, v);
 }
 
 class _TabCard extends StatelessWidget {

@@ -229,6 +229,7 @@ class SyncService extends ChangeNotifier {
         seen = DateTime.now().toUtc().toIso8601String();
         data['updatedAt'] = seen;
         await store.write(jsonEncode(data));
+        state.markSyncPushed();
       }
       await p.setString('sync_account', account);
       if (seen != null) await p.setString('sync_seen', seen);

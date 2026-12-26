@@ -777,6 +777,9 @@ class BrowserState extends ChangeNotifier {
   /// cho đến khi máy nhận đọc được (hoặc quá 7 ngày).
   final List<Map<String, dynamic>> _sent = [];
 
+  /// Tab máy này vừa gửi nhưng chưa ghi lên mây thành công.
+  final List<Map<String, dynamic>> _outbox = [];
+
   /// Tab máy khác gửi tới, chưa mở (hiện thanh thông báo).
   final List<ReceivedTab> receivedTabs = [];
   bool _sentChanged = false;
@@ -786,17 +789,25 @@ class BrowserState extends ChangeNotifier {
 
   void sendTabToDevice(String deviceId, BrowserTab t) {
     final u = t.url;
-    if (u == null || !u.startsWith('http')) return;
-    _sent.add({
+    if (u == null || !u.startsWith('http') || t.incognito) return;
+    final e = <String, dynamic>{
       'id': '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${t.id}',
       'to': deviceId,
       'from': deviceName,
       'u': u,
       't': t.title,
       'd': DateTime.now().millisecondsSinceEpoch,
-    });
+    };
+    _outbox.add(e);
+    _sent.add(e);
     _sentChanged = true;
     _dirty();
+  }
+
+  /// SyncService gọi sau khi đã ghi file đồng bộ lên mây thành công.
+  void markSyncPushed() {
+    _outbox.clear();
+    _sentChanged = false;
   }
 
   void dismissReceivedTab(ReceivedTab r) {
@@ -837,9 +848,10 @@ class BrowserState extends ChangeNotifier {
         keep.add(e);
       }
     }
-    // Gộp tab máy này vừa gửi (chưa có trên mây).
+    // Gộp tab máy này vừa gửi mà chưa ghi lên mây. Tab đã ghi lên mây rồi mà nay không còn
+    // trong file nghĩa là máy nhận đã lấy -> không gửi lại.
     final ids = {for (final e in keep) e['id']};
-    for (final e in _sent) {
+    for (final e in _outbox) {
       if (!ids.contains(e['id'])) keep.add(e);
     }
     _sent
@@ -942,10 +954,7 @@ class BrowserState extends ChangeNotifier {
         },
       };
 
-  List<Map<String, dynamic>> _markSent() {
-    _sentChanged = false;
-    return [..._sent];
-  }
+  List<Map<String, dynamic>> _markSent() => [..._sent];
 
   List<Map<String, String>> _markTabsSent() {
     final t = _openTabsForSync;

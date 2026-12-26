@@ -93,6 +93,7 @@ void main() {
     expect(a.sentChanged, isTrue);
     final file = a.exportSync();
     expect((file['sent'] as List).single['to'], 'may-b');
+    a.markSyncPushed(); // đã ghi lên mây
     expect(a.sentChanged, isFalse);
 
     SharedPreferences.setMockInitialValues({'tabs': <String>[], 'device_id': 'may-b'});
@@ -107,6 +108,18 @@ void main() {
     b.dismissReceivedTab(b.receivedTabs.single);
     b.readRemoteDevices(file);
     expect(b.receivedTabs, isEmpty);
+
+    // Máy A đọc file mới (máy B đã lấy tab): không được ghi lại tab đã gửi.
+    a.readRemoteDevices(after);
+    expect(a.exportSync()['sent'], isEmpty);
+  });
+
+  test('gửi tab: ghi lên mây thất bại thì lần sau vẫn gửi', () async {
+    final a = await _state(['https://kii.vn/x']);
+    a.sendTabToDevice('may-b', a.tabs[0]);
+    a.exportSync(); // ghi lỗi -> không gọi markSyncPushed
+    a.readRemoteDevices({'sent': []});
+    expect((a.exportSync()['sent'] as List).length, 1);
   });
 
   test('gửi tab: không gửi tab InPrivate hoặc trang không phải web', () async {

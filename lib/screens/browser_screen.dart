@@ -1514,10 +1514,13 @@ class _BrowserScreenState extends State<BrowserScreen> {
     final c = Color(g.argb);
     return Row(mainAxisSize: MainAxisSize.min, children: [
       if (first) TabGroupChip(state: s, group: g),
-      Column(mainAxisSize: MainAxisSize.min, children: [
-        Expanded(child: chip),
-        Container(width: w + 2, height: 3, color: c),
-      ]),
+      SizedBox(
+        height: 34,
+        child: Column(children: [
+          Expanded(child: chip),
+          Container(width: w + 2, height: 3, color: c),
+        ]),
+      ),
     ]);
   }
 
