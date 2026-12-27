@@ -1,12 +1,20 @@
 # Chuyển dữ liệu từ Chrome, Edge, Cốc Cốc, Firefox… sang Kii
 
 Mở: **Cài đặt → Nhập dữ liệu từ trình duyệt khác** (hoặc Menu → *Nhập dữ liệu từ Chrome/Edge*).
-Trên Windows, lần đầu mở Kii, trang thẻ mới cũng hiện thẻ **"Chuyển dữ liệu sang Kii bằng một chạm"**.
+## 0. Lần đầu mở Kii: Kii tự hỏi (Windows)
 
-## 0. Nhập tất cả bằng một chạm (Windows)
+Ngay lần đầu mở Kii sau khi cài, Kii **quét máy (offline)** xem đã cài trình duyệt nào (Chrome, Edge,
+Cốc Cốc, Firefox, Brave, Opera, Vivaldi) và hiện hộp **"Mang dữ liệu sang Kii?"** với 3 lựa chọn:
+- **Mang tất cả sang** – nhập Yêu thích + lịch sử của mọi trình duyệt tìm thấy ngay (một chạm).
+- **Chọn trình duyệt…** – mở màn hình Nhập dữ liệu để chọn từng cái.
+- **Để sau** – không nhập; lúc nào cần vào **Cài đặt → Nhập dữ liệu từ trình duyệt khác**.
 
-Nhanh nhất: bấm **Nhập tất cả**.
-- Ở thẻ chào trên trang thẻ mới, hoặc ở đầu màn hình **Nhập dữ liệu**.
+Hộp này chỉ hiện **một lần**. Máy chưa cài trình duyệt nào khác thì Kii không hỏi. Mọi thao tác đọc
+dữ liệu đều **offline** (chép file ngay trên máy), Kii không gửi gì lên mạng.
+
+## 1b. Nhập tất cả bằng một chạm bất cứ lúc nào (Windows)
+
+- Bấm **Nhập tất cả** ở thẻ trên trang thẻ mới, hoặc ở đầu màn hình **Nhập dữ liệu**.
 - Kii tự tìm mọi trình duyệt trên máy (Chrome, Edge, Cốc Cốc, Firefox, Brave, Opera, Vivaldi) và nhập
   **Yêu thích + lịch sử** của tất cả hồ sơ, rồi hiện bảng tóm tắt.
 - **Mật khẩu** không nằm trong bước một chạm: Chrome, Edge, Cốc Cốc mã hóa mật khẩu bằng *App-Bound

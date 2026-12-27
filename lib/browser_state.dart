@@ -946,6 +946,13 @@ class BrowserState extends ChangeNotifier {
 
   /// Thẻ "Chuyển dữ liệu từ Chrome/Edge" trên trang thẻ mới (chỉ hiện đến khi bấm ✕ / đã nhập).
   bool get showImportOffer => !(_prefs?.getBool('import_offer_done') ?? false);
+
+  /// Hộp hỏi nhập dữ liệu CHỈ hiện tự động một lần, ngay lần đầu mở Kii trên Windows.
+  /// Sau đó người dùng vẫn nhập được bất cứ lúc nào qua Cài đặt → Nhập dữ liệu, hoặc thẻ ở trang thẻ mới.
+  bool get firstRunImportPending =>
+      Platform.isWindows && showImportOffer && !(_prefs?.getBool('import_dialog_shown') ?? false);
+  void markImportDialogShown() => _prefs?.setBool('import_dialog_shown', true);
+
   void dismissImportOffer() {
     _prefs?.setBool('import_offer_done', true);
     notifyListeners();

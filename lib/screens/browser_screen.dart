@@ -113,6 +113,12 @@ class _BrowserScreenState extends State<BrowserScreen> {
       s.sleepIdleTabs(keep: {if (_splitLeft != null) _splitLeft!, if (_splitRight != null) _splitRight!});
     });
     _syncOmnibox();
+    // Lần đầu mở Kii trên Windows: hỏi có nhập dữ liệu từ trình duyệt đã cài không.
+    if (s.firstRunImportPending) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) maybeShowFirstRunImport(context, s);
+      });
+    }
   }
 
   @override

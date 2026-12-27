@@ -381,6 +381,46 @@ class _ImportScreenState extends State<ImportScreen> {
   }
 }
 
+/// Lần đầu mở Kii trên Windows: quét offline xem máy đã cài trình duyệt nào, rồi HỎI có mang
+/// Yêu thích + lịch sử sang Kii không. Chỉ hiện một lần; sau đó nhập qua Cài đặt → Nhập dữ liệu.
+Future<void> maybeShowFirstRunImport(BuildContext context, BrowserState state) async {
+  if (!state.firstRunImportPending) return;
+  state.markImportDialogShown(); // đánh dấu đã hỏi, không hỏi lại ở lần mở sau
+  final profiles = BrowserImport.detect(refresh: true);
+  if (profiles.isEmpty) return; // máy chưa cài trình duyệt nào khác -> không làm phiền
+  if (!context.mounted) return;
+  final names = {for (final p in profiles) p.browser}.toList();
+  final choice = await showDialog<String>(
+    context: context,
+    builder: (d) => AlertDialog(
+      icon: const Icon(Icons.move_down, color: KiColors.orange, size: 40),
+      title: const Text('Mang dữ liệu sang Kii?'),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Kii thấy trên máy đã cài: ${names.join(', ')}.'),
+        const SizedBox(height: 10),
+        const Text('Bạn có muốn mang Yêu thích và lịch sử duyệt web sang Kii không? '
+            'Mọi thứ chép ngay trên máy (offline), không gửi đi đâu.'),
+        const SizedBox(height: 8),
+        Text('Mật khẩu làm ở bước riêng (Chrome/Edge/Cốc Cốc mã hóa, cần xuất file).',
+            style: Theme.of(d).textTheme.bodySmall),
+      ]),
+      actionsOverflowButtonSpacing: 6,
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(d, 'later'), child: const Text('Để sau')),
+        TextButton(onPressed: () => Navigator.pop(d, 'choose'), child: const Text('Chọn trình duyệt…')),
+        FilledButton(onPressed: () => Navigator.pop(d, 'all'), child: const Text('Mang tất cả sang')),
+      ],
+    ),
+  );
+  if (!context.mounted) return;
+  if (choice == 'all') {
+    await runOneTapImport(context, state);
+  } else if (choice == 'choose') {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ImportScreen(state: state)));
+  }
+  // 'later' / đóng hộp: không làm gì; thẻ ở trang thẻ mới và Cài đặt → Nhập dữ liệu vẫn còn.
+}
+
 /// Nhập tất cả bằng một chạm: tìm mọi trình duyệt và nhập Yêu thích + lịch sử.
 /// Trả về true nếu đã nhập được gì đó. Dùng chung cho trang thẻ mới và màn hình Nhập dữ liệu.
 Future<bool> runOneTapImport(BuildContext context, BrowserState state,
