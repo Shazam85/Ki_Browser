@@ -910,6 +910,40 @@ class BrowserState extends ChangeNotifier {
         },
       );
 
+  /// Nhập MỌI thứ đọc được (Yêu thích + lịch sử) từ tất cả trình duyệt tìm thấy trên máy,
+  /// chỉ bằng một lần gọi. Mật khẩu KHÔNG nằm ở đây: Chrome/Edge/Cốc Cốc mã hóa bằng
+  /// App-Bound Encryption của Windows nên chỉ chính trình duyệt đó đọc được (xem màn hình Nhập dữ liệu).
+  /// Trả về tóm tắt để hiển thị cho người dùng.
+  Future<({int profiles, int favorites, int collections, int history, List<String> errors})>
+      importEverything({void Function(String browser)? onProgress}) async {
+    final profiles = BrowserImport.detect(refresh: true);
+    var fav = 0, inCol = 0, hist = 0;
+    final cols = <String>{};
+    final errors = <String>[];
+    for (final p in profiles) {
+      onProgress?.call(p.label);
+      if (p.hasBookmarks) {
+        try {
+          final r = importBookmarks(await BrowserImport.readBookmarks(p));
+          fav += r.favorites;
+          inCol += r.inCollections;
+          if (r.collections > 0) cols.add(p.label);
+        } catch (e) {
+          errors.add('${p.label} (Yêu thích): $e');
+        }
+      }
+      if (p.hasHistory) {
+        try {
+          hist += importHistory(await BrowserImport.readHistory(p));
+        } catch (e) {
+          errors.add('${p.label} (lịch sử): $e');
+        }
+      }
+    }
+    if (fav + inCol + hist > 0) dismissImportOffer();
+    return (profiles: profiles.length, favorites: fav + inCol, collections: cols.length, history: hist, errors: errors);
+  }
+
   /// Thẻ "Chuyển dữ liệu từ Chrome/Edge" trên trang thẻ mới (chỉ hiện đến khi bấm ✕ / đã nhập).
   bool get showImportOffer => !(_prefs?.getBool('import_offer_done') ?? false);
   void dismissImportOffer() {

@@ -1,7 +1,17 @@
 # Chuyển dữ liệu từ Chrome, Edge, Cốc Cốc, Firefox… sang Kii
 
 Mở: **Cài đặt → Nhập dữ liệu từ trình duyệt khác** (hoặc Menu → *Nhập dữ liệu từ Chrome/Edge*).
-Trên Windows, lần đầu mở Kii, trang thẻ mới cũng hiện thẻ **"Chuyển Yêu thích và mật khẩu sang Kii"**.
+Trên Windows, lần đầu mở Kii, trang thẻ mới cũng hiện thẻ **"Chuyển dữ liệu sang Kii bằng một chạm"**.
+
+## 0. Nhập tất cả bằng một chạm (Windows)
+
+Nhanh nhất: bấm **Nhập tất cả**.
+- Ở thẻ chào trên trang thẻ mới, hoặc ở đầu màn hình **Nhập dữ liệu**.
+- Kii tự tìm mọi trình duyệt trên máy (Chrome, Edge, Cốc Cốc, Firefox, Brave, Opera, Vivaldi) và nhập
+  **Yêu thích + lịch sử** của tất cả hồ sơ, rồi hiện bảng tóm tắt.
+- **Mật khẩu** không nằm trong bước một chạm: Chrome, Edge, Cốc Cốc mã hóa mật khẩu bằng *App-Bound
+  Encryption* của Windows nên không trình duyệt nào khác đọc thẳng được (đây cũng là lý do bạn phải nhập
+  mã PIN khi tự xuất). Sau khi nhập xong, Kii mở sẵn bước **Nhập mật khẩu** (xuất CSV rồi chọn file) ở mục 3.
 
 | Dữ liệu | Chrome / Edge / Cốc Cốc / Brave / Opera / Vivaldi | Firefox | Safari |
 |---|---|---|---|

@@ -61,8 +61,22 @@ Chưa làm A–C thì Kii vẫn chạy bình thường, nút đăng nhập ghi *
 5. Trong Google Auth Platform, menu trái **Data Access** → **Add or remove scopes** → tick (dùng ô lọc):
    `openid`, `.../auth/userinfo.email`, `.../auth/userinfo.profile`, `.../auth/drive.appdata`
    → **Update** → **Save**.
-6. Menu trái **Audience** → mục *Test users* → **Add users** → nhập Gmail của bạn và của những người
-   sẽ dùng thử (tối đa 100) → **Save**.
+6. **Test users – rất quan trọng.** Khi app còn ở chế độ *Testing*, **chỉ** những email có trong danh
+   sách này mới đăng nhập được; email khác sẽ bị chặn với lỗi *403: access_denied*. Làm như sau:
+   - Menu trái **Audience**. Kéo xuống mục **Test users**.
+   - Bấm **+ Add users**. Một ô nhập hiện ra bên phải.
+   - Gõ **địa chỉ Gmail đầy đủ** của bạn (vd `ban@gmail.com`). Mỗi dòng một email, hoặc nhập nhiều email
+     cách nhau bằng dấu phẩy hay Enter. Thêm luôn email của những người sẽ dùng thử Kii.
+   - Bấm **Save**. Danh sách hiện lại các email vừa thêm.
+   - **Lưu ý:**
+     - Tối đa **100** test user cho mỗi app. Thêm/bớt lúc nào cũng được (quay lại đúng mục này).
+     - Phải là **tài khoản Google thật** (Gmail, hoặc email bất kỳ đã đăng ký tài khoản Google ở
+       <https://accounts.google.com/signup> → *Dùng địa chỉ email hiện tại*). Email chưa phải tài khoản
+       Google thì thêm vào đây cũng không đăng nhập được.
+     - Email bạn thêm phải **trùng khít** email bạn bấm *Đăng nhập* trong Kii (sai một ký tự là bị chặn).
+     - Dù chỉ mình bạn dùng, **vẫn phải** thêm email của bạn vào đây thì mới đăng nhập được.
+     - Nếu quên bước này: khi đăng nhập Kii sẽ thấy *"Kii has not completed the Google verification
+       process"* / *Error 403: access_denied* → quay lại thêm email rồi thử lại.
 7. Menu trái **Clients** → **Create client** → *Application type*: **Desktop app** → Name `Kii Desktop`
    → **Create**. Bấm vào client vừa tạo, ghi lại:
    - **Client ID** (dạng `123456-abc….apps.googleusercontent.com`)

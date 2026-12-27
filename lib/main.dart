@@ -6,7 +6,6 @@ import 'autofill/address_book.dart';
 import 'adblock.dart';
 import 'browser_state.dart';
 import 'extensions/extensions.dart';
-import 'importers/browser_import.dart';
 import 'passwords/password_sync.dart';
 import 'passwords/vault.dart';
 import 'platform/webview_env.dart';
@@ -33,20 +32,10 @@ Future<void> main(List<String> args) async {
   // Bước tự kiểm tra trên máy build: thử tìm và nhập dấu trang từ trình duyệt khác.
   if (Platform.environment['KI_SMOKE_FILE'] != null) {
     try {
-      final profiles = BrowserImport.detect();
-      var n = 0, h = 0;
-      final errors = <String>[];
-      for (final p in profiles) {
-        try {
-          final r = state.importBookmarks(await BrowserImport.readBookmarks(p));
-          n += r.favorites + r.inCollections;
-          h += state.importHistory(await BrowserImport.readHistory(p));
-        } catch (e) {
-          errors.add('${p.browser}: $e');
-        }
-      }
-      SmokeTest.importResult = 'profiles=${profiles.length},items=$n,history=$h'
-          '${errors.isEmpty ? '' : ',errors=${errors.join(';')}'}';
+      // Dùng đúng đường "Nhập tất cả bằng một chạm" để kiểm tra luôn hàm đó.
+      final r = await state.importEverything();
+      SmokeTest.importResult = 'profiles=${r.profiles},items=${r.favorites},history=${r.history}'
+          '${r.errors.isEmpty ? '' : ',errors=${r.errors.join(';')}'}';
     } catch (e) {
       SmokeTest.importResult = 'error:$e';
     }

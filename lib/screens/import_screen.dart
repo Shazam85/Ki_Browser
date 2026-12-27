@@ -224,7 +224,43 @@ class _ImportScreenState extends State<ImportScreen> {
 
         // ------------------------------------------------ tự tìm trên máy
         if (Platform.isWindows) ...[
-          const _Header('Trình duyệt trên máy này'),
+          if (_profiles.isNotEmpty)
+            Card(
+              margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+              color: KiColors.orange.withValues(alpha: 0.12),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    const Icon(Icons.auto_awesome, color: KiColors.orange),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text('Nhập tất cả bằng một chạm',
+                          style: Theme.of(context).textTheme.titleMedium),
+                    ),
+                  ]),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Nhập Yêu thích và lịch sử từ tất cả ${_profiles.length} hồ sơ trình duyệt tìm thấy. '
+                    'Mật khẩu làm ở bước riêng bên dưới (Chrome/Edge/Cốc Cốc mã hóa, cần xuất CSV).',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: FilledButton.icon(
+                      icon: const Icon(Icons.download_done),
+                      label: const Text('Nhập tất cả'),
+                      onPressed: () async {
+                        await runOneTapImport(context, s, offerPasswords: false);
+                        if (mounted) setState(_scan);
+                      },
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+          const _Header('Nhập riêng từng trình duyệt'),
           if (_profiles.isEmpty)
             const ListTile(
               leading: Icon(Icons.search_off),
@@ -343,6 +379,92 @@ class _ImportScreenState extends State<ImportScreen> {
       ]),
     );
   }
+}
+
+/// Nhập tất cả bằng một chạm: tìm mọi trình duyệt và nhập Yêu thích + lịch sử.
+/// Trả về true nếu đã nhập được gì đó. Dùng chung cho trang thẻ mới và màn hình Nhập dữ liệu.
+Future<bool> runOneTapImport(BuildContext context, BrowserState state,
+    {bool offerPasswords = true}) async {
+  if (!Platform.isWindows) return false;
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final nav = Navigator.of(context);
+  final progress = ValueNotifier<String>('Đang tìm trình duyệt…');
+  // Hộp tiến trình (không cho tắt giữa chừng).
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (d) => AlertDialog(
+      content: Row(children: [
+        const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2)),
+        const SizedBox(width: 16),
+        Expanded(
+          child: ValueListenableBuilder<String>(
+            valueListenable: progress,
+            builder: (_, v, __) => Text(v, maxLines: 2, overflow: TextOverflow.ellipsis),
+          ),
+        ),
+      ]),
+    ),
+  );
+  ({int profiles, int favorites, int collections, int history, List<String> errors}) r;
+  try {
+    r = await state.importEverything(
+        onProgress: (b) => progress.value = 'Đang nhập từ $b…');
+  } catch (e) {
+    if (nav.canPop()) nav.pop();
+    messenger?.showSnackBar(SnackBar(content: Text('Không nhập được: $e')));
+    return false;
+  }
+  if (nav.canPop()) nav.pop(); // đóng hộp tiến trình
+  if (!context.mounted) return r.favorites + r.history > 0;
+
+  if (r.profiles == 0) {
+    messenger?.showSnackBar(const SnackBar(
+        content: Text('Không tìm thấy trình duyệt nào khác trên máy này.')));
+    return false;
+  }
+  final lines = <String>[
+    r.favorites > 0 ? '• ${r.favorites} Yêu thích' : '• Không có Yêu thích mới',
+    r.history > 0 ? '• ${r.history} trang lịch sử' : '• Không có lịch sử mới',
+  ];
+  await showDialog<void>(
+    context: context,
+    builder: (d) => AlertDialog(
+      icon: const Icon(Icons.check_circle, color: Colors.green, size: 40),
+      title: const Text('Đã nhập xong'),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Từ ${r.profiles} hồ sơ trình duyệt:'),
+        const SizedBox(height: 8),
+        for (final l in lines) Text(l),
+        if (r.errors.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(r.errors.join('\n'),
+              style: TextStyle(color: Theme.of(d).colorScheme.error, fontSize: 12)),
+        ],
+        const SizedBox(height: 12),
+        const Divider(),
+        const Text('Mật khẩu', style: TextStyle(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 4),
+        const Text(
+          'Chrome, Edge và Cốc Cốc mã hóa mật khẩu nên Kii không thể tự đọc (giống lý do bạn phải '
+          'nhập mã PIN khi xuất). Bấm "Nhập mật khẩu" để làm bước còn lại: xuất file CSV rồi chọn nó.',
+          style: TextStyle(fontSize: 13),
+        ),
+      ]),
+      actions: [
+        if (offerPasswords)
+          TextButton(
+            onPressed: () {
+              Navigator.pop(d);
+              nav.push(MaterialPageRoute(builder: (_) => ImportScreen(state: state)));
+            },
+            child: const Text('Nhập mật khẩu'),
+          ),
+        FilledButton(onPressed: () => Navigator.pop(d), child: const Text('Xong')),
+      ],
+    ),
+  );
+  return r.favorites + r.history > 0;
 }
 
 class _Header extends StatelessWidget {

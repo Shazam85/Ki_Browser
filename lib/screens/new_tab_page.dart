@@ -503,13 +503,18 @@ class _ImportOffer extends StatelessWidget {
         color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.92),
         child: ListTile(
           leading: const Icon(Icons.move_down, color: KiColors.orange),
-          title: const Text('Chuyển Yêu thích và mật khẩu sang Kii'),
-          subtitle: Text('Tìm thấy: $names'),
+          title: const Text('Chuyển dữ liệu sang Kii bằng một chạm'),
+          subtitle: Text('Yêu thích và lịch sử từ: $names'),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
             FilledButton(
+              onPressed: () => runOneTapImport(context, state),
+              child: const Text('Nhập tất cả'),
+            ),
+            IconButton(
+              tooltip: 'Tùy chọn nhập',
+              icon: const Icon(Icons.tune),
               onPressed: () => Navigator.of(context)
                   .push(MaterialPageRoute(builder: (_) => ImportScreen(state: state))),
-              child: const Text('Nhập'),
             ),
             IconButton(
               tooltip: 'Ẩn',
