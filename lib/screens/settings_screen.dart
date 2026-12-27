@@ -1,4 +1,7 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../browser_state.dart';
 import '../models.dart';
@@ -27,6 +30,13 @@ class SettingsScreen extends StatelessWidget {
         builder: (context, _) => ListView(children: [
           const _Header('Tài khoản & đồng bộ'),
           AccountPanel(state: state),
+          ListTile(
+            leading: const Icon(Icons.open_in_browser, color: KiColors.orange),
+            title: const Text('Đặt Kii làm trình duyệt mặc định'),
+            subtitle: const Text('Để các liên kết ở ứng dụng khác mở bằng Kii'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _setDefaultBrowser(context),
+          ),
           ListTile(
             leading: const Icon(Icons.move_down, color: KiColors.orange),
             title: const Text('Nhập dữ liệu từ trình duyệt khác'),
@@ -315,6 +325,45 @@ class SettingsScreen extends StatelessWidget {
         ]),
       ),
     );
+  }
+}
+
+/// Mở đúng nơi để đặt Kii làm trình duyệt mặc định. Windows 10/11 không cho app tự đặt:
+/// bộ cài đã đăng ký Kii là trình duyệt (xem windows_installer/Kii.iss), ở đây ta mở trang
+/// "Ứng dụng mặc định" của Windows để người dùng chọn Kii cho http/https.
+Future<void> _setDefaultBrowser(BuildContext context) async {
+  final isWindows = Platform.isWindows;
+  final isAndroid = Platform.isAndroid;
+  final steps = isWindows
+      ? 'Cửa sổ "Ứng dụng mặc định" của Windows sẽ mở.\n\n'
+          '1. Gõ "Kii" vào ô tìm ứng dụng (hoặc kéo tìm Kii trong danh sách) rồi bấm vào Kii.\n'
+          '2. Ở mục "Trình duyệt web" (và các dòng http, https), chọn Kii.\n\n'
+          'Nếu chưa thấy Kii: hãy cài Kii bằng bộ cài Kii-Setup (không phải bản Portable) rồi thử lại.'
+      : isAndroid
+          ? 'Trên Android: mở Cài đặt của máy → Ứng dụng → Ứng dụng mặc định → '
+              'Ứng dụng trình duyệt → chọn Kii.'
+          : 'Trên iPhone/iPad: mở Cài đặt của máy → kéo xuống tìm Kii → "Ứng dụng trình duyệt mặc định" → chọn Kii.';
+  final go = await showDialog<bool>(
+    context: context,
+    builder: (d) => AlertDialog(
+      icon: const Icon(Icons.open_in_browser, color: KiColors.orange, size: 36),
+      title: const Text('Đặt Kii làm trình duyệt mặc định'),
+      content: Text(steps),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Đóng')),
+        if (isWindows)
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Mở cài đặt Windows')),
+      ],
+    ),
+  );
+  if (go != true || !isWindows) return;
+  try {
+    await launchUrl(Uri.parse('ms-settings:defaultapps'));
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Không mở được Cài đặt tự động. Hãy mở Cài đặt của máy và chọn Kii làm trình duyệt mặc định.')));
+    }
   }
 }
 

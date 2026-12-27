@@ -57,6 +57,26 @@ Type: files; Name: "{app}\Ki.exe"
 Type: files; Name: "{group}\Ki.lnk"
 Type: files; Name: "{autodesktop}\Ki.lnk"
 
+[Registry]
+; Đăng ký Kii là một trình duyệt để Windows liệt kê trong "Ứng dụng mặc định".
+; Người dùng vẫn phải tự chọn Kii ở Cài đặt Windows (Windows 10/11 không cho app tự đặt).
+Root: HKLM; Subkey: "Software\Classes\KiiHTML"; ValueType: string; ValueData: "Tài liệu web Kii"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\KiiHTML\DefaultIcon"; ValueType: string; ValueData: "{app}\{#MyAppExe},0"
+Root: HKLM; Subkey: "Software\Classes\KiiHTML\shell\open\command"; ValueType: string; ValueData: """{app}\{#MyAppExe}"" ""%1"""
+Root: HKLM; Subkey: "Software\Clients\StartMenuInternet\Kii"; ValueType: string; ValueData: "{#MyAppName}"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Clients\StartMenuInternet\Kii\DefaultIcon"; ValueType: string; ValueData: "{app}\{#MyAppExe},0"
+Root: HKLM; Subkey: "Software\Clients\StartMenuInternet\Kii\shell\open\command"; ValueType: string; ValueData: """{app}\{#MyAppExe}"""
+Root: HKLM; Subkey: "Software\Clients\StartMenuInternet\Kii\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "{#MyAppName}"
+Root: HKLM; Subkey: "Software\Clients\StartMenuInternet\Kii\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Trình duyệt Kii"
+Root: HKLM; Subkey: "Software\Clients\StartMenuInternet\Kii\Capabilities"; ValueType: string; ValueName: "ApplicationIcon"; ValueData: "{app}\{#MyAppExe},0"
+Root: HKLM; Subkey: "Software\Clients\StartMenuInternet\Kii\Capabilities\URLAssociations"; ValueType: string; ValueName: "http"; ValueData: "KiiHTML"
+Root: HKLM; Subkey: "Software\Clients\StartMenuInternet\Kii\Capabilities\URLAssociations"; ValueType: string; ValueName: "https"; ValueData: "KiiHTML"
+Root: HKLM; Subkey: "Software\Clients\StartMenuInternet\Kii\Capabilities\FileAssociations"; ValueType: string; ValueName: ".htm"; ValueData: "KiiHTML"
+Root: HKLM; Subkey: "Software\Clients\StartMenuInternet\Kii\Capabilities\FileAssociations"; ValueType: string; ValueName: ".html"; ValueData: "KiiHTML"
+Root: HKLM; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "Kii"; ValueData: "Software\Clients\StartMenuInternet\Kii\Capabilities"; Flags: uninsdeletevalue
+; "Mở bằng…" cũng thấy Kii
+Root: HKLM; Subkey: "Software\Classes\Applications\{#MyAppExe}\shell\open\command"; ValueType: string; ValueData: """{app}\{#MyAppExe}"" ""%1"""; Flags: uninsdeletekey
+
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExe}"
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
