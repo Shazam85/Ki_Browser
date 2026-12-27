@@ -832,7 +832,10 @@ namespace flutter_inappwebview_plugin
           ICoreWebView2* sender, ICoreWebView2WebResourceRequestedEventArgs* args)
         {
           // [Kii] Chặn quảng cáo / trình theo dõi: trả 403 ngay, yêu cầu không được gửi đi.
-          if (kiAdBlockOn) {
+          // KHÔNG đụng tài liệu trang chính/khung (DOCUMENT) để không bao giờ làm trắng trang.
+          COREWEBVIEW2_WEB_RESOURCE_CONTEXT kiCtx = COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL;
+          const bool kiCtxOk = SUCCEEDED(args->get_ResourceContext(&kiCtx));
+          if (kiAdBlockOn && kiCtxOk && kiCtx != COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT) {
             wil::com_ptr<ICoreWebView2WebResourceRequest> kiRequest;
             wil::unique_cotaskmem_string kiUri;
             if (SUCCEEDED(args->get_Request(&kiRequest)) && SUCCEEDED(kiRequest->get_Uri(&kiUri)) &&

@@ -862,7 +862,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
       showDragHandle: true,
       isScrollControlled: true,
       builder: (ctx) => SafeArea(
-        child: GridView.count(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.7),
+          child: GridView.count(
           crossAxisCount: 4,
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
@@ -890,32 +892,79 @@ class _BrowserScreenState extends State<BrowserScreen> {
               ),
           ],
         ),
+        ),
       ),
     );
   }
 
-  Widget _desktopMenuButton(BrowserTab t) {
+  Widget _desktopMenuButton(BrowserTab t) => IconButton(
+        tooltip: 'Cài đặt và hơn thế nữa (Alt+F)',
+        icon: const Icon(Icons.more_horiz),
+        onPressed: () => _openDesktopMenu(t),
+      );
+
+  /// Menu công cụ trên máy tính: danh sách cuộn được, luôn có thanh cuộn khi vượt quá chiều cao
+  /// màn hình (trước đây menu dài bị cắt mất các mục cuối như "Cài đặt").
+  Future<void> _openDesktopMenu(BrowserTab t) async {
     final items = _menuItems(t, wide: true);
-    return PopupMenuButton<int>(
-      tooltip: 'Cài đặt và hơn thế nữa (Alt+F)',
-      icon: const Icon(Icons.more_horiz),
-      onSelected: (i) => items[i].onTap?.call(),
-      itemBuilder: (_) => [
-        for (var i = 0; i < items.length; i++)
-          PopupMenuItem<int>(
-            value: i,
-            enabled: items[i].onTap != null,
-            height: 40,
-            child: Row(children: [
-              Icon(items[i].icon, size: 20, color: KiColors.orange),
-              const SizedBox(width: 12),
-              Expanded(child: Text(items[i].label.replaceAll('\n', ' '))),
-              if (items[i].shortcut != null)
-                Text(items[i].shortcut!,
-                    style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12)),
-            ]),
+    final scheme = Theme.of(context).colorScheme;
+    final controller = ScrollController();
+    final chosen = await showDialog<int>(
+      context: context,
+      barrierColor: Colors.transparent,
+      builder: (ctx) {
+        final maxH = MediaQuery.sizeOf(ctx).height * 0.82;
+        return Stack(children: [
+          Positioned(
+            top: 48,
+            right: 8,
+            child: Material(
+              elevation: 8,
+              borderRadius: BorderRadius.circular(10),
+              clipBehavior: Clip.antiAlias,
+              color: scheme.surface,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: 320, maxHeight: maxH),
+                child: Scrollbar(
+                  controller: controller,
+                  thumbVisibility: true,
+                  child: ListView(
+                    controller: controller,
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    shrinkWrap: true,
+                    children: [
+                      for (var i = 0; i < items.length; i++)
+                        _desktopMenuRow(ctx, items[i], i, scheme),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
-      ],
+        ]);
+      },
+    );
+    controller.dispose();
+    if (chosen != null) items[chosen].onTap?.call();
+  }
+
+  Widget _desktopMenuRow(BuildContext ctx, _MenuItem it, int i, ColorScheme scheme) {
+    final enabled = it.onTap != null;
+    return InkWell(
+      onTap: enabled ? () => Navigator.pop(ctx, i) : null,
+      child: Opacity(
+        opacity: enabled ? 1 : 0.38,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(children: [
+            Icon(it.icon, size: 20, color: KiColors.orange),
+            const SizedBox(width: 12),
+            Expanded(child: Text(it.label.replaceAll('\n', ' '))),
+            if (it.shortcut != null)
+              Text(it.shortcut!, style: TextStyle(color: Theme.of(ctx).hintColor, fontSize: 12)),
+          ]),
+        ),
+      ),
     );
   }
 
@@ -947,7 +996,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
       );
     }
     final popup = t.windowId != null;
-    return InAppWebView(
+    final webView = InAppWebView(
       webViewEnvironment: kiWebViewEnvironment,
       windowId: t.windowId,
       initialUrlRequest: popup ? null : URLRequest(url: WebUri(t.url!)),
@@ -965,6 +1014,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
       },
       onLoadStart: (c, url) {
         if (url != null) t.url = url.toString();
+        t.loadError = null;
         t.progress = 0.05;
         s.refresh();
       },
@@ -1013,6 +1063,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
       onReceivedError: (c, request, error) {
         if (request.isForMainFrame ?? true) {
           t.progress = 1;
+          // Không coi việc người dùng bấm dừng là lỗi hiển thị.
+          if (error.type != WebResourceErrorType.CANCELLED) {
+            t.loadError = error.description;
+          }
           s.refresh();
         }
       },
@@ -1050,6 +1104,60 @@ class _BrowserScreenState extends State<BrowserScreen> {
               } catch (_) {}
             }
           : null, // Windows: dùng trình tải xuống có sẵn của Edge WebView2
+    );
+    if (t.loadError == null) return webView;
+    // Trang chính tải lỗi -> hiện thông báo kèm nút thử lại thay vì màn hình trắng.
+    return Stack(children: [webView, _loadErrorView(t)]);
+  }
+
+  Widget _loadErrorView(BrowserTab t) {
+    final scheme = Theme.of(context).colorScheme;
+    return Positioned.fill(
+      child: ColoredBox(
+        color: scheme.surface,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.wifi_off, size: 56, color: KiColors.orange),
+                const SizedBox(height: 16),
+                Text('Không mở được trang này',
+                    style: Theme.of(context).textTheme.titleLarge, textAlign: TextAlign.center),
+                const SizedBox(height: 8),
+                Text(t.url ?? '',
+                    style: Theme.of(context).textTheme.bodySmall, textAlign: TextAlign.center),
+                const SizedBox(height: 8),
+                Text(
+                  'Kiểm tra kết nối mạng rồi thử lại. Nếu vừa cài Kii và mọi trang đều không mở được, '
+                  'có thể máy thiếu Microsoft Edge WebView2 Runtime (cài lại Kii bằng bộ cài đầy đủ).\n\n'
+                  'Chi tiết: ${t.loadError}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 20),
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  FilledButton.icon(
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Thử lại'),
+                    onPressed: () {
+                      t.loadError = null;
+                      s.refresh();
+                      t.controller?.reload();
+                    },
+                  ),
+                  const SizedBox(width: 12),
+                  OutlinedButton(
+                    onPressed: () => _goHome(t),
+                    child: const Text('Về trang chủ'),
+                  ),
+                ]),
+              ]),
+            ),
+          ),
+        ),
+      ),
     );
   }
 

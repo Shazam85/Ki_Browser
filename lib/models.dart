@@ -15,6 +15,9 @@ class BrowserTab {
   String? url;
   String title = 'Tab mới';
   double progress = 1;
+
+  /// Lỗi tải trang chính (mất mạng, DNS…); hiện trang báo lỗi thay vì trắng. null = không lỗi.
+  String? loadError;
   bool canGoBack = false;
   bool canGoForward = false;
   bool desktopMode = false;
