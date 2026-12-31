@@ -52,7 +52,10 @@ CREATE INDEX IF NOT EXISTS idx_events_time ON events(time);
 
 class Database:
     def __init__(self, path: str | None = None):
-        self.path = path or data_path("kiscan.db")
+        self.path = path or data_path("kiiscan.db")
+        old = os.path.join(os.path.dirname(self.path), "kiscan.db")  # dữ liệu từ bản KiScan cũ
+        if not path and not os.path.exists(self.path) and os.path.exists(old):
+            os.replace(old, self.path)
         self.lock = threading.RLock()
         self.conn = sqlite3.connect(self.path, check_same_thread=False, timeout=30)
         self.conn.row_factory = sqlite3.Row

@@ -137,6 +137,9 @@ Xem **HUONG_DAN_PHAT_HANH.md** để đưa app lên App Store / Google Play và 
 5. Google Play: tải `Ki-1.2.0-GooglePlay.aab` (chỉ có khi đã thêm khóa ký `KEYSTORE_BASE64`…) lên Play Console.
    iOS: chạy Codemagic.
 
-## Công cụ đi kèm: KiScan (quét file, báo cáo, kế hoạch tuần)
+## Công cụ đi kèm: KiiScan (hồ sơ cấp phép, văn bản, báo cáo lãnh đạo, kế hoạch tuần)
 
-Chương trình độc lập chạy offline trên PC, nằm trong thư mục [`file_scanner/`](file_scanner/README.md).
+Chương trình độc lập chạy offline trên PC Windows, nằm trong thư mục [`KiiScan/`](KiiScan/README.md).
+Tải bản chạy ngay (không cần cài Python):
+[KiiScan-Windows-x64.zip](https://github.com/shazam85/ki_browser/releases/download/kiiscan-v3.0.0/KiiScan-Windows-x64.zip)
+— trang phát hành: <https://github.com/shazam85/ki_browser/releases/tag/kiiscan-v3.0.0>.

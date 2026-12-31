@@ -6,7 +6,7 @@ import shutil
 
 from .paths import bundled_dir, data_path
 
-CONFIG_VERSION = 2
+CONFIG_VERSION = 3
 
 DEFAULT_CONFIG = {
     "config_version": CONFIG_VERSION,
@@ -80,6 +80,24 @@ DEFAULT_CONFIG = {
             "week": [],
         },
     },
+    # ---- Quản lý hồ sơ cấp phép / thủ tục hành chính ----
+    "hoso": {
+        "tien_to_ma": "HS",              # mã tự sinh: HS-yyyymmdd-001
+        "canh_bao_truoc_ngay": 2,        # cảnh báo "sắp đến hạn" khi còn <= N ngày làm việc
+        "canh_bao_gp_truoc_ngay": 60,    # cảnh báo giấy phép sắp hết hiệu lực
+        "dung_dong_ho_khi_bo_sung": True,  # thời gian chờ DN bổ sung không tính vào hạn
+        "thu_tuc": [],                   # trống = dùng danh mục gợi ý (hoso.THU_TUC_MAU)
+        "can_bo": [],                    # danh sách cán bộ để chọn nhanh
+        "output_dir": "reports",
+        "formats": ["xlsx", "docx", "pdf"],
+        "name_pattern": "BaoCaoLanhDao_{kieu}_{nam}-W{tuan:02d}_{tu}_den_{den}",
+        "tieu_de_bao_cao": "BÁO CÁO TÌNH HÌNH, KẾT QUẢ GIẢI QUYẾT HỒ SƠ",
+    },
+    # Lịch làm việc: tự tính lễ, Tết âm lịch, nghỉ bù; thêm/bớt theo thông báo hằng năm (dd/mm/yyyy)
+    "ngay_nghi": {"tu_dong_le_tet": True, "quoc_khanh_them": "1/9", "them": [], "lam_viec": []},
+    "linh_vuc": {},                      # trống = bộ từ khóa phân loại lĩnh vực mặc định (hanhchinh.py)
+    "so_linh_vuc": 2,                    # số lĩnh vực tối đa gắn cho mỗi văn bản
+    "backup": {"dir": "backup", "keep": 30},
     "ui": {
         "theme": "Sáng",
         "colors": {},              # màu tự chọn ghi đè giao diện: bg, fg, accent, ...
@@ -94,6 +112,10 @@ DEFAULT_CONFIG = {
             {"name": "KeHoachTuanSau", "action": "weekly_plan", "period": "week",
              "time": "16:30", "days": ["fri"], "enabled": True},
             {"name": "QuetDinhKy", "action": "scan", "every_minutes": 60, "enabled": False},
+            {"name": "BaoCaoLanhDaoTuan", "action": "lanhdao_report", "period": "week",
+             "time": "16:00", "days": ["fri"], "enabled": False},
+            {"name": "SaoLuuDuLieu", "action": "backup", "time": "12:00",
+             "days": ["mon", "tue", "wed", "thu", "fri"], "enabled": False},
         ],
     },
 }
@@ -124,8 +146,10 @@ def load_config() -> dict:
                 shutil.copy(path, path + ".loi")
     cfg = _merge(DEFAULT_CONFIG, current)
     ensure_templates()
-    if current and current.get("config_version", 1) < CONFIG_VERSION:
+    if current and current.get("config_version", 1) < 2:
         _migrate_v2(cfg, current)
+    if current and current.get("config_version", 1) < CONFIG_VERSION:
+        _migrate_v3(cfg, current)
         save_config(cfg)
     if not os.path.exists(path):
         save_config(cfg)
@@ -134,7 +158,6 @@ def load_config() -> dict:
 
 def _migrate_v2(cfg: dict, old: dict) -> None:
     """1.0 -> 2.0: chỉ quét Word/Excel/PDF/ảnh, xuất Excel/Word/PDF, mẫu báo cáo mới có cột tùy chọn."""
-    cfg["config_version"] = CONFIG_VERSION
     cfg["include_ext"] = []
     cfg["scan_groups"] = list(DEFAULT_CONFIG["scan_groups"])
     old_fmt = old.get("report", {}).get("formats")
@@ -149,6 +172,24 @@ def _migrate_v2(cfg: dict, old: dict) -> None:
             cur = f.read()
         if "bang_chi_tiet" not in cur:
             shutil.copy(tpl, data_path("templates", "mau_bao_cao.v1.md"))  # giữ bản cũ
+            shutil.copy(src, tpl)
+
+
+def _migrate_v3(cfg: dict, old: dict) -> None:
+    """2.x -> 3.0: thêm lịch mới (báo cáo lãnh đạo, sao lưu) vào danh sách lịch cũ."""
+    cfg["config_version"] = CONFIG_VERSION
+    jobs = cfg.get("schedule", {}).get("jobs", [])
+    names = {j.get("name") for j in jobs}
+    for j in DEFAULT_CONFIG["schedule"]["jobs"]:
+        if j["name"] not in names:
+            jobs.append(copy.deepcopy(j))
+    tpl = data_path("templates", "mau_bao_cao.md")
+    src = os.path.join(bundled_dir("templates"), "mau_bao_cao.md")
+    if os.path.exists(tpl) and os.path.exists(src):
+        with open(tpl, encoding="utf-8") as f:
+            cur = f.read()
+        if "hien_so_van_ban" not in cur:
+            shutil.copy(tpl, data_path("templates", "mau_bao_cao.v2.md"))  # giữ bản cũ
             shutil.copy(src, tpl)
 
 

@@ -37,11 +37,27 @@
 {{#theo_thu_muc}}| {{thu_muc}} | {{so}} |
 {{/theo_thu_muc}}
 
-{{/hien_theo_thu_muc}}{{#hien_bang_chi_tiet}}## {{so_bang_chi_tiet}}. Bảng chi tiết file ({{so_moi}} mới, {{so_sua}} sửa)
+{{/hien_theo_thu_muc}}{{#hien_theo_linh_vuc}}## {{so_theo_linh_vuc}}. Theo lĩnh vực
+
+| Lĩnh vực | Số file |
+|---|---|
+{{#theo_linh_vuc}}| {{linh_vuc}} | {{so}} |
+{{/theo_linh_vuc}}{{^theo_linh_vuc}}| (chưa phân loại được) | 0 |
+{{/theo_linh_vuc}}
+
+{{/hien_theo_linh_vuc}}{{#hien_bang_chi_tiet}}## {{so_bang_chi_tiet}}. Bảng chi tiết file ({{so_moi}} mới, {{so_sua}} sửa)
 
 {{bang_chi_tiet}}
 
-{{/hien_bang_chi_tiet}}{{#hien_phieu_tom_tat}}## {{so_phieu_tom_tat}}. Phiếu tóm tắt từng file
+{{/hien_bang_chi_tiet}}{{#hien_so_van_ban}}## {{so_so_van_ban}}. Sổ văn bản ({{so_vb}} văn bản nhận diện được)
+
+{{bang_so_van_ban}}
+
+{{/hien_so_van_ban}}{{#hien_vb_mat_khan}}## {{so_vb_mat_khan}}. Văn bản MẬT / KHẨN cần lưu ý ({{so_mat_khan}})
+
+{{bang_mat_khan}}
+
+{{/hien_vb_mat_khan}}{{#hien_phieu_tom_tat}}## {{so_phieu_tom_tat}}. Phiếu tóm tắt từng file
 
 ### File tạo mới ({{so_moi}})
 
@@ -64,4 +80,4 @@
 
 - …
 
-{{/hien_nhan_xet}}*Báo cáo được tạo tự động bởi KiScan lúc {{ngay_lap}}.*
+{{/hien_nhan_xet}}*Báo cáo được tạo tự động bởi KiiScan lúc {{ngay_lap}}.*

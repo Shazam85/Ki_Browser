@@ -7,7 +7,7 @@ import math
 import re
 from collections import Counter
 
-log = logging.getLogger("kiscan")
+log = logging.getLogger("kiiscan")
 
 STOP_VI = set("""
 và của là có các cho được trong với những này một không đã để người khi đến từ theo

@@ -111,6 +111,14 @@ def apply_theme(root, ui: dict) -> dict:
               selectbackground=[("readonly", c["panel"])], selectforeground=[("readonly", c["fg"])])
     style.configure("TScrollbar", background=c["header"], troughcolor=c["bg"], bordercolor=c["border"])
     style.configure("TSeparator", background=c["border"])
+    # ô số liệu (Tổng quan lãnh đạo)
+    sc = status_colors(c)
+    style.configure("Tile.TFrame", background=c["panel"], bordercolor=c["border"], relief="solid", borderwidth=1)
+    style.configure("TileCap.TLabel", background=c["panel"], foreground=c["muted"])
+    for name, col in (("TileNum", c["accent"]), ("TileBad", sc["bad"]), ("TileWarn", sc["warn"]),
+                      ("TileGood", sc["good"])):
+        style.configure(f"{name}.TLabel", background=c["panel"], foreground=col, font=("TkDefaultFont", size + 12, "bold"))
+    style.configure("Bad.TLabel", background=c["bg"], foreground=sc["bad"], font=bold)
 
     # widget tk thuần (Text, Listbox, danh sách thả xuống của Combobox, cửa sổ con)
     root.option_add("*TCombobox*Listbox.background", c["panel"])
@@ -119,6 +127,19 @@ def apply_theme(root, ui: dict) -> dict:
     root.option_add("*TCombobox*Listbox.selectForeground", c["fg"])
     _recolor(root, c)
     return c
+
+
+def status_colors(c: dict) -> dict:
+    """Màu cảnh báo đọc rõ trên nền sáng lẫn nền tối."""
+    dark = _luma(c["panel"]) < 0.45
+    return {"bad": "#FF6B6B" if dark else "#C62828", "warn": "#FFB74D" if dark else "#E65100",
+            "good": "#81C784" if dark else "#2E7D32"}
+
+
+def _luma(hexcolor: str) -> float:
+    h = hexcolor.lstrip("#")
+    r, g, b = (int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    return 0.299 * r + 0.587 * g + 0.114 * b
 
 
 def style_tk_widget(w, c):

@@ -8,19 +8,19 @@ from datetime import date, datetime
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 _tmp = tempfile.mkdtemp()
-os.environ["KISCAN_DATA"] = os.path.join(_tmp, "data")
+os.environ["KIISCAN_DATA"] = os.path.join(_tmp, "data")
 
-from kiscan import timeutil as tu  # noqa: E402
-from kiscan.config import load_config  # noqa: E402
-from kiscan.db import Database  # noqa: E402
-from kiscan.docx_writer import Docx  # noqa: E402
-from kiscan.extract import extract_text  # noqa: E402
-from kiscan.planner import create_next_week_plan, load_plan, save_plan  # noqa: E402
-from kiscan.report import build_report  # noqa: E402
-from kiscan.scanner import Scanner  # noqa: E402
-from kiscan.scheduler import is_due  # noqa: E402
-from kiscan.summarize import keywords, summarize_offline  # noqa: E402
-from kiscan.templating import render, safe_format  # noqa: E402
+from kiiscan import timeutil as tu  # noqa: E402
+from kiiscan.config import load_config  # noqa: E402
+from kiiscan.db import Database  # noqa: E402
+from kiiscan.docx_writer import Docx  # noqa: E402
+from kiiscan.extract import extract_text  # noqa: E402
+from kiiscan.planner import create_next_week_plan, load_plan, save_plan  # noqa: E402
+from kiiscan.report import build_report  # noqa: E402
+from kiiscan.scanner import Scanner  # noqa: E402
+from kiiscan.scheduler import is_due  # noqa: E402
+from kiiscan.summarize import keywords, summarize_offline  # noqa: E402
+from kiiscan.templating import render, safe_format  # noqa: E402
 
 try:
     import fpdf  # noqa: F401
@@ -78,7 +78,7 @@ def make_png(path, w=40, h=30):
 
 
 def make_xlsx(path):
-    from kiscan.xlsx_writer import Workbook
+    from kiiscan.xlsx_writer import Workbook
     wb = Workbook()
     sh = wb.add_sheet("Doanh thu")
     sh.add_table(["Tháng", "Doanh thu"], [["Tháng 11", 1200], ["Tháng 12", 1500]])
@@ -86,7 +86,7 @@ def make_xlsx(path):
 
 
 def make_pdf(path):
-    from kiscan.pdf_writer import md_to_pdf
+    from kiiscan.pdf_writer import md_to_pdf
     md_to_pdf("# Biên bản nghiệm thu\n\nBiên bản nghiệm thu công trình trường học đã được ký kết "
               "giữa chủ đầu tư và nhà thầu thi công vào cuối tháng.", path, "Biên bản")
 
@@ -200,7 +200,7 @@ class PdfFallbackTests(unittest.TestCase):
     def test_missing_pdf_engine_keeps_other_formats(self):
         from unittest import mock
 
-        from kiscan import report
+        from kiiscan import report
         out = tempfile.mkdtemp()
         warns = []
         with mock.patch.object(report, "write_pdf", side_effect=RuntimeError("thiếu fpdf2")):
@@ -212,7 +212,7 @@ class PdfFallbackTests(unittest.TestCase):
 
 class ImageTests(unittest.TestCase):
     def test_png_info(self):
-        from kiscan.imageinfo import _header_size, image_info
+        from kiiscan.imageinfo import _header_size, image_info
         p = os.path.join(_tmp, "i.png")
         make_png(p, 64, 48)
         self.assertEqual(_header_size(p), ("PNG", 64, 48))
@@ -221,7 +221,7 @@ class ImageTests(unittest.TestCase):
 
 class FileTypeTests(unittest.TestCase):
     def test_groups(self):
-        from kiscan.filetypes import allowed_extensions
+        from kiiscan.filetypes import allowed_extensions
         a = allowed_extensions({"scan_groups": ["word", "excel", "pdf", "image"]})
         for e in (".docx", ".doc", ".xlsx", ".xls", ".pdf", ".jpg", ".png", ".heic"):
             self.assertIn(e, a)
@@ -231,7 +231,7 @@ class FileTypeTests(unittest.TestCase):
 
 class ThemeTests(unittest.TestCase):
     def test_resolve(self):
-        from kiscan.theme import THEMES, resolve_colors
+        from kiiscan.theme import THEMES, resolve_colors
         c = resolve_colors({"theme": "Tối", "colors": {"accent": "#FF0000", "bg": "sai"}})
         self.assertEqual(c["accent"], "#FF0000")
         self.assertEqual(c["bg"], THEMES["Tối"]["bg"])

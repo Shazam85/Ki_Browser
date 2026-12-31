@@ -1,24 +1,24 @@
-# Kiểm thử KiScan (file_scanner/) trên Windows thật của GitHub.
+# Kiểm thử KiiScan (KiiScan/) trên Windows thật của GitHub.
 # Chạy: unit test (Python 3.10 & 3.13), kiểm thử đầu-cuối (dòng lệnh, giao diện, Task Scheduler),
-# đóng gói KiScan.exe rồi chạy thử bản .exe. Ảnh chụp giao diện, báo cáo mẫu và .exe ở mục "Artifacts".
-name: KiScan Windows
+# đóng gói KiiScan.exe rồi chạy thử bản .exe, sau đó đăng bản phát hành (pre-release) có link tải cố định.
+name: KiiScan Windows
 
 on:
   workflow_dispatch:
   push:
     branches: [main, 'claude/**']
-    paths: ['file_scanner/**', '.github/workflows/kiscan-windows.yml']
+    paths: ['KiiScan/**', '.github/workflows/kiiscan-windows.yml']
 
 permissions:
   contents: read
 
 concurrency:
-  group: kiscan-${{ github.ref }}
+  group: kiiscan-${{ github.ref }}
   cancel-in-progress: true
 
 defaults:
   run:
-    working-directory: file_scanner
+    working-directory: KiiScan
 
 jobs:
   unit:
@@ -41,6 +41,9 @@ jobs:
 
   e2e:
     runs-on: windows-latest
+    needs: unit
+    permissions:
+      contents: write   # chỉ để đăng bản phát hành KiiScan (pre-release) kèm file tải về
     env:
       PYTHONIOENCODING: utf-8
       PYTHONUTF8: '1'
@@ -53,19 +56,42 @@ jobs:
         run: python -m pip install -r requirements-optional.txt openpyxl python-docx pyinstaller
       - name: Kiểm thử đầu-cuối (dòng lệnh + giao diện + Task Scheduler)
         run: python tests/windows_e2e.py --gui --tasks
-      - name: Đóng gói KiScan.exe
-        run: python -m PyInstaller --noconfirm --windowed --name KiScan --add-data "templates;templates" kiscan_app.py
+      - name: Đóng gói KiiScan.exe (bản gọn nhẹ)
+        run: python build_exe.py --zip
       - name: Chạy thử bản .exe
-        run: python tests/windows_e2e.py --exe dist\KiScan\KiScan.exe
-      - name: Tải kết quả
+        run: python tests/windows_e2e.py --exe dist\KiiScan\KiiScan.exe
+      - name: Gói bản chạy bằng Python (portable, rất nhẹ)
+        working-directory: .
+        run: git archive --format=zip --prefix=KiiScan/ -o KiiScan/dist/KiiScan-Python-portable.zip HEAD:KiiScan
+      - name: Tải kết quả kiểm thử
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: kiscan-ket-qua-windows
-          path: file_scanner/e2e_out
-      - name: Tải KiScan.exe
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: KiScan-windows-exe
-          path: file_scanner/dist/KiScan
+          name: kiiscan-ket-qua-windows
+          path: KiiScan/e2e_out
+      - name: Phát hành (link tải cố định)
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ver = (Select-String -Path kiiscan\__init__.py -Pattern '__version__ = "(.+)"').Matches[0].Groups[1].Value
+          $tag = "kiiscan-v$ver"
+          $exe = [math]::Round((Get-Item dist\KiiScan-Windows-x64.zip).Length / 1MB, 1)
+          $py = [math]::Round((Get-Item dist\KiiScan-Python-portable.zip).Length / 1MB, 2)
+          $notes = @"
+          **KiiScan $ver** — quét & tóm tắt văn bản, sổ văn bản, quản lý hồ sơ cấp phép đa lĩnh vực / Trung tâm tài chính quốc tế,
+          cảnh báo hạn theo ngày làm việc, báo cáo lãnh đạo Excel/Word/PDF, kế hoạch tuần. Chạy offline trên Windows.
+
+          | File | Dùng khi | Dung lượng |
+          |---|---|---|
+          | KiiScan-Windows-x64.zip | Máy **không cần cài Python**: giải nén, chạy ``KiiScan\KiiScan.exe`` | $exe MB |
+          | KiiScan-Python-portable.zip | Máy đã có Python 3.10+: giải nén, chạy ``CAI_DAT_WINDOWS.bat`` | $py MB |
+
+          Đã kiểm thử tự động trên Windows (unit test Python 3.10 & 3.13, dòng lệnh, giao diện, Task Scheduler, bản .exe)
+          tại commit $env:GITHUB_SHA.
+          "@
+          gh release delete $tag --cleanup-tag -y 2>$null
+          gh release create $tag dist\KiiScan-Windows-x64.zip dist\KiiScan-Python-portable.zip `
+            --target $env:GITHUB_SHA --title "KiiScan $ver (Windows)" --notes $notes --prerelease --latest=false
+          gh release view $tag --json url,assets --jq '.url, (.assets[] | .name + "  " + .url)'

@@ -13,7 +13,7 @@ from .paths import data_path, resolve
 from .report import build_context, output_name, pdf_options, write_outputs
 from .xlsx_writer import S_BOLD, S_TITLE, Workbook
 
-log = logging.getLogger("kiscan")
+log = logging.getLogger("kiiscan")
 
 
 def plan_json_path(year: int, week: int) -> str:
@@ -182,7 +182,7 @@ def render_plan_md(plan: dict, cfg: dict) -> str:
         upd = tu.fmt_dt(datetime.fromisoformat(plan.get("updated", "")))
     except ValueError:
         upd = ""
-    L.append(f"*Kế hoạch được tạo bởi KiScan. Cập nhật lúc {upd}.*")
+    L.append(f"*Kế hoạch được tạo bởi KiiScan. Cập nhật lúc {upd}.*")
     return "\n".join(L)
 
 

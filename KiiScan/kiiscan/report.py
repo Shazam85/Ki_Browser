@@ -12,6 +12,7 @@ from .columns import COLUMNS, SECTIONS, active_columns, column_label, sections
 from .config import template_path
 from .extract import can_extract, extract_meta, extract_text, file_type_label
 from .filetypes import IMAGE_EXT, allowed_extensions
+from .hanhchinh import phan_loai_linh_vuc, phan_tich
 from .imageinfo import describe
 from .paths import resolve
 from .pdf_writer import write_pdf
@@ -19,7 +20,10 @@ from .summarize import summarize
 from .templating import render, safe_format
 from .xlsx_writer import S_BOLD, S_TITLE, Workbook
 
-log = logging.getLogger("kiscan")
+log = logging.getLogger("kiiscan")
+META_VERSION = 3  # tăng khi bổ sung trường siêu dữ liệu -> file cũ được phân tích lại
+VB_KEYS = ("so_ky_hieu", "ngay_ban_hanh", "loai_van_ban", "co_quan", "trich_yeu", "do_mat", "do_khan",
+           "linh_vuc", "ma_so_dn", "han_trong_vb", "so_tien")
 
 KIND_FILE_LABEL = {"day": "Ngay", "yesterday": "Ngay", "week": "Tuan", "last_week": "Tuan",
                    "month": "Thang", "last_month": "Thang", "range": "GiaiDoan"}
@@ -61,15 +65,30 @@ def analyze(cfg, rec) -> dict:
                          "word_count": 0}
             except Exception as e:
                 log.warning("Claude không mô tả được ảnh %s (%s) — dùng thông tin offline", path, e)
+        lv = phan_loai_linh_vuc(rec["name"] + "\n" + (r.get("summary") or ""), cfg, 1)
+        if lv:
+            meta["linh_vuc"] = lv[0]
     else:
         text = extract_text(path, int(scfg.get("max_chars", 200000)))
         r = summarize(text, cfg, rec["name"])
         if not text.strip() and ext == ".pdf":
             r["summary"] = "(PDF dạng ảnh scan hoặc không có lớp chữ — cần OCR để đọc nội dung)"
+        try:
+            meta.update(phan_tich(text, rec["name"], cfg))
+        except Exception as e:  # không để lỗi nhận diện làm hỏng báo cáo
+            log.warning("Không nhận diện được văn bản %s: %s", path, e)
     if err and not r.get("summary"):
         r["engine"] = f"lỗi: {err}"
+    meta["_v"] = META_VERSION
     r["meta"] = meta
     return r
+
+
+def _meta_current(rec) -> bool:
+    try:
+        return json.loads(rec.get("meta") or "{}").get("_v") == META_VERSION
+    except ValueError:
+        return False
 
 
 def ensure_summary(cfg, db, rec, progress=None):
@@ -77,7 +96,7 @@ def ensure_summary(cfg, db, rec, progress=None):
     if not scfg.get("enabled", True) or rec.get("deleted"):
         return rec
     if (rec.get("summary_mtime") == rec.get("mtime") and rec.get("summary") is not None
-            and rec.get("meta") is not None):
+            and rec.get("meta") is not None and _meta_current(rec)):
         return rec
     ext = (rec.get("ext") or "").lower()
     if not (can_extract(ext) or ext in IMAGE_EXT) or \
@@ -162,6 +181,7 @@ def _item(rec, stt, form_tpl):
         "so_trang": meta.get("so_trang", ""), "kich_thuoc_anh": meta.get("kich_thuoc_anh", ""),
         "ngay_chup": meta.get("ngay_chup", ""), "thiet_bi": meta.get("thiet_bi", ""),
         "tac_gia": meta.get("tac_gia", ""), "tieu_de_tl": meta.get("tieu_de_tl", ""),
+        **{k: meta.get(k, "") for k in VB_KEYS},
         "ghi_chu": "" if not engine.startswith("lỗi") else "Không đọc được nội dung (" + engine[5:] + ")",
     }
     item["phieu"] = render(form_tpl, item).rstrip() + "\n"
@@ -179,7 +199,7 @@ def md_table(header, rows) -> str:
     return "\n".join(out)
 
 
-ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
+ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV"]
 
 
 def build_context(cfg, db, kind, start, end, progress=None):
@@ -222,6 +242,15 @@ def build_context(cfg, db, kind, start, end, progress=None):
                   "moi": v["moi"], "sua": v["sua"], "xoa": v["xoa"]} for k, v in days.items()
                  if v or len(days) <= 31]
     active = created + modified
+    lv_count = Counter()
+    for x in tat_ca:
+        for lv in (x.get("linh_vuc") or "").split(", "):
+            if lv:
+                lv_count[lv] += 1
+    so_vb = [x for x in tat_ca if x.get("so_ky_hieu") or x.get("loai_van_ban")]
+    so_vb.sort(key=lambda x: (tu.parse_date(x["ngay_ban_hanh"]) if x.get("ngay_ban_hanh") else datetime.min.date(),
+                              x.get("so_ky_hieu", "")))
+    mat_khan = [x for x in tat_ca if x.get("do_mat") or x.get("do_khan")]
     by_type = Counter(file_type_label(r.get("ext") or "") for r in active)
     by_dir = Counter(os.path.dirname(r["path"]) for r in active)
     w = tu.week_info(start)
@@ -229,6 +258,13 @@ def build_context(cfg, db, kind, start, end, progress=None):
     sec = sections(rcfg)
     if not ds_xoa:
         sec["ds_xoa"] = False
+    if not mat_khan:
+        sec["vb_mat_khan"] = False
+    vb_head = ["STT", "Số / ký hiệu", "Ngày", "Loại", "Cơ quan ban hành", "Trích yếu", "Độ mật/khẩn", "Lĩnh vực", "File"]
+    vb_rows = [[i, x.get("so_ky_hieu", ""), x.get("ngay_ban_hanh", ""), x.get("loai_van_ban", ""),
+                x.get("co_quan", ""), x.get("trich_yeu", ""),
+                " ".join(v for v in (x.get("do_mat"), x.get("do_khan")) if v), x.get("linh_vuc", ""), x["ten_file"]]
+               for i, x in enumerate(so_vb, 1)]
     ctx = {
         "tieu_de": f"{title} {KIND_TITLE.get(kind, '')}".strip(),
         "ky_bao_cao": tu.period_label(kind, start, end),
@@ -244,6 +280,13 @@ def build_context(cfg, db, kind, start, end, progress=None):
         "theo_ngay": theo_ngay,
         "theo_loai": [{"loai": k, "so": v} for k, v in by_type.most_common()],
         "theo_thu_muc": [{"thu_muc": k, "so": v} for k, v in by_dir.most_common(30)],
+        "theo_linh_vuc": [{"linh_vuc": k, "so": v} for k, v in lv_count.most_common()],
+        "so_vb": len(so_vb), "vb_head": vb_head, "vb_rows": vb_rows,
+        "bang_so_van_ban": md_table(vb_head, vb_rows) if vb_rows else "Chưa nhận diện được văn bản hành chính nào trong kỳ.",
+        "so_mat_khan": len(mat_khan),
+        "bang_mat_khan": md_table(["Số / ký hiệu", "Trích yếu", "Độ mật", "Độ khẩn", "File"],
+                                  [[x.get("so_ky_hieu", ""), x.get("trich_yeu", ""), x.get("do_mat", ""),
+                                    x.get("do_khan", ""), x["ten_file"]] for x in mat_khan]),
         "ds_moi": ds_moi, "ds_sua": ds_sua, "ds_xoa": ds_xoa, "co_xoa": bool(ds_xoa),
         "ds_tat_ca": tat_ca,
         "cot_khoa": cols, "cot_tieu_de": headers, "bang_dong": table_rows,
@@ -352,6 +395,12 @@ def report_workbook(ctx, rcfg):
         if sec.get("theo_thu_muc"):
             d = wb.add_sheet("Theo thư mục")
             d.add_table(["Thư mục", "Số file"], [[x["thu_muc"], x["so"]] for x in ctx["theo_thu_muc"]], widths=[80, 10])
+        if sec.get("theo_linh_vuc") and ctx["theo_linh_vuc"]:
+            d = wb.add_sheet("Theo lĩnh vực")
+            d.add_table(["Lĩnh vực", "Số file"], [[x["linh_vuc"], x["so"]] for x in ctx["theo_linh_vuc"]], widths=[34, 10])
+        if sec.get("so_van_ban") and ctx["vb_rows"]:
+            d = wb.add_sheet("Sổ văn bản")
+            d.add_table(ctx["vb_head"], ctx["vb_rows"], widths=[6, 18, 12, 14, 30, 60, 14, 26, 30])
         if ctx["ds_xoa"]:
             d = wb.add_sheet("Đã xóa")
             d.add_table(["Đường dẫn", "Phát hiện lúc"], [[x["duong_dan"], x["thoi_gian"]] for x in ctx["ds_xoa"]],

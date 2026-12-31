@@ -16,7 +16,7 @@ def bundled_dir(name: str) -> str:
 
 
 def data_dir() -> str:
-    d = os.environ.get("KISCAN_DATA") or os.path.join(app_root(), "data")
+    d = os.environ.get("KIISCAN_DATA") or os.environ.get("KISCAN_DATA") or os.path.join(app_root(), "data")
     os.makedirs(d, exist_ok=True)
     return d
 

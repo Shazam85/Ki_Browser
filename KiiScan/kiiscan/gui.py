@@ -1,4 +1,4 @@
-"""Giao diện đồ họa KiScan (Tkinter - có sẵn trong Python, chạy offline)."""
+"""Giao diện đồ họa KiiScan (Tkinter - có sẵn trong Python, chạy offline)."""
 import logging
 import os
 import queue
@@ -27,7 +27,7 @@ from .filetypes import DEFAULT_GROUPS, FILE_GROUPS
 from .theme import COLOR_KEYS, THEMES, apply_theme, resolve_colors
 from .theme import _recolor as recolor_tree
 
-log = logging.getLogger("kiscan")
+log = logging.getLogger("kiiscan")
 FORMATS = [("xlsx", "Excel (.xlsx)"), ("docx", "Word (.docx)"), ("pdf", "PDF"),
            ("html", "HTML"), ("md", "Markdown"), ("csv", "CSV"), ("txt", "TXT")]
 KIND_VI = {"new": "Mới", "modified": "Đã sửa", "deleted": "Đã xóa"}
@@ -84,8 +84,8 @@ class App(tk.Tk):
         self.q = queue.Queue()
         self.stop_event = threading.Event()
         self.worker = None
-        self.title(f"{APP_NAME} {__version__} — Quét file, tóm tắt, báo cáo & kế hoạch tuần")
-        self.geometry("1150x720")
+        self.title(f"{APP_NAME} {__version__} — Quản lý hồ sơ, văn bản, báo cáo & kế hoạch (offline)")
+        self.geometry("1200x740")
         self.minsize(900, 560)
         self.colors = apply_theme(self, self.cfg.get("ui", {}))
         h = QueueLogHandler(self.q)
@@ -96,6 +96,8 @@ class App(tk.Tk):
         nb = ttk.Notebook(self)
         nb.pack(fill="both", expand=True, padx=6, pady=(0, 4))
         self.nb = nb
+        self.tab_dash = ttk.Frame(nb)
+        self.tab_hoso = ttk.Frame(nb)
         self.tab_scan = ttk.Frame(nb)
         self.tab_report = ttk.Frame(nb)
         self.tab_plan = ttk.Frame(nb)
@@ -103,12 +105,14 @@ class App(tk.Tk):
         self.tab_settings = ttk.Frame(nb)
         self.tab_theme = ttk.Frame(nb)
         self.tab_log = ttk.Frame(nb)
-        nb.add(self.tab_scan, text="  1. Thư mục & Quét  ")
-        nb.add(self.tab_report, text="  2. Báo cáo  ")
-        nb.add(self.tab_plan, text="  3. Kế hoạch tuần  ")
-        nb.add(self.tab_sched, text="  4. Lịch trình  ")
-        nb.add(self.tab_settings, text="  5. Cài đặt & Mẫu  ")
-        nb.add(self.tab_theme, text="  6. Giao diện & màu  ")
+        nb.add(self.tab_dash, text="  Tổng quan  ")
+        nb.add(self.tab_hoso, text="  Hồ sơ cấp phép  ")
+        nb.add(self.tab_scan, text="  Thư mục & Quét  ")
+        nb.add(self.tab_report, text="  Báo cáo  ")
+        nb.add(self.tab_plan, text="  Kế hoạch tuần  ")
+        nb.add(self.tab_sched, text="  Lịch trình  ")
+        nb.add(self.tab_settings, text="  Cài đặt & Mẫu  ")
+        nb.add(self.tab_theme, text="  Giao diện & màu  ")
         nb.add(self.tab_log, text="  Nhật ký  ")
         self._build_scan_tab()
         self._build_report_tab()
@@ -120,6 +124,9 @@ class App(tk.Tk):
 
         self.status = tk.StringVar(value=f"Dữ liệu lưu tại: {data_dir()}")
         ttk.Label(self, textvariable=self.status, anchor="w", style="Status.TLabel").pack(fill="x", side="bottom")
+        from .gui_hoso import DashboardTab, HoSoTab
+        self.hoso_tab = HoSoTab(self, self.tab_hoso)
+        self.dash = DashboardTab(self, self.tab_dash)
 
         self.colors = apply_theme(self, self.cfg.get("ui", {}))
         self.scheduler = Scheduler(lambda: self.cfg, self.db,
@@ -137,6 +144,10 @@ class App(tk.Tk):
         ttk.Label(bar, textvariable=self.clock, style="Clock.TLabel").pack(side="left")
         self.sched_lbl = tk.StringVar()
         ttk.Label(bar, textvariable=self.sched_lbl, style="Accent.TLabel").pack(side="right")
+        self.alert = tk.StringVar()
+        lbl = ttk.Label(bar, textvariable=self.alert, style="Bad.TLabel", cursor="hand2")
+        lbl.pack(side="right", padx=16)
+        lbl.bind("<Button-1>", lambda e: self.hoso_tab.show_filter("qua_han"))
 
     def _tick_clock(self):
         now = datetime.now()
@@ -663,7 +674,7 @@ class App(tk.Tk):
         top = ttk.Frame(t)
         top.pack(fill="x", padx=6, pady=6)
         self.v_sched_on = tk.BooleanVar(value=self.cfg["schedule"].get("enabled", False))
-        ttk.Checkbutton(top, text="BẬT lịch tự động trong ứng dụng (khi KiScan đang mở)",
+        ttk.Checkbutton(top, text="BẬT lịch tự động trong ứng dụng (khi KiiScan đang mở)",
                         variable=self.v_sched_on, command=self._toggle_sched).pack(side="left")
         self.v_catch = tk.BooleanVar(value=self.cfg["schedule"].get("catch_up", True))
         ttk.Checkbutton(top, text="Chạy bù nếu lỡ giờ trong ngày", variable=self.v_catch,
@@ -684,9 +695,9 @@ class App(tk.Tk):
         ttk.Button(b, text="🗑 Xóa", command=self._delete_job).pack(side="left")
         ttk.Button(b, text="▶ Chạy thử ngay", command=self._run_job_now).pack(side="left", padx=12)
 
-        win = ttk.LabelFrame(t, text="Chạy cả khi chưa mở KiScan (Windows Task Scheduler)")
+        win = ttk.LabelFrame(t, text="Chạy cả khi chưa mở KiiScan (Windows Task Scheduler)")
         win.pack(fill="x", padx=6, pady=6)
-        ttk.Label(win, text="Đăng ký các lịch đang bật vào Task Scheduler của Windows (thư mục \\KiScan). "
+        ttk.Label(win, text="Đăng ký các lịch đang bật vào Task Scheduler của Windows (thư mục \\KiiScan). "
                             "Máy chỉ cần bật, không cần mở ứng dụng.").pack(anchor="w", padx=4)
         bb = ttk.Frame(win)
         bb.pack(anchor="w", padx=4, pady=4)
@@ -1110,6 +1121,16 @@ class App(tk.Tk):
     def apply_ui(self):
         self.colors = apply_theme(self, self.cfg["ui"])
         self._refresh_swatches()
+        if getattr(self, "dash", None):
+            self.dash.refresh()
+            self.hoso_tab.refresh()
+
+    def open_file(self, path):
+        open_path(path)
+
+    def open_dir(self, path):
+        os.makedirs(path, exist_ok=True)
+        open_path(path)
 
     def _pick_color(self, key):
         cur = resolve_colors(self.cfg["ui"])[key]
@@ -1134,7 +1155,7 @@ class App(tk.Tk):
         self.log_text = tk.Text(self.tab_log, wrap="word", font=("Consolas", 9))
         self.log_text.pack(fill="both", expand=True, padx=6, pady=6)
         ttk.Button(self.tab_log, text="Mở file nhật ký đầy đủ",
-                   command=lambda: open_path(data_path("kiscan.log"))).pack(anchor="e", padx=6, pady=4)
+                   command=lambda: open_path(data_path("kiiscan.log"))).pack(anchor="e", padx=6, pady=4)
 
 
 def run_gui():

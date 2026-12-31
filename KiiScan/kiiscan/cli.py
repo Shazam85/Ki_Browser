@@ -14,11 +14,11 @@ from .paths import data_dir, data_path
 
 
 def setup_logging(verbose=False):
-    log = logging.getLogger("kiscan")
+    log = logging.getLogger("kiiscan")
     if log.handlers:
         return log
     log.setLevel(logging.INFO)
-    fh = RotatingFileHandler(data_path("kiscan.log"), maxBytes=2_000_000, backupCount=3,
+    fh = RotatingFileHandler(data_path("kiiscan.log"), maxBytes=2_000_000, backupCount=3,
                              encoding="utf-8")
     fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s", "%d/%m/%Y %H:%M:%S"))
     log.addHandler(fh)
@@ -43,7 +43,7 @@ def main(argv=None):
         except Exception:
             pass
     argv = sys.argv[1:] if argv is None else argv
-    p = argparse.ArgumentParser(prog="kiscan", description="KiScan - quét file, tóm tắt, báo cáo, kế hoạch tuần")
+    p = argparse.ArgumentParser(prog="kiiscan", description="KiiScan - quét file, tóm tắt, báo cáo, kế hoạch tuần")
     p.add_argument("--version", action="version", version=__version__)
     sub = p.add_subparsers(dest="cmd")
 
@@ -78,6 +78,30 @@ def main(argv=None):
     sc = sub.add_parser("schedule", help="Lịch trình: run | install | uninstall | list")
     sc.add_argument("action", choices=["run", "install", "uninstall", "list"])
 
+    hs = sub.add_parser("hoso", help="Hồ sơ cấp phép: list | add | import | export | canh-bao | history")
+    hs.add_argument("action", choices=["list", "add", "import", "export", "canh-bao", "history"])
+    hs.add_argument("file", nargs="?", help="File Excel/CSV để nhập (import)")
+    for k in ("ma_ho_so", "doanh_nghiep", "ma_so_dn", "linh_vuc", "thu_tuc", "kenh", "ngay_nhan", "so_ngay",
+              "han_xl", "trang_thai", "can_bo", "ngay_hoan_thanh", "so_giay_phep", "han_giay_phep", "ghi_chu"):
+        hs.add_argument("--" + k.replace("_", "-"), dest=k)
+    hs.add_argument("--format", default="xlsx", help="xlsx,docx,pdf (export)")
+
+    ld = sub.add_parser("lanhdao", help="Báo cáo lãnh đạo: kết quả giải quyết hồ sơ + cảnh báo + văn bản")
+    ld.add_argument("--period", default="month", choices=list(tu.PERIODS))
+    ld.add_argument("--date", help="Ngày tham chiếu dd/mm/yyyy")
+    ld.add_argument("--from", dest="date_from")
+    ld.add_argument("--to", dest="date_to")
+    ld.add_argument("--format", help="xlsx,docx,pdf,html")
+
+    bk = sub.add_parser("backup", help="Sao lưu dữ liệu ra file .zip (hoặc --restore file.zip)")
+    bk.add_argument("--dir", help="Thư mục lưu bản sao (mặc định data/backup)")
+    bk.add_argument("--restore", help="Khôi phục từ file .zip")
+
+    ng = sub.add_parser("ngay-nghi", help="Xem ngày nghỉ lễ, Tết trong năm / tính hạn theo ngày làm việc")
+    ng.add_argument("--nam", type=int, default=date.today().year)
+    ng.add_argument("--tu", help="Ngày nhận dd/mm/yyyy để tính hạn")
+    ng.add_argument("--so-ngay", type=int, help="Số ngày làm việc")
+
     args = p.parse_args(argv)
     if args.cmd in (None, "gui"):
         setup_logging()
@@ -95,6 +119,46 @@ def main(argv=None):
         _print(tu.vn_full(today))
         _print(f"Tuần {w['week']:02d}/{w['year']}: từ {tu.fmt_date(w['monday'])} đến "
                f"{tu.fmt_date(w['sunday'])} — năm {w['year']} có {w['weeks_in_year']} tuần")
+        return 0
+
+    if args.cmd == "ngay-nghi":
+        from .ngaylamviec import Calendar
+        cal = Calendar(cfg)
+        if args.tu and args.so_ngay is not None:
+            han = cal.add_working_days(tu.parse_date(args.tu), args.so_ngay)
+            _print(f"Nhận {args.tu} + {args.so_ngay} ngày làm việc -> hạn: {tu.vn_full(han)}")
+            return 0
+        _print(f"Ngày nghỉ lễ, Tết năm {args.nam} (đã gồm nghỉ bù):")
+        for dd in cal.holidays_in(args.nam):
+            _print("  ", tu.vn_full(dd))
+        return 0
+
+    if args.cmd == "backup":
+        from .backup import make_backup, restore_backup
+        if args.restore:
+            db.close()
+            names = restore_backup(args.restore)
+            _print(f"Đã khôi phục {len(names)} file.")
+            return 0
+        _print("Đã sao lưu:", make_backup(cfg, args.dir))
+        return 0
+
+    if args.cmd == "hoso":
+        return _cmd_hoso(args, cfg, db)
+
+    if args.cmd == "lanhdao":
+        from .lanhdao import build as build_lanhdao
+        start = tu.parse_date(args.date_from or args.date) if (args.date_from or args.date) else None
+        end = tu.parse_date(args.date_to) if args.date_to else None
+        fmts = [f.strip() for f in args.format.split(",")] if args.format else None
+        r = build_lanhdao(cfg, db, args.period, start, end, fmts)
+        t = r["context"]["tong"]
+        _print(f"Kỳ: {r['context']['ky_bao_cao']} — nhận {t['tong']} hồ sơ, đã giải quyết {t['da_gq']} "
+               f"(đúng hạn {r['context']['ty_le']}), đang giải quyết {t['dang_gq']} ({t['dang_qua_han']} quá hạn)")
+        for x in r["paths"]:
+            _print("  ->", x)
+        for w in r.get("warnings", []):
+            _print("  [!]", w)
         return 0
 
     if args.cmd == "add-folder":
@@ -116,7 +180,7 @@ def main(argv=None):
     if args.cmd == "scan":
         folders = [os.path.abspath(f) for f in args.folders] or None
         if not (folders or cfg["folders"]):
-            _print("Chưa có thư mục nào. Dùng: kiscan add-folder <thư mục>")
+            _print("Chưa có thư mục nào. Dùng: kiiscan add-folder <thư mục>")
             return 1
         res = Scanner(cfg, db).scan(folders, progress=lambda m, n: _print(m))
         if args.list:
@@ -198,4 +262,48 @@ def main(argv=None):
             except KeyboardInterrupt:
                 s.stop()
         return 0
+    return 0
+
+
+def _cmd_hoso(args, cfg, db):
+    from .hoso import FIELDS, HoSoStore, vn
+    from .jobs import canh_bao_text
+    store = HoSoStore(db, cfg)
+    if args.action == "add":
+        data = {k: getattr(args, k) for k in FIELDS if getattr(args, k, None) not in (None, "")}
+        hid = store.save(data)
+        r = store.get(hid)
+        _print(f"Đã lưu {r['ma_ho_so']}: {r['thu_tuc'] or ''} — hạn {vn(r['han_xl'])} ({store.tinh_trang(r)[1]})")
+        return 0
+    if args.action == "import":
+        if not args.file:
+            _print("Cần đường dẫn file Excel/CSV")
+            return 1
+        from .xlsx_reader import read_table
+        res = store.import_rows(read_table(args.file))
+        _print(f"Nhập xong: thêm {res['them']}, cập nhật {res['cap_nhat']}, bỏ qua {res['bo_qua']} "
+               f"(cột nhận ra: {', '.join(res['cot'])})")
+        for e in res["loi"][:20]:
+            _print("  [!]", e)
+        return 0
+    if args.action == "export":
+        from .lanhdao import export_list
+        for p in export_list(cfg, db, formats=[f.strip() for f in args.format.split(",")]):
+            _print("  ->", p)
+        return 0
+    if args.action == "canh-bao":
+        cb = store.canh_bao()
+        _print(canh_bao_text(cb))
+        for key in ("qua_han", "den_han_hom_nay", "sap_han"):
+            for r in cb[key]:
+                _print(f"  [{r['_tinh_trang']}] {r['ma_ho_so']} {r['doanh_nghiep'] or ''} — {r['thu_tuc'] or ''}"
+                       f" — hạn {vn(r['han_xl'])} — {r['can_bo'] or 'chưa giao'}")
+        return 2 if cb["qua_han"] else 0
+    if args.action == "history":
+        for h in store.history(limit=100):
+            _print(f"{tu.fmt_dt(h['thoi_gian'])} {h['ma_ho_so']} [{h['hanh_dong']}] {h['noi_dung']}")
+        return 0
+    for r in store.all():
+        _print(f"{r['ma_ho_so']:<18} {vn(r['ngay_nhan'])} → {vn(r['han_xl'])}  {r['trang_thai']:<15} "
+               f"{store.tinh_trang(r)[1]:<28} {r['doanh_nghiep'] or ''} — {r['thu_tuc'] or ''}")
     return 0

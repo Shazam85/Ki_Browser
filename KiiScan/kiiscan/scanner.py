@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from .db import Database, _root_prefix
 from .filetypes import allowed_extensions
 
-log = logging.getLogger("kiscan")
+log = logging.getLogger("kiiscan")
 
 
 @dataclass

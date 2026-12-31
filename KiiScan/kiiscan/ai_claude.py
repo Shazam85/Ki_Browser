@@ -62,8 +62,9 @@ def claude_available(cfg: dict) -> str:
     except ImportError:
         return "Chưa cài thư viện: pip install anthropic"
     if not (cfg.get("claude", {}).get("api_key") or os.environ.get("ANTHROPIC_API_KEY")
-            or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
-        return "Chưa có API key (điền trong Cài đặt hoặc đặt ANTHROPIC_API_KEY)"
+            or os.environ.get("ANTHROPIC_AUTH_TOKEN") or os.environ.get("ANTHROPIC_PROFILE")):
+        return ("Chưa thấy API key. Nếu đã đăng nhập bằng lệnh `ant auth login` thì vẫn dùng được; "
+                "nếu chưa: chạy `ant auth login` hoặc điền API key trong Cài đặt / biến ANTHROPIC_API_KEY")
     return "Sẵn sàng (cần kết nối Internet khi tóm tắt)"
 
 

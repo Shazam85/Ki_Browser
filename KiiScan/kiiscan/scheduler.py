@@ -1,7 +1,7 @@
 """Lịch trình tự động.
 
 Hai cách:
- 1. Bộ hẹn giờ trong ứng dụng (khi KiScan đang mở / chạy `kiscan schedule run`).
+ 1. Bộ hẹn giờ trong ứng dụng (khi KiiScan đang mở / chạy `kiiscan schedule run`).
  2. Đăng ký vào Windows Task Scheduler (chạy cả khi chưa mở ứng dụng).
 """
 import json
@@ -17,8 +17,8 @@ from .jobs import run_job
 from .paths import app_root, data_path
 from .timeutil import DAY_KEYS
 
-log = logging.getLogger("kiscan")
-TASK_FOLDER = "KiScan"
+log = logging.getLogger("kiiscan")
+TASK_FOLDER = "KiiScan"
 
 
 def _state_path():
@@ -63,7 +63,7 @@ def is_due(job: dict, now: datetime, last_run: float | None, catch_up=True) -> b
 
 class Scheduler(threading.Thread):
     def __init__(self, get_cfg, db, on_message=None, interval=30):
-        super().__init__(daemon=True, name="KiScanScheduler")
+        super().__init__(daemon=True, name="KiiScanScheduler")
         self.get_cfg = get_cfg
         self.db = db
         self.on_message = on_message
@@ -117,7 +117,7 @@ def _launcher_command(job_name: str) -> str:
     pyw = os.path.join(os.path.dirname(py), "pythonw.exe")
     if os.path.exists(pyw):
         py = pyw  # chạy ngầm, không hiện cửa sổ đen
-    script = os.path.join(app_root(), "kiscan_app.py")
+    script = os.path.join(app_root(), "kiiscan_app.py")
     return f'"{py}" "{script}" run-job "{job_name}"'
 
 
@@ -163,11 +163,13 @@ def uninstall_windows_tasks(cfg: dict) -> str:
         r = subprocess.run(["schtasks", "/Delete", "/F", "/TN", f"{TASK_FOLDER}\\{job['name']}"],
                            capture_output=True, text=True)
         out.append(f"{job['name']}: {'đã xóa' if r.returncode == 0 else 'không có'}")
+        subprocess.run(["schtasks", "/Delete", "/F", "/TN", f"KiScan\\{job['name']}"],  # lịch của bản KiScan cũ
+                       capture_output=True, text=True)
     return "\n".join(out)
 
 
 def _cron_line(job):
-    cmd = f'cd "{app_root()}" && {sys.executable} kiscan_app.py run-job "{job["name"]}"'
+    cmd = f'cd "{app_root()}" && {sys.executable} kiiscan_app.py run-job "{job["name"]}"'
     if job.get("every_minutes"):
         return f"*/{int(job['every_minutes'])} * * * * {cmd}"
     hh, mm = str(job.get("time", "17:00")).split(":")

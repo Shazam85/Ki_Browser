@@ -12,7 +12,7 @@ import subprocess
 import sys
 from datetime import datetime
 
-log = logging.getLogger("kiscan")
+log = logging.getLogger("kiiscan")
 
 FONT_SETS = [
     # (thường, đậm, nghiêng, đậm nghiêng)
@@ -103,8 +103,8 @@ def md_to_pdf(md: str, path: str, title: str = "", options: dict | None = None) 
 
     pdf = PDF(orientation=orientation, unit="mm", format="A4")
     pdf.set_title(title)
-    pdf.set_author(options.get("author", "") or "KiScan")
-    pdf.set_creator("KiScan")
+    pdf.set_author(options.get("author", "") or "KiiScan")
+    pdf.set_creator("KiiScan")
     for style, f in zip(("", "B", "I", "BI"), fonts):
         pdf.add_font("VN", style, f)
     pdf.set_auto_page_break(True, margin=15)
@@ -238,6 +238,6 @@ def write_pdf(md: str, path: str, title: str, options: dict, docx_maker=None) ->
             pass
 
 
-if __name__ == "__main__":  # thử nhanh: python -m kiscan.pdf_writer out.pdf
+if __name__ == "__main__":  # thử nhanh: python -m kiiscan.pdf_writer out.pdf
     md_to_pdf("# Thử PDF tiếng Việt\n\n| Cột | Giá trị |\n|---|---|\n| Tuần | 51 |\n\n- Mục **đậm**",
               sys.argv[1] if len(sys.argv) > 1 else "thu.pdf", "Thử")
