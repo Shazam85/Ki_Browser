@@ -158,6 +158,7 @@ struct App {
     exts: Vec<ext::Info>,
     ext_pending: Option<ext::Info>,
     ext_busy: bool,
+    ext_error: String,
     /// WebView ẩn để quản lý tiện ích khi chưa mở trang nào.
     helper: Option<WebView>,
 }
@@ -280,7 +281,7 @@ pub fn run() {
         window, ui, proxy: proxy.clone(), tabs: vec![], active: 0, next_id: 1, closed: vec![],
         area: (0.0, 0.0, 0.0, 0.0), fullscreen: false, ads, dirty: false, sources, background: None, session: None, signing_in: false, syncing: false,
         rev: 0, sync_at: Instant::now() + Duration::from_secs(3), sync_error: String::new(), outbox: vec![], devices: vec![],
-        exts: vec![], ext_pending: None, ext_busy: false, helper: None, data,
+        exts: vec![], ext_pending: None, ext_busy: false, ext_error: String::new(), helper: None, data,
     };
     app.resume_session();
     app.restore();
@@ -796,7 +797,7 @@ impl App {
                 self.ext_busy = false;
                 match r {
                     Ok(i) => self.ext_pending = Some(i),
-                    Err(e) => self.toast(&e),
+                    Err(e) => self.ext_error = e,
                 }
                 self.push_exts();
             }
@@ -807,7 +808,7 @@ impl App {
                         self.data.exts.insert(id, store_id);
                         self.toast("Đã cài tiện ích. Tải lại các trang đang mở để áp dụng");
                     }
-                    Err(e) => self.toast(&format!("WebView2 không nạp được tiện ích: {e}")),
+                    Err(e) => self.ext_error = format!("WebView2 không nạp được tiện ích: {e}"),
                 }
                 self.list_exts();
             }
@@ -1106,6 +1107,7 @@ impl App {
             Cmd::ExtGet { link } => {
                 if !self.ext_busy {
                     self.ext_busy = true;
+                    self.ext_error.clear();
                     self.ext_pending = None;
                     self.push_exts();
                     let p = self.proxy.clone();
@@ -1301,7 +1303,7 @@ impl App {
     }
 
     fn push_exts(&self) {
-        self.js(format!("kii.exts({})", json!({ "items": self.exts, "pending": self.ext_pending, "busy": self.ext_busy })));
+        self.js(format!("kii.exts({})", json!({ "items": self.exts, "pending": self.ext_pending, "busy": self.ext_busy, "error": self.ext_error })));
     }
 
     fn list_exts(&mut self) {

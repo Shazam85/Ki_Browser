@@ -167,6 +167,7 @@ const PANELS = {
     return [
       p ? el('div', { className: 'box' }, el('b', { textContent: 'Cài “' + p.name + '”?' }), p.access.length ? el('div', { textContent: 'Tiện ích này có thể:' }) : el('div', { textContent: 'Tiện ích này không xin quyền đặc biệt.' }),
         el('ul', {}, ...p.access.map(t => el('li', { textContent: t }))), el('div', { className: 'acts' }, el('button', { className: 'main', textContent: 'Cài', onclick: () => send('ext_install', { id: p.id }) }), el('button', { textContent: 'Không cài', onclick: () => send('ext_cancel', { id: p.id }) }))) : null,
+      X.error ? el('div', { className: 'note err', textContent: X.error }) : null,
       X.busy ? el('div', { className: 'note', textContent: 'Đang tải…' }) : null,
       ...X.items.map(i => el('div', { className: 'box' }, el('b', { textContent: i.name }), el('small', { textContent: ' ' + i.version + (i.enabled ? '' : ' · đang tắt') }), el('div', { className: 'acts' },
         i.popup && i.enabled ? el('button', { textContent: 'Mở', onclick: () => send('ext_open', { id: i.id, options: false }) }) : null,

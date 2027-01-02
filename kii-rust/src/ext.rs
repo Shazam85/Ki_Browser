@@ -97,8 +97,15 @@ pub fn unpack(crx: &[u8], to: &Path) -> Result<(), String> {
         let _ = fs::remove_dir_all(&tmp);
         return Err("Gói tiện ích thiếu manifest.json".into());
     }
-    let _ = fs::remove_dir_all(to);
-    fs::rename(&tmp, to).map_err(io)
+    // Phần mềm diệt virus có thể đang giữ file vừa ghi -> thử lại trong khoảng 5 giây.
+    for i in 0.. {
+        let _ = fs::remove_dir_all(to);
+        match fs::rename(&tmp, to) {
+            Err(_) if i < 25 => std::thread::sleep(std::time::Duration::from_millis(200)),
+            r => return r.map_err(io),
+        }
+    }
+    unreachable!()
 }
 
 fn json(p: &Path) -> Option<Value> {
