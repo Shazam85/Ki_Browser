@@ -140,6 +140,7 @@ Xem **HUONG_DAN_PHAT_HANH.md** để đưa app lên App Store / Google Play và 
 ## Công cụ đi kèm: KiiScan (hồ sơ cấp phép, văn bản, báo cáo lãnh đạo, kế hoạch tuần)
 
 Chương trình độc lập chạy offline trên PC Windows, nằm trong thư mục [`KiiScan/`](KiiScan/README.md).
-Tải bản chạy ngay (không cần cài Python):
-[KiiScan-Windows-x64.zip](https://github.com/shazam85/ki_browser/releases/download/kiiscan-v3.0.0/KiiScan-Windows-x64.zip)
-— trang phát hành: <https://github.com/shazam85/ki_browser/releases/tag/kiiscan-v3.0.0>.
+
+- **KiiScan 4 (Rust, khuyên dùng — 1 file .exe ~8 MB, ít RAM):**
+  [KiiScan-Rust-Windows-x64.zip](https://github.com/shazam85/ki_browser/releases/download/kiiscan-v4.0.0/KiiScan-Rust-Windows-x64.zip)
+- KiiScan 3 (Python): [KiiScan-Windows-x64.zip](https://github.com/shazam85/ki_browser/releases/download/kiiscan-v3.0.0/KiiScan-Windows-x64.zip)

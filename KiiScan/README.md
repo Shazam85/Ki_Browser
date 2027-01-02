@@ -4,7 +4,12 @@ KiiScan là công cụ văn phòng chạy hoàn toàn trên máy, gọn nhẹ, k
 **lãnh đạo, văn phòng và bộ phận tiếp nhận – giải quyết thủ tục hành chính**: cấp phép doanh nghiệp đa lĩnh vực,
 đầu tư, Trung tâm tài chính quốc tế…
 
-**Tải về (Windows):** trang <https://github.com/shazam85/ki_browser/releases/tag/kiiscan-v3.0.0>
+> **Mới — KiiScan 4 (bản Rust, khuyên dùng):** 1 file `KiiScan.exe` ~8 MB (tải về 3,8 MB), RAM khi mở giao diện
+> ~22 MB (bản Python ~51 MB), không cần cài đặt, dùng chung dữ liệu với bản 3.x.
+> Tải: <https://github.com/shazam85/ki_browser/releases/download/kiiscan-v4.0.0/KiiScan-Rust-Windows-x64.zip>
+> — hướng dẫn: [`rust/README.md`](rust/README.md).
+
+**Bản Python 3.x (Windows):** trang <https://github.com/shazam85/ki_browser/releases/tag/kiiscan-v3.0.0>
 
 | File | Dùng khi |
 |---|---|
