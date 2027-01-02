@@ -218,3 +218,18 @@ fn protect(data: &[u8], encrypt: bool) -> Option<Vec<u8>> {
 fn protect(_: &[u8], _: bool) -> Option<Vec<u8>> {
     None // không bao giờ lưu mã đăng nhập dạng chữ thường
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// Chạy trên máy build (`--ignored`): gọi Google thật. Phiên giả phải bị trả "invalid_grant";
+    /// "invalid_client" nghĩa là mã ứng dụng trong bản build sai.
+    #[test]
+    #[ignore]
+    fn real_google_accepts_this_build() {
+        let g = Google::real().expect("bản build chưa có mã đăng nhập Google");
+        let files = http::send(http::Req::get(&g.drive)).expect("không kết nối được Google Drive");
+        assert!(matches!(files.status, 401 | 403), "Drive trả {}", files.status);
+        assert_eq!(Session::resume(g, "phien-gia".into()).access(), Err(Fail::SignedOut));
+    }
+}

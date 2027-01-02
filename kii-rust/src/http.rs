@@ -36,7 +36,9 @@ pub fn send(r: Req) -> Result<Reply, String> {
         .timeout_global(Some(Duration::from_secs(90)))
         .timeout_connect(Some(Duration::from_secs(20)))
         .http_status_as_error(false)
-        .tls_config(ureq::tls::TlsConfig::builder().provider(ureq::tls::TlsProvider::NativeTls).build())
+        .tls_config(ureq::tls::TlsConfig::builder().provider(ureq::tls::TlsProvider::NativeTls)
+            // Kho chứng chỉ của Windows (mặc định của ureq là danh sách đóng sẵn, từ chối máy chủ Google).
+            .root_certs(ureq::tls::RootCerts::PlatformVerifier).build())
         .build()
         .into();
     let mut b = ureq::http::Request::builder().method(r.method).uri(r.url).header("User-Agent", UA);

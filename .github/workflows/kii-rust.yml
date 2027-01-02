@@ -31,6 +31,7 @@ jobs:
           $env:KII_BUILD = $env:GITHUB_SHA.Substring(0,7)
           Write-Host "SIZE|Google=$([bool]$env:KI_GOOGLE_CLIENT_ID)"
           cargo test --locked; if ($LASTEXITCODE) { exit 1 }
+          if ($env:KI_GOOGLE_CLIENT_ID) { cargo test --locked -- --ignored; if ($LASTEXITCODE) { exit 1 } }
           cargo build --release --locked; if ($LASTEXITCODE) { exit 1 }
       - name: Đóng gói và cài
         shell: pwsh
