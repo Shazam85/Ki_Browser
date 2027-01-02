@@ -195,6 +195,8 @@ namespace flutter_inappwebview_plugin
     std::map<UINT64, std::shared_ptr<NavigationAction>> navigationActions_ = {};
     std::shared_ptr<NavigationAction> lastNavigationAction_;
     bool isLoading_ = false;
+    // [Kii] Hết hạn khi WebView bị hủy: hàm gọi lại đến muộn biết mà dừng.
+    std::shared_ptr<bool> kiAlive_ = std::make_shared<bool>(true);
     std::string pageFrameId_;
     std::map<std::string, std::pair<wil::com_ptr<ICoreWebView2DevToolsProtocolEventReceiver>, EventRegistrationToken>> devToolsProtocolEventListener_ = {};
 

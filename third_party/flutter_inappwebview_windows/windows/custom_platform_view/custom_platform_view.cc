@@ -200,7 +200,13 @@ namespace flutter_inappwebview_plugin
   {
     debugLog("dealloc CustomPlatformView");
     event_sink_ = nullptr;
-    texture_registrar_->UnregisterTexture(texture_id_, nullptr);
+    // [Kii] Luồng vẽ có thể còn đang đọc khung hình: dừng chụp ngay, nhưng chỉ giải phóng bộ nhớ
+    // khi Flutter báo đã gỡ xong texture (bản gốc giải phóng ngay -> sập khi đóng tab).
+    texture_bridge_->Stop();
+    texture_bridge_->SetOnFrameAvailable([]() {});
+    std::shared_ptr<TextureBridge> bridge(std::move(texture_bridge_));
+    std::shared_ptr<flutter::TextureVariant> texture(std::move(flutter_texture_));
+    texture_registrar_->UnregisterTexture(texture_id_, [bridge, texture]() {});
   }
 
   void CustomPlatformView::RegisterEventHandlers()

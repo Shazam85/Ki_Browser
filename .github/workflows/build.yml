@@ -1,5 +1,5 @@
 # Tự động build Kii trên máy chủ của GitHub (miễn phí):
-#  - Windows: bộ cài Kii-Setup-x.y.z.exe (kèm WebView2 offline) + bản portable .zip
+#  - Windows: bộ cài Kii-Setup-x.y.z.exe (tự tải WebView2 nếu máy chưa có) + bản portable .zip
 #  - Android: Kii-demo.apk (cài thử offline) + .aab (nộp Google Play khi đã cấu hình khóa ký)
 # Chạy: tab "Actions" -> "Build Kii" -> "Run workflow". Tải kết quả ở mục "Artifacts".
 # Phát hành (chọn 1 trong 2 cách, xem README mục "Phát hành bản mới"):
@@ -104,7 +104,7 @@ jobs:
         run: |
           "Google: $([bool]$env:KI_GOOGLE_CLIENT_ID)  Microsoft: $([bool]$env:KI_MS_CLIENT_ID)"
           flutter build windows --release `
-            "--dart-define=KI_VERSION=$env:KI_VERSION" "--dart-define=KI_CHANNEL=github" "--dart-define=KI_REPO=$env:KI_REPO" `
+            "--dart-define=KI_VERSION=$env:KI_VERSION" "--dart-define=KI_BUILD=$($env:GITHUB_SHA.Substring(0,7))" "--dart-define=KI_CHANNEL=github" "--dart-define=KI_REPO=$env:KI_REPO" `
             "--dart-define=KI_GOOGLE_CLIENT_ID=$env:KI_GOOGLE_CLIENT_ID" `
             "--dart-define=KI_GOOGLE_CLIENT_SECRET=$env:KI_GOOGLE_CLIENT_SECRET" `
             "--dart-define=KI_MS_CLIENT_ID=$env:KI_MS_CLIENT_ID"
@@ -156,12 +156,13 @@ jobs:
           Get-ChildItem dist/*.msix | ForEach-Object { "$($_.Name) $([int]($_.Length/1MB)) MB" }
           if (-not $real) { "Chưa có mã Partner Center: gói này chỉ để kiểm tra, KHÔNG nộp Store" }
 
-      - name: Tải WebView2 Runtime bản offline (để cài trên máy không có mạng)
+      - name: Tải trình cài WebView2 của Microsoft (~2 MB, chỉ chạy khi máy chưa có)
         shell: pwsh
         continue-on-error: true
         run: |
           New-Item -ItemType Directory -Force windows_installer/redist | Out-Null
-          Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/?linkid=2124701" -OutFile windows_installer/redist/MicrosoftEdgeWebView2RuntimeInstallerX64.exe
+          Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/?LinkId=2124703" -OutFile windows_installer/redist/MicrosoftEdgeWebview2Setup.exe
+          Get-AuthenticodeSignature windows_installer/redist/MicrosoftEdgeWebview2Setup.exe | ForEach-Object { if ($_.Status -ne 'Valid') { throw "Chữ ký WebView2 không hợp lệ" } }
 
       - name: Đóng gói bộ cài .exe (Inno Setup)
         shell: pwsh
@@ -230,6 +231,17 @@ jobs:
           if ($loaded -notmatch '\|sel=true') { "Nút Dịch / Hỏi AI khi bôi đen KHÔNG hiện" | Tee-Object -Append smoke/result.txt; exit 1 }
           if ($loaded -notmatch '\|ad=blocked') { "Bộ chặn quảng cáo KHÔNG chặn được script quảng cáo thử" | Tee-Object -Append smoke/result.txt; exit 1 }
           if ($loaded -notmatch 'pw=true') { "Trình quản lý mật khẩu KHÔNG bắt được lần đăng nhập thử" | Tee-Object -Append smoke/result.txt; exit 1 }
+
+      # Bài thử quan trọng nhất: mở trang web thật từ trang chủ bằng chuột, bấm trong trang. Kii sập -> build đỏ.
+      - name: Duyệt web thật bằng chuột và bàn phím
+        shell: pwsh
+        timeout-minutes: 12
+        run: |
+          Remove-Item Env:KI_SMOKE_* -ErrorAction SilentlyContinue
+          Get-Process Kii -ErrorAction SilentlyContinue | Stop-Process -Force
+          Remove-Item "$env:APPDATA\com.tenban", "$env:LOCALAPPDATA\Ki" -Recurse -Force -ErrorAction SilentlyContinue
+          ./tools/e2e_browse.ps1 -Exe "$env:ProgramFiles\Kii\Kii.exe" -Out smoke/e2e -Symbols (Get-ChildItem build/windows/x64 -Recurse -Filter flutter_inappwebview_windows_plugin.pdb | Select-Object -First 1).DirectoryName
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       # Giống lúc Kii tự cập nhật: Kii đang mở -> chạy bộ cài im lặng -> Kii phải được đóng,
       # cài đè, rồi tự mở lại.
@@ -359,7 +371,7 @@ jobs:
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
           common=(--build-name "$KI_VERSION" --build-number "$((BUILD_NUMBER + 100))"
-            --dart-define=KI_VERSION="$KI_VERSION" --dart-define=KI_REPO="$KI_REPO"
+            --dart-define=KI_VERSION="$KI_VERSION" --dart-define=KI_BUILD="${GITHUB_SHA::7}" --dart-define=KI_REPO="$KI_REPO"
             --dart-define=KI_GOOGLE_CLIENT_ID="$KI_GOOGLE_CLIENT_ID"
             --dart-define=KI_GOOGLE_CLIENT_SECRET="$KI_GOOGLE_CLIENT_SECRET"
             --dart-define=KI_MS_CLIENT_ID="$KI_MS_CLIENT_ID")

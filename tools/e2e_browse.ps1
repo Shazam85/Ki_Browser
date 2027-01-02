@@ -31,6 +31,10 @@ function Shot([string]$name) {
   $bmp.Save("$Out\$('{0:d2}' -f $script:n)-$name.png")
   # Ảnh nhỏ in thẳng vào log để xem được mà không cần tải artifact.
   $s = New-Object System.Drawing.Bitmap $bmp, 720, ([int](720 * $b.Height / $b.Width))
+  # Đếm số màu trong vùng trang web: trang trắng chỉ có vài màu.
+  $colors = @{}
+  for ($x = 30; $x -lt 660; $x += 5) { for ($y = 90; $y -lt 490; $y += 5) { $colors[$s.GetPixel($x, $y).ToArgb()] = 1 } }
+  $script:mau = $colors.Count
   $m = New-Object IO.MemoryStream
   $s.Save($m, [System.Drawing.Imaging.ImageFormat]::Jpeg)
   Write-Host "IMG|$('{0:d2}' -f $script:n)-$name|$([Convert]::ToBase64String($m.ToArray()))"
@@ -59,7 +63,7 @@ function Alive([string]$step) {
     }
     return $false
   }
-  Write-Host "SONG|$step|title=$($script:p.MainWindowTitle)|ram=$([int]($script:p.WorkingSet64/1MB))MB"
+  Write-Host "SONG|$step|title=$($script:p.MainWindowTitle)|mau=$script:mau|ram=$([int]($script:p.WorkingSet64/1MB))MB"
   return $true
 }
 $script:t0 = Get-Date
@@ -85,7 +89,7 @@ foreach ($t in $tiles.Keys) {
 foreach ($u in 'https://tuoitre.vn','https://github.com','https://shopee.vn') {
   $h = ([uri]$u).Host
   Set-Clipboard $u
-  Click 0.4 0.116; Start-Sleep -Milliseconds 700
+  [System.Windows.Forms.SendKeys]::SendWait('^l'); Start-Sleep -Milliseconds 700
   [System.Windows.Forms.SendKeys]::SendWait('^a'); Start-Sleep -Milliseconds 200
   [System.Windows.Forms.SendKeys]::SendWait('^v'); Start-Sleep -Milliseconds 500
   [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep -Seconds 9

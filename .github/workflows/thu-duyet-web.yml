@@ -2,9 +2,6 @@
 name: Thu duyet web
 on:
   workflow_dispatch:
-  push:
-    branches: ['claude/**']
-    paths: ['tools/e2e_browse.ps1', '.github/workflows/thu-duyet-web.yml']
 permissions:
   contents: read
   actions: read

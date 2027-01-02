@@ -1,5 +1,7 @@
 #include "graphics_context.h"
 
+#include <d3d10.h>
+
 #include "util/d3dutil.h"
 #include "util/direct3d11.interop.h"
 
@@ -10,6 +12,11 @@ namespace flutter_inappwebview_plugin
     device_ = CreateD3DDevice();
     if (!device_) {
       return;
+    }
+
+    // [Kii] Thiết bị D3D dùng ở cả luồng giao diện (chụp khung) lẫn luồng vẽ (CopyResource).
+    if (auto mt = device_.try_as<ID3D10Multithread>()) {
+      mt->SetMultithreadProtected(TRUE);
     }
 
     device_->GetImmediateContext(device_context_.put());

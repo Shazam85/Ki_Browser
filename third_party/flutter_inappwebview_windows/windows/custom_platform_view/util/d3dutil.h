@@ -23,7 +23,7 @@ inline auto CreateD3DDevice() {
   winrt::com_ptr<ID3D11Device> device;
   HRESULT hr = CreateD3DDevice(D3D_DRIVER_TYPE_HARDWARE, device);
 
-  if (DXGI_ERROR_UNSUPPORTED == hr) {
+  if (FAILED(hr)) { // [Kii] bản gốc chỉ thử WARP khi DXGI_ERROR_UNSUPPORTED
     CreateD3DDevice(D3D_DRIVER_TYPE_WARP, device);
   }
 

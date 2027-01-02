@@ -251,13 +251,13 @@ namespace flutter_inappwebview_plugin
 
     failedLog(webView->CallDevToolsProtocolMethod(L"Page.getFrameTree", L"{}", Callback<ICoreWebView2CallDevToolsProtocolMethodCompletedHandler>(
       [this](HRESULT errorCode, LPCWSTR returnObjectAsJson)
-      {
+      { try {
         if (succeededOrLog(errorCode)) {
           auto treeJson = nlohmann::json::parse(wide_to_utf8(returnObjectAsJson));
           pageFrameId_ = treeJson["frameTree"]["frame"]["id"].get<std::string>();
         }
         return S_OK;
-      }
+      } catch (...) { /* [Kii] JSON lạ: bỏ qua, không làm sập trình duyệt */ return S_OK; } }
     ).Get()));
 
     if (userContentController) {
@@ -284,7 +284,7 @@ namespace flutter_inappwebview_plugin
           [this](
             ICoreWebView2* sender,
             ICoreWebView2DevToolsProtocolEventReceivedEventArgs* args) -> HRESULT
-          {
+          { try {
             wil::unique_cotaskmem_string json;
             if (succeededOrLog(args->get_ParameterObjectAsJson(&json))) {
               auto requestPausedData = nlohmann::json::parse(wide_to_utf8(json.get()));
@@ -412,7 +412,7 @@ namespace flutter_inappwebview_plugin
             }
 
             return S_OK;
-          })
+          } catch (...) { /* [Kii] JSON lạ: bỏ qua, không làm sập trình duyệt */ return S_OK; } })
         .Get(), nullptr));
     }
 
@@ -535,6 +535,7 @@ namespace flutter_inappwebview_plugin
         {
           isLoading_ = false;
 
+          if (!userContentController) return S_OK;
           evaluateJavascript(PLATFORM_READY_JS_SOURCE, ContentWorld::page(), nullptr);
 
           std::shared_ptr<NavigationAction> navigationAction;
@@ -612,7 +613,7 @@ namespace flutter_inappwebview_plugin
 
     failedLog(webView->add_WebMessageReceived(Callback<ICoreWebView2WebMessageReceivedEventHandler>(
       [this](ICoreWebView2* sender, ICoreWebView2WebMessageReceivedEventArgs* args)
-      {
+      { try {
         if (!channelDelegate) {
           return S_OK;
         }
@@ -631,10 +632,11 @@ namespace flutter_inappwebview_plugin
               std::string handlerArgs = body.at("args").is_string() ? body.at("args").get<std::string>() : "";
 
               auto callback = std::make_unique<WebViewChannelDelegate::CallJsHandlerCallback>();
-              callback->defaultBehaviour = [this, callHandlerID](const std::optional<const flutter::EncodableValue*> response)
+              callback->defaultBehaviour = [this, alive = std::weak_ptr<bool>(kiAlive_), callHandlerID](const std::optional<const flutter::EncodableValue*> response)
                 {
+                  if (alive.expired()) return; // [Kii] tab đã đóng
                   std::string json = "null";
-                  if (response.has_value() && !response.value()->IsNull()) {
+                  if (response.has_value() && response.value() && std::holds_alternative<std::string>(*response.value())) { // [Kii] có thể là nullptr
                     json = std::get<std::string>(*(response.value()));
                   }
 
@@ -643,8 +645,9 @@ namespace flutter_inappwebview_plugin
                       delete window." + JAVASCRIPT_BRIDGE_NAME + "[" + std::to_string(callHandlerID) + "]; \
                     }", ContentWorld::page(), nullptr);
                 };
-              callback->error = [this, callHandlerID](const std::string& error_code, const std::string& error_message, const flutter::EncodableValue* error_details)
+              callback->error = [this, alive = std::weak_ptr<bool>(kiAlive_), callHandlerID](const std::string& error_code, const std::string& error_message, const flutter::EncodableValue* error_details)
                 {
+                  if (alive.expired()) return;
                   auto errorMessage = error_code + ", " + error_message;
                   debugLog(errorMessage);
 
@@ -659,7 +662,7 @@ namespace flutter_inappwebview_plugin
         }
 
         return S_OK;
-      }
+      } catch (...) { /* [Kii] JSON lạ: bỏ qua, không làm sập trình duyệt */ return S_OK; } }
     ).Get(), nullptr));
 
     wil::com_ptr<ICoreWebView2DevToolsProtocolEventReceiver> consoleMessageReceiver;
@@ -669,7 +672,7 @@ namespace flutter_inappwebview_plugin
           [this](
             ICoreWebView2* sender,
             ICoreWebView2DevToolsProtocolEventReceivedEventArgs* args) -> HRESULT
-          {
+          { try {
 
             if (!channelDelegate) {
               return S_OK;
@@ -703,7 +706,7 @@ namespace flutter_inappwebview_plugin
             }
 
             return S_OK;
-          })
+          } catch (...) { /* [Kii] JSON lạ: bỏ qua, không làm sập trình duyệt */ return S_OK; } })
         .Get(), nullptr));
     }
 
@@ -741,8 +744,9 @@ namespace flutter_inappwebview_plugin
               std::move(windowFeatures));
 
             auto callback = std::make_unique<WebViewChannelDelegate::CreateWindowCallback>();
-            auto defaultBehaviour = [this, windowId, urlRequest, deferral, args](const std::optional<const bool> handledByClient)
+            auto defaultBehaviour = [this, alive = std::weak_ptr<bool>(kiAlive_), windowId, urlRequest, deferral, args = wil::com_ptr<ICoreWebView2NewWindowRequestedEventArgs>(args)](const std::optional<const bool> handledByClient)
               {
+                if (alive.expired()) { args->put_Handled(TRUE); deferral->Complete(); return; } // [Kii] tab đã đóng
                 if (plugin && plugin->inAppWebViewManager && map_contains(plugin->inAppWebViewManager->windowWebViews, windowId)) {
                   plugin->inAppWebViewManager->windowWebViews.erase(windowId);
                 }
@@ -786,14 +790,19 @@ namespace flutter_inappwebview_plugin
 
           COREWEBVIEW2_PERMISSION_KIND resource = COREWEBVIEW2_PERMISSION_KIND_UNKNOWN_PERMISSION;
           failedAndLog(args->get_PermissionKind(&resource));
+          // [Kii] Kii tự nhớ lựa chọn (site_permissions.dart); không để WebView2 nhớ riêng.
+          wil::com_ptr<ICoreWebView2PermissionRequestedEventArgs3> kiArgs3;
+          if (SUCCEEDED(args->QueryInterface(IID_PPV_ARGS(&kiArgs3)))) {
+            kiArgs3->put_SavesInProfile(FALSE);
+          }
 
           auto callback = std::make_unique<WebViewChannelDelegate::PermissionRequestCallback>();
-          auto defaultBehaviour = [this, deferral, args](const std::optional<const std::shared_ptr<PermissionResponse>> permissionResponse)
+          auto defaultBehaviour = [deferral, args = wil::com_ptr<ICoreWebView2PermissionRequestedEventArgs>(args)](const std::optional<const std::shared_ptr<PermissionResponse>> permissionResponse)
             {
               failedLog(args->put_State(COREWEBVIEW2_PERMISSION_STATE_DENY));
               failedLog(deferral->Complete());
             };
-          callback->nonNullSuccess = [this, deferral, args](const std::shared_ptr<PermissionResponse> permissionResponse)
+          callback->nonNullSuccess = [deferral, args = wil::com_ptr<ICoreWebView2PermissionRequestedEventArgs>(args)](const std::shared_ptr<PermissionResponse> permissionResponse)
             {
               auto action = permissionResponse->action;
               if (action.has_value()) {
@@ -1182,7 +1191,7 @@ namespace flutter_inappwebview_plugin
 
     failedLog(webView->CallDevToolsProtocolMethod(L"Page.getNavigationHistory", L"{}", Callback<ICoreWebView2CallDevToolsProtocolMethodCompletedHandler>(
       [completionHandler](HRESULT errorCode, LPCWSTR returnObjectAsJson)
-      {
+      { try {
         if (!completionHandler) {
           return S_OK;
         }
@@ -1217,7 +1226,7 @@ namespace flutter_inappwebview_plugin
         }
 
         return S_OK;
-      }
+      } catch (...) { /* [Kii] JSON lạ: bỏ qua, không làm sập trình duyệt */ return S_OK; } }
     ).Get()));
   }
 
@@ -1244,7 +1253,7 @@ namespace flutter_inappwebview_plugin
 
         auto hr = webView->CallDevToolsProtocolMethod(L"Runtime.evaluate", utf8_to_wide(parameters.dump()).c_str(), Callback<ICoreWebView2CallDevToolsProtocolMethodCompletedHandler>(
           [this, completionHandler](HRESULT errorCode, LPCWSTR returnObjectAsJson)
-          {
+          { try {
             nlohmann::json result;
             if (succeededOrLog(errorCode)) {
               nlohmann::json json = nlohmann::json::parse(wide_to_utf8(returnObjectAsJson));
@@ -1265,7 +1274,7 @@ namespace flutter_inappwebview_plugin
               completionHandler(result.dump());
             }
             return S_OK;
-          }
+          } catch (...) { /* [Kii] JSON lạ: bỏ qua, không làm sập trình duyệt */ if (completionHandler) { completionHandler("null"); } return S_OK; } }
         ).Get());
 
         if (failedAndLog(hr) && completionHandler) {
@@ -1311,7 +1320,7 @@ namespace flutter_inappwebview_plugin
 
         auto hr = webView->CallDevToolsProtocolMethod(L"Runtime.evaluate", utf8_to_wide(parameters.dump()).c_str(), Callback<ICoreWebView2CallDevToolsProtocolMethodCompletedHandler>(
           [this, completionHandler](HRESULT errorCode, LPCWSTR returnObjectAsJson)
-          {
+          { try {
             nlohmann::json result = {
               {"value", nlohmann::json{}},
               {"error", nlohmann::json{}}
@@ -1336,7 +1345,7 @@ namespace flutter_inappwebview_plugin
               completionHandler(result.dump());
             }
             return S_OK;
-          }
+          } catch (...) { /* [Kii] JSON lạ: bỏ qua, không làm sập trình duyệt */ if (completionHandler) { completionHandler("null"); } return S_OK; } }
         ).Get());
 
         if (failedAndLog(hr) && completionHandler) {
@@ -1411,7 +1420,7 @@ namespace flutter_inappwebview_plugin
 
     auto hr = webView->CallDevToolsProtocolMethod(L"Page.captureScreenshot", utf8_to_wide(parameters.dump()).c_str(), Callback<ICoreWebView2CallDevToolsProtocolMethodCompletedHandler>(
       [this, completionHandler](HRESULT errorCode, LPCWSTR returnObjectAsJson)
-      {
+      { try {
         std::optional<std::string> result = std::nullopt;
         if (succeededOrLog(errorCode)) {
           nlohmann::json json = nlohmann::json::parse(wide_to_utf8(returnObjectAsJson));
@@ -1421,7 +1430,7 @@ namespace flutter_inappwebview_plugin
           completionHandler(result);
         }
         return S_OK;
-      }
+      } catch (...) { /* [Kii] JSON lạ: bỏ qua, không làm sập trình duyệt */ return S_OK; } }
     ).Get());
     if (failedAndLog(hr) && completionHandler) {
       completionHandler(std::nullopt);
@@ -1502,7 +1511,7 @@ namespace flutter_inappwebview_plugin
         {
           failedLog(errorCode);
           if (completionHandler) {
-            completionHandler(errorCode, wide_to_utf8(returnObjectAsJson));
+            completionHandler(errorCode, returnObjectAsJson ? wide_to_utf8(returnObjectAsJson) : std::string{}); // [Kii] có thể null khi lỗi
           }
           return S_OK;
         }
@@ -1595,7 +1604,7 @@ namespace flutter_inappwebview_plugin
 
     auto hr = webView->CallDevToolsProtocolMethod(L"Network.getCertificate", utf8_to_wide(parameters.dump()).c_str(), Callback<ICoreWebView2CallDevToolsProtocolMethodCompletedHandler>(
       [this, completionHandler](HRESULT errorCode, LPCWSTR returnObjectAsJson)
-      {
+      { try {
         std::optional<std::unique_ptr<SslCertificate>> result = std::nullopt;
         if (succeededOrLog(errorCode)) {
           nlohmann::json json = nlohmann::json::parse(wide_to_utf8(returnObjectAsJson));
@@ -1610,7 +1619,7 @@ namespace flutter_inappwebview_plugin
           completionHandler(std::move(result));
         }
         return S_OK;
-      }
+      } catch (...) { /* [Kii] JSON lạ: bỏ qua, không làm sập trình duyệt */ return S_OK; } }
     ).Get());
     if (failedAndLog(hr) && completionHandler) {
       completionHandler(std::nullopt);

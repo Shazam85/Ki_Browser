@@ -54,7 +54,10 @@ namespace flutter_inappwebview_plugin
   {
     decodeResult = [](const flutter::EncodableValue* value)
       {
-        return std::make_shared<PermissionResponse>(std::get<flutter::EncodableMap>(*value));
+        // [Kii] Trang xin quyền mà Dart không trả lời -> value là nullptr. Bản gốc đọc thẳng
+        // con trỏ này nên cả trình duyệt sập (0xC0000005) ở mọi trang có xin quyền.
+        auto map = value ? std::get_if<flutter::EncodableMap>(value) : nullptr;
+        return map ? std::make_optional(std::make_shared<PermissionResponse>(*map)) : std::optional<std::shared_ptr<PermissionResponse>>{};
       };
   }
 
@@ -89,7 +92,7 @@ namespace flutter_inappwebview_plugin
       result->Success(make_fl_value(webView->getUrl()));
     }
     else if (string_equals(methodName, "getTitle")) {
-      result->Success(make_fl_value(webView->getUrl()));
+      result->Success(make_fl_value(webView->getTitle())); // [Kii] bản gốc trả nhầm địa chỉ
     }
     else if (string_equals(methodName, "loadUrl")) {
       auto urlRequest = std::make_unique<URLRequest>(get_fl_map_value<flutter::EncodableMap>(arguments, "urlRequest"));

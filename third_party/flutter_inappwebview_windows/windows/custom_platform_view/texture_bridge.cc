@@ -19,7 +19,10 @@ namespace flutter_inappwebview_plugin
   {
     capture_item_ =
       graphics_context_->CreateGraphicsCaptureItemFromVisual(visual);
-    assert(capture_item_);
+    if (!capture_item_) { // [Kii] assert bị bỏ ở bản Release -> con trỏ null
+      std::cerr << "Creating capture item failed." << std::endl;
+      return;
+    }
 
     capture_item_->add_Closed(
       Microsoft::WRL::Callback<ABI::Windows::Foundation::ITypedEventHandler<
@@ -59,7 +62,10 @@ namespace flutter_inappwebview_plugin
       static_cast<ABI::Windows::Graphics::DirectX::DirectXPixelFormat>(
         kPixelFormat),
       kNumBuffers, size);
-    assert(frame_pool_);
+    if (!frame_pool_) {
+      std::cerr << "Creating capture frame pool failed." << std::endl;
+      return false;
+    }
 
     frame_pool_->add_FrameArrived(
       Microsoft::WRL::Callback<ABI::Windows::Foundation::ITypedEventHandler<
@@ -102,8 +108,9 @@ namespace flutter_inappwebview_plugin
       frame_pool_->remove_FrameArrived(on_frame_arrived_token_);
       auto closable =
         capture_session_.try_as<ABI::Windows::Foundation::IClosable>();
-      assert(closable);
-      closable->Close();
+      if (closable) {
+        closable->Close();
+      }
       capture_session_ = nullptr;
     }
   }

@@ -19,6 +19,8 @@ import 'theme.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Giới hạn bộ nhớ đệm ảnh (mặc định 100 MB) để Kii nhẹ hơn.
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 32 << 20;
   // Phải tạo môi trường WebView2 TRƯỚC khi có WebView nào được dựng.
   await initWebViewEnvironment();
   final state = BrowserState();

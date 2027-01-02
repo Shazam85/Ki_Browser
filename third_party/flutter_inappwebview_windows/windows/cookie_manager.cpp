@@ -174,7 +174,7 @@ namespace flutter_inappwebview_plugin
 
     auto hr = webViewEnvironment->getWebView()->CallDevToolsProtocolMethod(L"Network.getCookies", utf8_to_wide(parameters.dump()).c_str(), Callback<ICoreWebView2CallDevToolsProtocolMethodCompletedHandler>(
       [completionHandler, name](HRESULT errorCode, LPCWSTR returnObjectAsJson)
-      {
+      { try {
         if (succeededOrLog(errorCode)) {
           nlohmann::json json = nlohmann::json::parse(wide_to_utf8(returnObjectAsJson));
           auto jsonCookies = json["cookies"].get<std::vector<nlohmann::json>>();
@@ -200,7 +200,7 @@ namespace flutter_inappwebview_plugin
           completionHandler(make_fl_value());
         }
         return S_OK;
-      }
+      } catch (...) { /* [Kii] JSON lạ: bỏ qua, không làm sập trình duyệt */ return S_OK; } }
     ).Get());
 
     if (failedAndLog(hr) && completionHandler) {
@@ -223,7 +223,7 @@ namespace flutter_inappwebview_plugin
 
     auto hr = webViewEnvironment->getWebView()->CallDevToolsProtocolMethod(L"Network.getCookies", utf8_to_wide(parameters.dump()).c_str(), Callback<ICoreWebView2CallDevToolsProtocolMethodCompletedHandler>(
       [completionHandler](HRESULT errorCode, LPCWSTR returnObjectAsJson)
-      {
+      { try {
         std::vector<flutter::EncodableValue> cookies = {};
         if (succeededOrLog(errorCode)) {
           nlohmann::json json = nlohmann::json::parse(wide_to_utf8(returnObjectAsJson));
@@ -246,7 +246,7 @@ namespace flutter_inappwebview_plugin
           completionHandler(cookies);
         }
         return S_OK;
-      }
+      } catch (...) { /* [Kii] JSON lạ: bỏ qua, không làm sập trình duyệt */ return S_OK; } }
     ).Get());
 
     if (failedAndLog(hr) && completionHandler) {

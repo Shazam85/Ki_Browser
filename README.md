@@ -120,7 +120,7 @@ Màn hình **Cài đặt → Về Kii & giấy phép mã nguồn mở** liệt k
 Xem **HUONG_DAN_PHAT_HANH.md** để đưa app lên App Store / Google Play và nhận tiền.
 
 ## Bộ cài Windows (.exe) & build tự động
-- `.github/workflows/build.yml` – GitHub Actions build **Kii-Setup.exe** (Inno Setup, kèm WebView2 offline),
+- `.github/workflows/build.yml` – GitHub Actions build **Kii-Setup.exe** (Inno Setup, tự tải WebView2 nếu máy chưa có),
   bản portable `.zip` và **APK demo** Android.
 - `windows_installer/Kii.iss` – script Inno Setup.
 - `codemagic.yaml` – build iOS và gửi TestFlight không cần máy Mac.

@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../browser_state.dart';
 import '../models.dart';
+import '../features/site_permissions.dart';
 import '../platform/webview_env.dart';
 import '../widgets/account_panel.dart';
 import 'addresses_screen.dart';
@@ -290,13 +291,26 @@ class SettingsScreen extends StatelessWidget {
               }
             },
           ),
+          if (Platform.isWindows)
+            ListTile(
+              leading: const Icon(Icons.privacy_tip_outlined),
+              title: const Text('Quyền đã cấp cho trang web'),
+              subtitle: const Text('Xóa mọi lựa chọn Cho phép / Chặn; trang sẽ hỏi lại từ đầu'),
+              onTap: () async {
+                await SitePermissions.clear();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Đã xóa quyền của các trang web')));
+                }
+              },
+            ),
           const _Header('Giới thiệu'),
           if (Updater.enabled)
             ListenableBuilder(
               listenable: kiUpdater,
               builder: (context, _) => ListTile(
                 leading: const Icon(Icons.system_update_alt),
-                title: Text('Phiên bản $kiVersion'),
+                title: Text('Phiên bản $kiVersion (build $kiBuild)'),
                 subtitle: Text(kiUpdater.available == null
                     ? 'Bấm để kiểm tra bản mới'
                     : 'Đã có bản ${kiUpdater.available!.version} – xem thanh thông báo phía trên'),
@@ -315,7 +329,7 @@ class SettingsScreen extends StatelessWidget {
             onTap: () => showAboutDialog(
               context: context,
               applicationName: 'Kii',
-              applicationVersion: kiVersion,
+              applicationVersion: '$kiVersion (build $kiBuild)',
               applicationIcon: const KiMascot(size: 56),
               applicationLegalese:
                   'Nhân vật "Kai" là linh vật gốc của trình duyệt Kii.\n'

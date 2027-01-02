@@ -28,7 +28,7 @@ namespace flutter_inappwebview_plugin
           [this](
             ICoreWebView2* sender,
             ICoreWebView2DevToolsProtocolEventReceivedEventArgs* args) -> HRESULT
-          {
+          { try {
             wil::unique_cotaskmem_string json;
             if (succeededOrLog(args->get_ParameterObjectAsJson(&json))) {
               nlohmann::json context = nlohmann::json::parse(wide_to_utf8(json.get()))["context"];
@@ -49,7 +49,7 @@ namespace flutter_inappwebview_plugin
             }
 
             return S_OK;
-          })
+          } catch (...) { /* [Kii] JSON lạ: bỏ qua, không làm sập trình duyệt */ return S_OK; } })
         .Get(), nullptr);
 
       failedLog(hr);
@@ -315,14 +315,14 @@ namespace flutter_inappwebview_plugin
       };
       auto hr = webView_->webView->CallDevToolsProtocolMethod(L"Page.createIsolatedWorld", utf8_to_wide(parameters.dump()).c_str(), Callback<ICoreWebView2CallDevToolsProtocolMethodCompletedHandler>(
         [this, completionHandler, worldName](HRESULT errorCode, LPCWSTR returnObjectAsJson)
-        {
+        { try {
           if (succeededOrLog(errorCode) && completionHandler) {
             auto id = nlohmann::json::parse(wide_to_utf8(returnObjectAsJson))["executionContextId"].get<int>();
             addPluginScriptsIfRequired(std::make_shared<ContentWorld>(worldName));
             completionHandler(id);
           }
           return S_OK;
-        }
+        } catch (...) { /* [Kii] JSON lạ: bỏ qua, không làm sập trình duyệt */ return S_OK; } }
       ).Get());
       if (failedAndLog(hr) && completionHandler) {
         completionHandler(-1);
@@ -359,7 +359,7 @@ namespace flutter_inappwebview_plugin
 
     auto hr = webView_->webView->CallDevToolsProtocolMethod(L"Page.addScriptToEvaluateOnNewDocument", utf8_to_wide(parameters.dump()).c_str(), Callback<ICoreWebView2CallDevToolsProtocolMethodCompletedHandler>(
       [userScript, completionHandler](HRESULT errorCode, LPCWSTR returnObjectAsJson)
-      {
+      { try {
         if (succeededOrLog(errorCode)) {
           nlohmann::json json = nlohmann::json::parse(wide_to_utf8(returnObjectAsJson));
           userScript->id = json["identifier"].get<std::string>();
@@ -368,7 +368,7 @@ namespace flutter_inappwebview_plugin
           completionHandler(userScript->id);
         }
         return S_OK;
-      }
+      } catch (...) { /* [Kii] JSON lạ: bỏ qua, không làm sập trình duyệt */ return S_OK; } }
     ).Get());
 
     if (failedAndLog(hr) && completionHandler) {

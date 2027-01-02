@@ -9,7 +9,7 @@
   #define MyAppVersion "1.0.0"
 #endif
 #define BuildDir "..\build\windows\x64\runner\Release"
-#define WV2 AddBackslash(SourcePath) + "redist\MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
+#define WV2 AddBackslash(SourcePath) + "redist\MicrosoftEdgeWebview2Setup.exe"
 
 [Setup]
 AppId={{6F1B7C2A-4E8D-4B6A-9C3F-2D7E8A1B5C90}
@@ -46,7 +46,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "{#BuildDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 #ifexist WV2
-; Bản WebView2 Runtime cài offline (chỉ cài khi máy chưa có)
+; Trình tải WebView2 của Microsoft (~2 MB, tải từ mạng) – chỉ chạy khi máy chưa có.
+; Trước đây kèm trọn bản offline làm bộ cài nặng ~300 MB dù Windows 10/11 hầu hết đã có sẵn.
 Source: "{#WV2}"; DestDir: "{tmp}"; Flags: deleteafterinstall; Check: NeedsWebView2
 #endif
 
@@ -84,7 +85,7 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExe}"; Tasks: deskto
 
 [Run]
 #ifexist WV2
-Filename: "{tmp}\MicrosoftEdgeWebView2RuntimeInstallerX64.exe"; Parameters: "/silent /install"; StatusMsg: "Installing Microsoft Edge WebView2 Runtime..."; Check: NeedsWebView2; Flags: waituntilterminated
+Filename: "{tmp}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Installing Microsoft Edge WebView2 Runtime..."; Check: NeedsWebView2; Flags: waituntilterminated
 #endif
 Filename: "{app}\{#MyAppExe}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
 ; Cập nhật từ bên trong Ki (cài im lặng): mở lại Ki bằng tài khoản người dùng, không phải quyền admin.

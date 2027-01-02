@@ -177,9 +177,16 @@ namespace flutter_inappwebview_plugin
 
     auto flList = std::get_if<flutter::EncodableList>(&map.at(make_fl_value(key)));
     if (flList) {
-      T vecValue(flList->size());
+      T vecValue; // [Kii] bản gốc tạo sẵn N phần tử rỗng rồi lại thêm N phần tử
+      vecValue.reserve(flList->size());
       for (auto itr = flList->begin(); itr != flList->end(); itr++) {
-        vecValue.push_back(std::get<V>(*itr));
+        // [Kii] Dart gửi số nhỏ dưới dạng int32; std::get<int64_t> sẽ ném ngoại lệ và làm sập.
+        if constexpr (std::is_same<V, int64_t>::value) {
+          vecValue.push_back(itr->LongValue());
+        }
+        else {
+          vecValue.push_back(std::get<V>(*itr));
+        }
       }
       return make_pointer_optional<T>(&vecValue);
     }

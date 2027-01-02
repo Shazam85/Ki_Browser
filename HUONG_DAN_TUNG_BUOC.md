@@ -51,7 +51,7 @@ nên bạn không phải cài Flutter, Visual Studio hay Android Studio.
 3. Đợi khoảng **10–20 phút**. Dấu ⏳ vàng nghĩa là đang chạy, ✅ xanh là xong, ❌ đỏ là lỗi (xem Phần F).
 4. Bấm vào lần chạy có dấu ✅ → kéo xuống mục **Artifacts** → tải **Kii-Windows** (file zip).
 5. Giải nén file zip này, bên trong có:
-   - `Kii-Setup-<phiên bản>.exe` – **bộ cài đặt**, khoảng 300 MB vì có kèm WebView2 offline.
+   - `Kii-Setup-<phiên bản>.exe` – **bộ cài đặt**, khoảng 15–20 MB.
    - `Kii-Portable-Windows.zip` – bản không cần cài, giải nén rồi chạy `Kii.exe`.
    - `Kii-<phiên bản>-MicrosoftStore-chi-de-kiem-tra.msix` – gói cho Microsoft Store (xem `HUONG_DAN_MICROSOFT_STORE.md`).
    Bản chính thức để chia sẻ nên lấy ở trang **Releases** (README → "Phát hành bản mới").
@@ -64,7 +64,7 @@ nên bạn không phải cài Flutter, Visual Studio hay Android Studio.
 2. Nhấp đúp để chạy. Windows sẽ hiện **"Windows protected your PC"** (do bộ cài chưa có chữ ký số):
    bấm **More info → Run anyway**.
 3. Bấm **Yes** khi được hỏi quyền quản trị → **Next → Install → Finish**.
-   Nếu máy chưa có *Microsoft Edge WebView2*, bộ cài sẽ tự cài bản offline đi kèm.
+   Nếu máy chưa có *Microsoft Edge WebView2*, bộ cài sẽ tự tải từ Microsoft (lúc đó cần có mạng; Windows 10/11 cập nhật đều thường đã có sẵn).
 4. Mở **Kii** từ biểu tượng ngoài Desktop hoặc Start Menu.
    Muốn gỡ: *Settings → Apps → Kii → Uninstall*.
 

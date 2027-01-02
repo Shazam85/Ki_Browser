@@ -26,6 +26,9 @@ namespace flutter_inappwebview_plugin
     const auto height = desc.Height;
 
     EnsureSurface(width, height);
+    if (!surface_) {
+      return;
+    }
 
     auto device_context = graphics_context_->d3d_device_context();
 
@@ -58,8 +61,12 @@ namespace flutter_inappwebview_plugin
       }
 
       HANDLE shared_handle;
+      dxgi_surface_ = nullptr;
       surface_.try_as(dxgi_surface_);
-      assert(dxgi_surface_);
+      if (!dxgi_surface_) {
+        surface_ = nullptr;
+        return;
+      }
       dxgi_surface_->GetSharedHandle(&shared_handle);
 
       surface_descriptor_.handle = shared_handle;
@@ -89,10 +96,11 @@ namespace flutter_inappwebview_plugin
       ProcessFrame(last_frame_);
     }
 
-    if (surface_) {
-      // Gets released in the SurfaceDescriptor's release callback.
-      surface_->AddRef();
+    if (!surface_) {
+      return nullptr; // [Kii] chưa có khung hình nào
     }
+    // Gets released in the SurfaceDescriptor's release callback.
+    surface_->AddRef();
 
     return &surface_descriptor_;
   }

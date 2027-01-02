@@ -18,6 +18,7 @@ import '../passwords/vault.dart';
 import '../passwords/web_integration.dart';
 import '../platform/webview_env.dart';
 import '../features/select_js.dart';
+import '../features/site_permissions.dart';
 import '../services/updater.dart';
 import '../spell/spell_js.dart';
 import '../theme.dart';
@@ -1067,7 +1068,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
       onReceivedError: (c, request, error) {
         // CHỈ hiện trang lỗi khi: đúng khung chính, không phải bị hủy/dừng, và điều hướng này
         // chưa từng tải thành công. Nhờ vậy trang tự chuyển hướng (điều hướng cũ bị hủy) không
-        // bị che bằng trang lỗi — đây là nguyên nhân web thật trắng/không hiển thị.
+        // bị che bằng trang lỗi.
         final mainFrame = request.isForMainFrame ?? false;
         final t2 = error.type;
         final cancelled = t2 == WebResourceErrorType.CANCELLED ||
@@ -1089,6 +1090,11 @@ class _BrowserScreenState extends State<BrowserScreen> {
         return true;
       },
       onCloseWindow: (c) => s.closeTab(t),
+      // Windows: PHẢI luôn trả lời, nếu không plugin nhận null (xem KI_PATCHES.md mục 5).
+      onPermissionRequest: isMobile
+          ? null
+          : (c, req) => SitePermissions.ask(context, req,
+              visible: t == s.current, remember: !t.incognito),
       shouldOverrideUrlLoading: isMobile
           ? (c, action) async {
               final uri = action.request.url;
