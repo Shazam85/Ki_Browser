@@ -18,7 +18,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # lần: 2
+          # lần: 3
           foreach ($r in (gh run list --workflow build.yml --limit 10 --json databaseId --jq '.[].databaseId')) {
             gh run download $r -n Kii-Windows -D dl 2>$null
             if (Test-Path dl) { "Bản build của lượt $r"; break }

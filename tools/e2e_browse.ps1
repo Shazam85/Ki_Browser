@@ -111,6 +111,7 @@ foreach ($t in $tiles.Keys) {
   Shown $t
   Click 0.35 0.5; Start-Sleep -Seconds 6
   Shot "o-$t-bam"; if (-not (Alive "bam trong $t")) { exit 1 }
+  [U]::Key(0x1B, $false); Start-Sleep -Milliseconds 600   # đóng hộp thoại xin quyền nếu có
   Click $home_[0] $home_[1]; Start-Sleep -Seconds 3   # nút Trang chủ
   if (-not (Alive "ve trang chu sau $t")) { exit 1 }
 }
