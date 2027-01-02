@@ -9,10 +9,14 @@
 
 #[cfg(windows)]
 mod app;
+mod auth;
+mod ext;
 mod feed;
+mod http;
 mod import;
 mod net;
 mod store;
+mod sync;
 
 #[cfg(windows)]
 fn main() {

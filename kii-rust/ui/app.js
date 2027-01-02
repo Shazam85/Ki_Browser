@@ -8,8 +8,11 @@ const el = (tag, props = {}, ...kids) => {
   return e;
 };
 let S = { tabs: [], active: 0 }, D = { favorites: [], history: [], links: [], engines: [], sources: [] };
+let A = { devices: [] }, X = { items: [] };
 let open = '', typing = false, sel = -1, bg = null, newsAsked = false;
 const cur = () => S.tabs.find(t => t.id === S.active) || {};
+const STORE = /^https:\/\/(chromewebstore\.google\.com\/detail\/|microsoftedge\.microsoft\.com\/addons\/detail\/)/;
+const RECOMMENDED = [['eimadpbcbfnmbkopoojfekhnkhdbieeh', 'Dark Reader', 'Chế độ tối cho mọi trang web'], ['ndnaehgpjlnokgebbaldlmgkapkpjkkb', 'Mailtrack', 'Biết khi nào email Gmail đã được mở']];
 const host = u => { try { return new URL(u).host.replace(/^www\./, ''); } catch { return u; } };
 const fallback = (img, ch) => { img.onerror = () => img.replaceWith(document.createTextNode(ch)); return img; };
 
@@ -60,6 +63,7 @@ function drawBar() {
   $('#star').textContent = t.fav ? '★' : '☆'; $('#star').classList.toggle('on', !!t.fav);
   $('#star').hidden = !t.url;
   document.body.dataset.view = t.crashed ? 'sad' : t.url ? 'page' : 'home';
+  $('#store').hidden = !STORE.test(t.url || '') || t.private;
   if (!t.url && D.news && !newsAsked) { newsAsked = true; send('news'); }
 }
 
@@ -96,13 +100,14 @@ function drawFavbar() {
 }
 
 // ---- bảng bên phải: menu, yêu thích, lịch sử, cài đặt
-const TITLES = { menu: 'Menu', favorites: 'Yêu thích', history: 'Lịch sử', settings: 'Cài đặt', tab: 'Tab', link: 'Thêm vào trang chủ' };
+const TITLES = { menu: 'Menu', favorites: 'Yêu thích', history: 'Lịch sử', settings: 'Cài đặt', account: 'Tài khoản và đồng bộ', extensions: 'Tiện ích', tab: 'Tab', link: 'Thêm vào trang chủ' };
 let panelArg = 0;
 function panel(name, arg) {
   if (name === open && name !== 'tab') name = '';
   open = name; panelArg = arg;
   $('#panel').classList.toggle('on', !!name);
   drawPanel();
+  if (name === 'extensions') send('ext_list');
   if (!name) send('focus_page'); else $('#body').querySelector('button,input')?.focus();
   layout();
 }
@@ -135,8 +140,43 @@ const PANELS = {
       row('Yêu thích', () => panel('favorites'), 'Ctrl+Shift+O'), row('Lịch sử', () => panel('history'), 'Ctrl+H'), act('Tải xuống', 'downloads', 'Ctrl+J', no), line(),
       el('div', { className: 'row' }, el('span', { textContent: 'Thu phóng' }), ...[['−', -.1], ['100%', 0], ['+', .1]].map(([t, by]) => el('button', { textContent: t, disabled: no, style: 'padding:3px 10px', onclick: () => send('zoom', { by }) }))),
       act('Tìm trong trang', 'find', 'Ctrl+F', no), act('In', 'print', 'Ctrl+P', no), act('Dịch trang sang tiếng Việt', 'translate', '', no), act('Công cụ nhà phát triển', 'dev_tools', 'F12', no), line(),
-      row('Cài đặt', () => panel('settings')),
+      row(A.account ? 'Tài khoản: ' + A.account.email : 'Đăng nhập và đồng bộ', () => panel('account')), row('Tiện ích', () => panel('extensions')), row('Cài đặt', () => panel('settings')),
       no ? el('div', { className: 'note', textContent: 'Các mục mờ dùng được khi đang mở một trang web.' }) : null].filter(Boolean);
+  },
+  account() {
+    const a = A.account, err = A.error ? el('div', { className: 'note err', textContent: A.error }) : null;
+    if (!a) return [err,
+      el('div', { className: 'note', textContent: 'Đăng nhập Google để dùng chung Yêu thích, liên kết trang chủ, cài đặt và tab với Kii trên điện thoại và máy khác. Dữ liệu nằm trong thư mục ẩn trên Google Drive của bạn; Kii không đọc được file khác trong Drive.' }),
+      el('button', { className: 'main', style: 'margin:4px 10px', disabled: A.signing_in, textContent: A.signing_in ? 'Đang chờ bạn đăng nhập…' : 'Đăng nhập bằng Google', onclick: () => send('sign_in') }),
+      A.signing_in ? el('div', { className: 'note', textContent: 'Trang đăng nhập đã mở trong trình duyệt mặc định của máy.' }) : null,
+      A.ready ? null : el('div', { className: 'note err', textContent: 'Bản build này chưa có mã đăng nhập Google.' })].filter(Boolean);
+    const can = /^http/.test(cur().url || '') && !cur().private;
+    const pic = a.picture ? fallback(el('img', { src: a.picture, alt: '', referrerPolicy: 'no-referrer' }), '') : el('i', { textContent: (a.name || a.email)[0].toUpperCase() });
+    return [el('div', { className: 'who' }, pic, el('div', {}, el('b', { textContent: a.name }), el('small', { textContent: a.email }))), err,
+      el('div', { className: 'note', textContent: A.syncing ? 'Đang đồng bộ…' : A.last ? 'Đồng bộ lần cuối: ' + new Date(A.last).toLocaleString('vi-VN') : 'Chưa đồng bộ' }),
+      row('Đồng bộ ngay', () => send('sync_now'), '', A.syncing), row('Đăng xuất', () => send('sign_out')),
+      el('h3', { textContent: 'Thiết bị khác' }),
+      ...(A.devices.length ? A.devices.map(d => el('div', { className: 'box' }, el('b', { textContent: d.name }), el('small', { textContent: ' · ' + new Date(d.time).toLocaleString('vi-VN') }),
+        ...d.tabs.slice(0, 30).map(t => row(t.t || host(t.u), () => send('open', { url: t.u, new: true }))),
+        el('div', { className: 'acts' }, el('button', { disabled: !can, textContent: 'Gửi tab đang xem tới đây', onclick: () => send('send_tab', { to: d.id }) }))))
+        : [el('div', { className: 'note', textContent: 'Chưa thấy thiết bị nào khác. Đăng nhập cùng tài khoản trên Kii ở máy kia.' })])].filter(Boolean);
+  },
+  extensions() {
+    const p = X.pending, link = el('input', { className: 'find', placeholder: 'Dán link Chrome Web Store hoặc Edge Add-ons' });
+    const get = l => send('ext_get', { link: l }), have = n => X.items.some(i => i.name.toLowerCase().includes(n.toLowerCase()));
+    return [
+      p ? el('div', { className: 'box' }, el('b', { textContent: 'Cài “' + p.name + '”?' }), p.access.length ? el('div', { textContent: 'Tiện ích này có thể:' }) : el('div', { textContent: 'Tiện ích này không xin quyền đặc biệt.' }),
+        el('ul', {}, ...p.access.map(t => el('li', { textContent: t }))), el('div', { className: 'acts' }, el('button', { className: 'main', textContent: 'Cài', onclick: () => send('ext_install', { id: p.id }) }), el('button', { textContent: 'Không cài', onclick: () => send('ext_cancel', { id: p.id }) }))) : null,
+      X.busy ? el('div', { className: 'note', textContent: 'Đang tải…' }) : null,
+      ...X.items.map(i => el('div', { className: 'box' }, el('b', { textContent: i.name }), el('small', { textContent: ' ' + i.version + (i.enabled ? '' : ' · đang tắt') }), el('div', { className: 'acts' },
+        i.popup && i.enabled ? el('button', { textContent: 'Mở', onclick: () => send('ext_open', { id: i.id, options: false }) }) : null,
+        i.options && i.enabled ? el('button', { textContent: 'Tùy chọn', onclick: () => send('ext_open', { id: i.id, options: true }) }) : null,
+        el('button', { textContent: i.enabled ? 'Tắt' : 'Bật', onclick: () => send('ext_toggle', { id: i.id, on: !i.enabled }) }), el('button', { textContent: 'Gỡ', onclick: () => send('ext_remove', { id: i.id }) })))),
+      el('h3', { textContent: 'Thêm tiện ích' }),
+      el('form', { onsubmit(e) { e.preventDefault(); if (link.value.trim()) get(link.value); } }, link),
+      row('Mở Chrome Web Store', () => send('open', { url: 'https://chromewebstore.google.com/', new: true })),
+      ...RECOMMENDED.filter(r => !have(r[1])).map(([id, n, d]) => el('div', { className: 'box' }, el('b', { textContent: n }), el('small', { textContent: ' ' + d }), el('div', { className: 'acts' }, el('button', { textContent: 'Xem và cài', disabled: X.busy, onclick: () => get(id) })))),
+      el('div', { className: 'note', textContent: 'Chỉ cài tiện ích bạn tin. Một số tiện ích dùng tính năng riêng của Chrome nên có thể không chạy.' })].filter(Boolean);
   },
   favorites: () => list(D.favorites, 'remove_favorite'),
   history: () => list(D.history, 'remove_history'),
@@ -197,6 +237,7 @@ url.onkeydown = e => {
 };
 $('#omni').onsubmit = e => { e.preventDefault(); const text = url.value; endTyping(); url.blur(); send('go', { text }); };
 $('#search').onsubmit = e => { e.preventDefault(); const text = $('#q').value; $('#q').value = ''; send('go', { text }); };
+$('#store button').onclick = () => { if (open !== 'extensions') panel('extensions'); send('ext_get', { link: cur().url }); };
 $('#star').onclick = () => send('favorite');
 $('#reload').onclick = () => send(cur().loading ? 'stop' : 'reload');
 $('#revive').onclick = () => send('reload');
@@ -220,6 +261,9 @@ window.kii = {
     if (!typing || url.value !== q) return;
     $('#suggest').replaceChildren(...items.map(p => { const b = el('button', { onmousedown(e) { e.preventDefault(); endTyping(); url.blur(); send('open', { url: p.u }); } }, el('b', { textContent: p.t || p.u }), el('i', { textContent: p.u })); b.dataset.url = p.u; b.tabIndex = -1; return b; }));
   },
+  account(a) { A = a; if (open === 'account' || open === 'menu') drawPanel(); },
+  exts(x) { X = x; if (open === 'extensions' && !(document.activeElement?.className === 'find' && document.activeElement.value && !x.pending)) drawPanel(); },
+  received(r) { notice(`${r.from} gửi tới bạn: ${r.title}`, 'Mở', () => send('open', { url: r.url, new: true }), 60000); },
   background(u, c) { bg = [u, c]; drawHome(); },
   news(n) { if (!n.length) newsAsked = false; $('#news').replaceChildren(...n.map(x => el('button', { className: 'item', title: x.title, onclick: e => send('open', { url: x.link, new: e.ctrlKey }), onauxclick(e) { if (e.button === 1) send('open', { url: x.link, new: true }); } }, x.image ? el('img', { src: x.image, loading: 'lazy', alt: '', onerror() { this.remove(); } }) : null, el('div', { textContent: x.title }, el('small', { textContent: x.source }))))); },
   address() { url.focus(); url.select(); },
@@ -228,11 +272,11 @@ window.kii = {
   popup(u) { notice('Đã chặn cửa sổ bật lên: ' + host(u), 'Mở', () => send('open', { url: u, new: true })); },
 };
 let noticeTimer;
-function notice(text, label, fn) {
+function notice(text, label, fn, ms = 7000) {
   const n = $('#notice'), [b, x] = n.querySelectorAll('button');
   n.querySelector('span').textContent = text;
   b.hidden = !label; b.textContent = label || ''; b.onclick = () => { n.hidden = true; fn(); };
   x.onclick = () => { n.hidden = true; };
-  n.hidden = false; clearTimeout(noticeTimer); noticeTimer = setTimeout(() => { n.hidden = true; }, 7000);
+  n.hidden = false; clearTimeout(noticeTimer); noticeTimer = setTimeout(() => { n.hidden = true; }, ms);
 }
 send('ready');

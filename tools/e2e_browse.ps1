@@ -45,6 +45,8 @@ function Shot([string]$name) {
   $colors = @{}
   for ($x = 30; $x -lt 660; $x += 5) { for ($y = 90; $y -lt 490; $y += 5) { $colors[$s.GetPixel($x, $y).ToArgb()] = 1 } }
   $script:mau = $colors.Count
+  # Độ sáng trung bình (0 tối – 255 sáng), để biết tiện ích Dark Reader có chạy không.
+  $script:sang = [int](($colors.Keys | ForEach-Object { $c = [System.Drawing.Color]::FromArgb($_); ($c.R + $c.G + $c.B) / 3 } | Measure-Object -Average).Average)
   $m = New-Object IO.MemoryStream
   $s.Save($m, [System.Drawing.Imaging.ImageFormat]::Jpeg)
   Write-Host "IMG|$('{0:d2}' -f $script:n)-$name|$([Convert]::ToBase64String($m.ToArray()))"
@@ -135,7 +137,32 @@ foreach ($u in 'https://tuoitre.vn','https://github.com','https://shopee.vn') {
 [U]::Key(0x57, $true); Start-Sleep -Seconds 2; $p.Refresh(); $t2 = $p.MainWindowTitle
 Write-Host "TRANG|phim-tat|tab moi='$t1'|dong tab='$t2'"
 if ($t1 -ne 'Kii' -or $t2 -notlike '*Shopee*') { $script:bad += 'phim-tat' }
+if ($Rust) {
+  function Go([string]$u, [int]$wait) {
+    Set-Clipboard $u
+    [U]::Key(0x4C, $true); Start-Sleep -Milliseconds 700
+    [U]::Key(0x41, $true); Start-Sleep -Milliseconds 200
+    [U]::Key(0x56, $true); Start-Sleep -Milliseconds 500
+    [U]::Key(0x0D, $false); Start-Sleep -Seconds $wait
+  }
+  Go 'https://example.com' 5; Shot 'example-sang'; $s1 = $script:sang
+  # Cài tiện ích thật từ Chrome Web Store bằng nút của Kii.
+  Go 'https://chromewebstore.google.com/detail/dark-reader/eimadpbcbfnmbkopoojfekhnkhdbieeh' 9; Shot 'cua-hang'
+  Click 0.938 0.171; Start-Sleep -Seconds 12; Shot 'hoi-cai'
+  Click 0.722 0.4245; Start-Sleep -Seconds 8; Shot 'da-cai'
+  if (-not (Alive 'cai tien ich')) { exit 1 }
+  Go 'https://example.com' 7; Shot 'example-toi'; $s2 = $script:sang
+  Write-Host "TRANG|tien-ich|do sang truoc=$s1 sau=$s2"
+  if ($s2 -ge $s1 - 60) { $script:bad += 'tien-ich' }
+  # Tắt rồi mở lại: tab và tiện ích phải còn.
+  $p.CloseMainWindow() | Out-Null
+  if (-not $p.WaitForExit(15000)) { $script:bad += 'khong-tat-duoc' }
+  $script:p = Start-Process $Exe -PassThru; Start-Sleep -Seconds 14; Shot 'mo-lai'
+  if (-not (Alive 'mo lai')) { exit 1 }
+  Write-Host "TRANG|mo-lai|title=$($script:p.MainWindowTitle)|do sang=$script:sang"
+  if ($script:p.MainWindowTitle -notlike 'Example*' -or $script:sang -ge $s1 - 60) { $script:bad += 'mo-lai' }
+}
 if ($script:bad.Count) { Write-Host "KET-QUA|KHONG-HIEN|$($script:bad -join ', ')" } else { Write-Host 'KET-QUA|DAT' }
-Stop-Process -Id $p.Id -Force
+Stop-Process -Id $script:p.Id -Force
 if ($script:bad.Count) { exit 1 }
 exit 0

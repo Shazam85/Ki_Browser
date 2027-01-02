@@ -1,6 +1,7 @@
 //! Ảnh nền Bing và tin tức RSS cho trang chủ. Chạy ở luồng riêng; lỗi mạng chỉ làm thiếu tin.
 use serde::Serialize;
-use std::{thread, time::Duration};
+use crate::http;
+use std::thread;
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct News {
@@ -11,13 +12,8 @@ pub struct News {
 }
 
 fn get(url: &str) -> Option<String> {
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(15)))
-        .tls_config(ureq::tls::TlsConfig::builder().provider(ureq::tls::TlsProvider::NativeTls).build())
-        .build()
-        .into();
-    let mut r = agent.get(url).header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Kii").call().ok()?;
-    r.body_mut().with_config().limit(4 << 20).read_to_string().ok()
+    let r = http::send(http::Req { limit: 4 << 20, ..http::Req::get(url) }).ok()?;
+    (r.status == 200).then(|| r.text())
 }
 
 pub fn bing() -> Option<(String, String)> {

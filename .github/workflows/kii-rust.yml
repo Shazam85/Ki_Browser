@@ -25,8 +25,11 @@ jobs:
         working-directory: kii-rust
         env:
           RUSTFLAGS: -C target-feature=+crt-static
+          KI_GOOGLE_CLIENT_ID: ${{ secrets.KI_GOOGLE_CLIENT_ID }}
+          KI_GOOGLE_CLIENT_SECRET: ${{ secrets.KI_GOOGLE_CLIENT_SECRET }}
         run: |
           $env:KII_BUILD = $env:GITHUB_SHA.Substring(0,7)
+          Write-Host "SIZE|Google=$([bool]$env:KI_GOOGLE_CLIENT_ID)"
           cargo test --locked; if ($LASTEXITCODE) { exit 1 }
           cargo build --release --locked; if ($LASTEXITCODE) { exit 1 }
       - name: Đóng gói và cài

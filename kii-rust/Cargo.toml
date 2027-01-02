@@ -1,6 +1,6 @@
 [package]
 name = "kii"
-version = "2.0.0-alpha.1"
+version = "2.0.0-alpha.2"
 edition = "2021"
 description = "Kii – trình duyệt nhẹ cho Windows (Rust + WebView2)"
 
@@ -9,17 +9,21 @@ name = "Kii-Rust"
 path = "src/main.rs"
 
 [dependencies]
+base64 = "0.23.1"
+getrandom = "0.4.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.11.3"
 ureq = { version = "3", default-features = false, features = ["native-tls", "gzip"] }
 url = "2"
+zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
 
 [target.'cfg(windows)'.dependencies]
 tao = "0.38"
 wry = "0.58"
 interprocess = "2"
 webview2-com = "0.39"
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_Com"] }
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_Com", "Win32_Security_Cryptography", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"

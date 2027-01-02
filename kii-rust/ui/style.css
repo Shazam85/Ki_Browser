@@ -41,6 +41,7 @@ header{background:var(--bg);flex:none}
 #suggest i{font-style:normal;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #notice{display:flex;align-items:center;gap:8px;background:#fff3cd;color:#4d3b00;padding:5px 14px}
 #notice span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#notice button{padding:4px 10px;text-decoration:underline}
+#store{display:flex;align-items:center;gap:10px;padding:5px 14px;background:var(--card);border-top:1px solid var(--line)}#store span{flex:1}
 main{flex:1;display:flex;min-height:0}
 main>section{flex:1;min-width:0;display:none}
 body[data-view=page] #page,body[data-view=home] #home,body[data-view=sad] #sad{display:block}
@@ -79,6 +80,9 @@ h1{font-size:46px;font-weight:800;color:var(--hi);letter-spacing:-1px}
 #body input.find{width:calc(100% - 20px);margin:2px 10px 8px}
 label.row{cursor:pointer}label.row input{accent-color:var(--hi);width:17px;height:17px}
 .note{color:var(--dim);font-size:12px;padding:2px 10px 8px}
+.who{display:flex;gap:11px;align-items:center;padding:8px 10px}.who img,.who i{width:40px;height:40px;border-radius:50%;flex:none}.who i{display:grid;place-items:center;background:var(--hi);color:#fff;font:600 18px 'Segoe UI'}.who div{min-width:0;overflow:hidden;text-overflow:ellipsis}.who small{display:block;color:var(--dim)}
+.box{border:1px solid var(--line);border-radius:10px;margin:8px 10px;padding:10px 12px}.box ul{padding-left:18px;margin:6px 0}.box .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.box .acts button{padding:6px 12px;border:1px solid var(--line)}.box .acts .main{border-color:var(--hi)}.box small{color:var(--dim)}
+.err{color:#c62828}
 #toast{position:fixed;right:16px;top:96px;max-width:360px;background:#2b211c;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .2s}
 #toast.on{opacity:1}
 ::-webkit-scrollbar{width:10px}::-webkit-scrollbar-thumb{background:#8886;border-radius:5px;border:2px solid transparent;background-clip:content-box}

@@ -29,6 +29,33 @@ pub struct Data {
     pub background: bool,
     pub sleep_min: u64,
     pub import_offered: bool,
+    pub sync: SyncMeta,
+    /// Mã tiện ích do WebView2 cấp -> mã trên cửa hàng (tên thư mục).
+    pub exts: std::collections::BTreeMap<String, String>,
+}
+
+/// Ghi nhớ của phần đồng bộ (mã đăng nhập KHÔNG nằm ở đây mà ở `auth.bin`, mã hóa bằng DPAPI).
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SyncMeta {
+    pub account: Option<Account>,
+    /// Tài khoản và dấu thời gian của bản trên mây đã nhận lần trước.
+    pub seen_account: String,
+    pub seen: String,
+    /// Có thay đổi trên máy chưa đẩy lên.
+    pub dirty: bool,
+    pub device_id: String,
+    pub sent_seen: Vec<String>,
+    pub tabs_sent: String,
+    pub last: i64,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct Account {
+    pub email: String,
+    pub name: String,
+    #[serde(default)]
+    pub picture: String,
 }
 
 impl Default for Data {
@@ -62,6 +89,8 @@ impl Default for Data {
             background: true,
             sleep_min: 30,
             import_offered: false,
+            exts: Default::default(),
+            sync: SyncMeta { dirty: true, ..Default::default() },
         }
     }
 }

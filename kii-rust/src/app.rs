@@ -5,12 +5,12 @@
 //! - **trang web**: mỗi tab một WebView nằm đè lên vùng nội dung, KHÔNG có kênh nào gọi vào Kii.
 //!
 //! Mọi hàm gọi lại của WebView2 chỉ gửi `Ev` vào hàng đợi, không bao giờ đụng trực tiếp vào `App`.
-use crate::{feed, import, net, store::{Data, Page}};
+use crate::{auth::{self, Fail, Google, Session}, ext, feed, import, net, store::{self, Account, Data, Page}, sync};
 use interprocess::local_socket::{prelude::*, GenericNamespaced, ListenerOptions, Stream};
 use serde::Deserialize;
 use serde_json::json;
 use std::{
-    cell::{Cell, RefCell}, collections::VecDeque, io::{BufRead, BufReader, Write}, rc::Rc, thread,
+    result::Result, cell::{Cell, RefCell}, collections::VecDeque, io::{BufRead, BufReader, Write}, rc::Rc, thread,
     time::{Duration, Instant},
 };
 use tao::{
@@ -22,8 +22,12 @@ use tao::{
 };
 use webview2_com::{Microsoft::Web::WebView2::Win32::*, *};
 use windows::{
-    core::{w, Interface, HSTRING, PWSTR},
-    Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_MENU, VK_SHIFT},
+    core::{w, Interface, HSTRING, PCWSTR, PWSTR},
+    Win32::UI::{
+        Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_MENU, VK_SHIFT},
+        Shell::ShellExecuteW,
+        WindowsAndMessaging::SW_SHOWNORMAL,
+    },
 };
 use wry::{
     http::{header::CONTENT_TYPE, Response},
@@ -49,6 +53,12 @@ enum Ev {
     Background(String, String),
     News(Vec<feed::News>),
     Imported(import::Found),
+    SignedIn(Box<Result<(Session, Account), Fail>>),
+    Synced(u64, Box<Session>, Box<Result<sync::Done, Fail>>),
+    ExtReady(Result<ext::Info, String>),
+    ExtAdded(Result<(String, String), String>),
+    ExtChanged(Result<(), String>),
+    Exts(Vec<(String, bool)>),
 }
 
 #[derive(Deserialize, Debug)]
@@ -91,6 +101,17 @@ enum Cmd {
     ImportLater,
     DefaultBrowser,
     News,
+    SignIn,
+    SignOut,
+    SyncNow,
+    SendTab { to: String },
+    ExtList,
+    ExtGet { link: String },
+    ExtInstall { id: String },
+    ExtCancel { id: String },
+    ExtToggle { id: String, on: bool },
+    ExtRemove { id: String },
+    ExtOpen { id: String, options: bool },
 }
 
 struct Tab {
@@ -125,6 +146,20 @@ struct App {
     dirty: bool,
     sources: Vec<String>,
     background: Option<(String, String)>,
+    session: Option<Session>,
+    signing_in: bool,
+    syncing: bool,
+    /// Tăng mỗi khi dữ liệu đồng bộ đổi; kết quả đồng bộ tính trên bản cũ sẽ không ghi đè thay đổi mới.
+    rev: u64,
+    sync_at: Instant,
+    sync_error: String,
+    outbox: Vec<serde_json::Value>,
+    devices: Vec<sync::Device>,
+    exts: Vec<ext::Info>,
+    ext_pending: Option<ext::Info>,
+    ext_busy: bool,
+    /// WebView ẩn để quản lý tiện ích khi chưa mở trang nào.
+    helper: Option<WebView>,
 }
 
 fn socket_name() -> String {
@@ -227,6 +262,9 @@ pub fn run() {
             }
         })
         .with_additional_browser_args(BROWSER_ARGS)
+        // Hồ sơ riêng: tiện ích người dùng cài không chạy được trong giao diện của Kii.
+        .with_profile_name("giao-dien")
+        .with_browser_extensions_enabled(true)
         .with_browser_accelerator_keys(false)
         .with_default_context_menus(false)
         .with_devtools(false)
@@ -240,8 +278,11 @@ pub fn run() {
     let ads = Rc::new(Cell::new(data.block_ads));
     let mut app = App {
         window, ui, proxy: proxy.clone(), tabs: vec![], active: 0, next_id: 1, closed: vec![],
-        area: (0.0, 0.0, 0.0, 0.0), fullscreen: false, ads, dirty: false, sources, background: None, data,
+        area: (0.0, 0.0, 0.0, 0.0), fullscreen: false, ads, dirty: false, sources, background: None, session: None, signing_in: false, syncing: false,
+        rev: 0, sync_at: Instant::now() + Duration::from_secs(3), sync_error: String::new(), outbox: vec![], devices: vec![],
+        exts: vec![], ext_pending: None, ext_busy: false, helper: None, data,
     };
+    app.resume_session();
     app.restore();
     for u in urls {
         app.new_tab(&u, false, true);
@@ -670,6 +711,9 @@ impl App {
         if self.dirty {
             self.save();
         }
+        if Instant::now() >= self.sync_at {
+            self.start_sync();
+        }
     }
 
     fn handle(&mut self, e: Ev) {
@@ -741,10 +785,47 @@ impl App {
                 let a = Data::merge(&mut self.data.favorites, f.favorites);
                 let b = Data::merge(&mut self.data.history, f.history);
                 self.data.history.sort_by_key(|p| std::cmp::Reverse(p.time));
+                self.touch();
                 self.toast(&format!("Đã nhập {a} trang yêu thích, {b} mục lịch sử từ: {}", f.sources.join(", ")));
                 self.push_data();
             }
             Ev::Key(vk, ctrl, shift) => self.key(vk, ctrl, shift),
+            Ev::SignedIn(r) => self.signed_in(*r),
+            Ev::Synced(rev, s, r) => self.synced(rev, *s, *r),
+            Ev::ExtReady(r) => {
+                self.ext_busy = false;
+                match r {
+                    Ok(i) => self.ext_pending = Some(i),
+                    Err(e) => self.toast(&e),
+                }
+                self.push_exts();
+            }
+            Ev::ExtAdded(r) => {
+                self.ext_busy = false;
+                match r {
+                    Ok((id, store_id)) => {
+                        self.data.exts.insert(id, store_id);
+                        self.toast("Đã cài tiện ích. Tải lại các trang đang mở để áp dụng");
+                    }
+                    Err(e) => self.toast(&format!("WebView2 không nạp được tiện ích: {e}")),
+                }
+                self.list_exts();
+            }
+            Ev::ExtChanged(r) => {
+                if let Err(e) = r {
+                    self.toast(&e);
+                }
+                self.list_exts();
+            }
+            Ev::Exts(list) => {
+                self.exts = list.into_iter().filter_map(|(id, on)| {
+                    let mut i = ext::info(&ext::dir().join(self.data.exts.get(&id)?), &id).ok()?;
+                    i.enabled = on;
+                    Some(i)
+                }).collect();
+                self.helper = None;
+                self.push_exts();
+            }
         }
     }
 
@@ -799,6 +880,8 @@ impl App {
             Cmd::Ready => {
                 self.push_data();
                 self.push_background();
+                self.push_account();
+                self.list_exts();
                 self.push();
                 self.show();
                 self.push();
@@ -920,12 +1003,14 @@ impl App {
                     let title = if title.is_empty() { url.clone() } else { title };
                     self.data.favorites.insert(0, Page { title, url, time: crate::store::now() });
                 }
+                self.touch();
                 self.push_data();
                 self.push();
             }
             Cmd::RemoveFavorite { url } => {
                 self.data.favorites.retain(|f| f.url != url);
                 self.push_data();
+                self.touch();
                 self.push();
             }
             Cmd::RemoveHistory { url } => {
@@ -935,8 +1020,15 @@ impl App {
             Cmd::ClearData => {
                 self.data.history.clear();
                 self.closed.clear();
-                match self.ui.clear_all_browsing_data() {
-                    Ok(()) => self.toast("Đã xóa lịch sử, cookie, bộ nhớ đệm và dữ liệu đã lưu của các trang"),
+                // KHÔNG xóa mật khẩu và thông tin tự điền đã lưu.
+                let kinds = COREWEBVIEW2_BROWSING_DATA_KINDS_ALL_SITE | COREWEBVIEW2_BROWSING_DATA_KINDS_DISK_CACHE
+                    | COREWEBVIEW2_BROWSING_DATA_KINDS_DOWNLOAD_HISTORY | COREWEBVIEW2_BROWSING_DATA_KINDS_BROWSING_HISTORY;
+                let done = self.profile().and_then(|p| unsafe {
+                    p.cast::<ICoreWebView2Profile2>()?.ClearBrowsingData(kinds, &ClearBrowsingDataCompletedHandler::create(Box::new(|_| Ok(()))))?;
+                    Ok(())
+                });
+                match done {
+                    Ok(()) => self.toast("Đã xóa lịch sử, cookie và bộ nhớ đệm. Mật khẩu đã lưu được giữ lại"),
                     Err(e) => self.toast(&format!("Chưa xóa được hết dữ liệu: {e}")),
                 }
                 self.push_data();
@@ -945,11 +1037,13 @@ impl App {
                 if let Some(u) = net::resolve(&url, &self.data.engine) {
                     self.data.links.push(Page { title: if title.trim().is_empty() { url } else { title }, url: u, time: 0 });
                     self.push_data();
+                    self.touch();
                 }
             }
             Cmd::RemoveLink { url } => {
                 self.data.links.retain(|l| l.url != url);
                 self.push_data();
+                self.touch();
             }
             Cmd::Set { key, value } => {
                 let d = &mut self.data;
@@ -968,6 +1062,7 @@ impl App {
                     _ => {}
                 }
                 self.push_data();
+                self.touch();
             }
             Cmd::Suggest { q } => {
                 let s = self.data.suggest(&q);
@@ -987,10 +1082,269 @@ impl App {
             Cmd::DefaultBrowser => {
                 let _ = std::process::Command::new("explorer.exe").arg("ms-settings:defaultapps").spawn();
             }
+            Cmd::SignIn => self.sign_in(),
+            Cmd::SignOut => {
+                self.sign_out();
+                self.toast("Đã đăng xuất. Dữ liệu trên máy này và trên Google Drive vẫn còn");
+            }
+            Cmd::SyncNow => {
+                self.sync_at = Instant::now();
+                self.start_sync();
+            }
+            Cmd::SendTab { to } => {
+                let Some(t) = self.cur().filter(|t| !t.private && t.url.starts_with("http")) else { return };
+                let page = Page { title: t.title.clone(), url: t.url.clone(), time: 0 };
+                self.outbox.push(sync::outgoing(&to, &device_name(), &page));
+                self.toast("Đang gửi tab. Máy kia nhận ở lần đồng bộ tới");
+                self.sync_at = Instant::now();
+                self.start_sync();
+            }
+            Cmd::ExtList => {
+                self.push_exts();
+                self.list_exts();
+            }
+            Cmd::ExtGet { link } => {
+                if !self.ext_busy {
+                    self.ext_busy = true;
+                    self.ext_pending = None;
+                    self.push_exts();
+                    let p = self.proxy.clone();
+                    thread::spawn(move || drop(p.send_event(Ev::ExtReady(ext::download(&link)))));
+                }
+            }
+            Cmd::ExtInstall { id } => {
+                if self.ext_pending.take_if(|i| i.id == id).is_some() {
+                    self.ext_busy = true;
+                    self.push_exts();
+                    self.add_ext(id);
+                }
+            }
+            Cmd::ExtCancel { id } => {
+                // Đang cài sẵn bản cũ của chính tiện ích này thì giữ thư mục.
+                if self.ext_pending.take_if(|i| i.id == id).is_some() && !self.data.exts.values().any(|x| *x == id) {
+                    ext::forget(&id);
+                }
+                self.push_exts();
+            }
+            Cmd::ExtToggle { id, on } => self.with_ext(id, move |e, h| unsafe {
+                e.Enable(on, &BrowserExtensionEnableCompletedHandler::create(Box::new(move |r| { h(r); Ok(()) })))
+            }),
+            Cmd::ExtRemove { id } => {
+                self.with_ext(id.clone(), |e, h| unsafe {
+                    e.Remove(&BrowserExtensionRemoveCompletedHandler::create(Box::new(move |r| { h(r); Ok(()) })))
+                });
+                if let Some(s) = self.data.exts.remove(&id) {
+                    ext::forget(&s);
+                }
+                self.dirty = true;
+            }
+            Cmd::ExtOpen { id, options } => {
+                let page = self.exts.iter().find(|e| e.id == id).and_then(|e| ext::page(&e.id, if options { &e.options } else { &e.popup }));
+                if let Some(u) = page {
+                    self.new_tab(&u, false, true);
+                }
+            }
             Cmd::News => {
                 let p = self.proxy.clone();
                 thread::spawn(move || drop(p.send_event(Ev::News(feed::news()))));
             }
+        }
+    }
+
+    // ---------------------------------------------------------- tài khoản và đồng bộ
+    fn resume_session(&mut self) {
+        if self.data.sync.device_id.is_empty() {
+            self.data.sync.device_id = auth::random(9).unwrap_or_else(|_| store::now().to_string());
+            self.dirty = true;
+        }
+        if self.data.sync.account.is_some() {
+            self.session = Google::real().zip(auth::load()).map(|(g, r)| Session::resume(g, r));
+            if self.session.is_none() {
+                self.sync_error = "Phiên đăng nhập không còn dùng được, hãy đăng nhập lại".into();
+                self.data.sync.account = None;
+            }
+        }
+    }
+
+    fn sign_in(&mut self) {
+        let Some(g) = Google::real() else {
+            self.toast("Bản Kii này chưa được cấu hình mã đăng nhập Google (xem HUONG_DAN_DANG_NHAP.md)");
+            return;
+        };
+        if self.signing_in {
+            return;
+        }
+        self.signing_in = true;
+        self.push_account();
+        let p = self.proxy.clone();
+        thread::spawn(move || {
+            let r = Session::sign_in(g, open_default_browser, Duration::from_secs(300));
+            let _ = p.send_event(Ev::SignedIn(Box::new(r)));
+        });
+    }
+
+    fn signed_in(&mut self, r: Result<(Session, Account), Fail>) {
+        self.signing_in = false;
+        self.window.set_focus();
+        match r.and_then(|(s, a)| auth::save(&s.refresh).map(|()| (s, a)).map_err(Fail::Msg)) {
+            Ok((s, a)) => {
+                self.toast(&format!("Đã đăng nhập {}", a.email));
+                self.data.sync.account = Some(a);
+                self.session = Some(s);
+                self.rev += 1;
+                self.sync_error.clear();
+                self.sync_at = Instant::now();
+                self.save();
+                self.start_sync();
+            }
+            Err(e) => self.toast(&format!("Chưa đăng nhập được. {}", why(e))),
+        }
+        self.push_account();
+    }
+
+    fn sign_out(&mut self) {
+        auth::forget();
+        self.session = None;
+        self.data.sync.account = None;
+        self.rev += 1;
+        self.devices.clear();
+        self.outbox.clear();
+        self.sync_error.clear();
+        self.save();
+        self.push_account();
+    }
+
+    /// Gọi sau mỗi thay đổi cần đồng bộ (yêu thích, liên kết trang chủ, cài đặt).
+    fn touch(&mut self) {
+        self.data.sync.dirty = true;
+        self.rev += 1;
+        self.sync_at = Instant::now() + Duration::from_secs(4);
+    }
+
+    fn start_sync(&mut self) {
+        let Some(mut s) = self.session.clone().filter(|_| !self.syncing) else { return };
+        self.syncing = true;
+        self.push_account();
+        let tabs = self.tabs.iter().filter(|t| !t.private && !t.url.is_empty())
+            .map(|t| Page { title: t.title.clone(), url: t.url.clone(), time: 0 }).collect();
+        let job = sync::Job { data: self.data.clone(), tabs, device_name: device_name(), outbox: self.outbox.clone() };
+        let (p, rev) = (self.proxy.clone(), self.rev);
+        thread::spawn(move || {
+            let r = sync::run(&mut s, job);
+            let _ = p.send_event(Ev::Synced(rev, Box::new(s), Box::new(r)));
+        });
+    }
+
+    fn synced(&mut self, rev: u64, s: Session, r: Result<sync::Done, Fail>) {
+        self.syncing = false;
+        self.sync_at = Instant::now() + Duration::from_secs(600);
+        if self.session.is_none() {
+            return; // đã đăng xuất trong lúc đồng bộ
+        }
+        if s.refresh != auth::load().unwrap_or_default() {
+            let _ = auth::save(&s.refresh);
+        }
+        self.session = Some(s);
+        match r {
+            Ok(d) => {
+                self.sync_error.clear();
+                self.outbox.drain(..d.sent.min(self.outbox.len()));
+                self.devices = d.devices;
+                for r in d.received {
+                    self.js(format!("kii.received({})", json!(r)));
+                }
+                if rev == self.rev {
+                    let (n, o) = (d.data, &mut self.data);
+                    (o.favorites, o.links, o.engine, o.theme) = (n.favorites, n.links, n.engine, n.theme);
+                    (o.block_ads, o.favbar, o.news, o.background, o.sleep_min) = (n.block_ads, n.favbar, n.news, n.background, n.sleep_min);
+                    o.sync = n.sync;
+                    self.ads.set(o.block_ads);
+                    self.push_data();
+                    self.push();
+                } else {
+                    // Người dùng vừa sửa trong lúc đồng bộ: giữ thay đổi đó, đồng bộ lại ngay để gộp.
+                    self.data.sync.sent_seen = d.data.sync.sent_seen;
+                    self.sync_at = Instant::now();
+                }
+            }
+            Err(Fail::SignedOut) => {
+                self.sign_out();
+                self.sync_error = "Phiên đăng nhập đã hết hạn, hãy đăng nhập lại".into();
+            }
+            Err(Fail::Msg(m)) => {
+                self.sync_error = m;
+                self.sync_at = Instant::now() + Duration::from_secs(120);
+            }
+        }
+        self.dirty = true;
+        self.push_account();
+    }
+
+    fn push_account(&self) {
+        let m = &self.data.sync;
+        self.js(format!("kii.account({})", json!({
+            "account": m.account, "last": m.last, "syncing": self.syncing, "signing_in": self.signing_in,
+            "error": self.sync_error, "devices": self.devices, "ready": Google::real().is_some(),
+        })));
+    }
+
+    // ---------------------------------------------------------- tiện ích
+    /// Hồ sơ dùng chung của các tab thường (không phải hồ sơ riêng của giao diện hay tab riêng tư).
+    fn profile(&mut self) -> windows::core::Result<ICoreWebView2Profile> {
+        if !self.tabs.iter().any(|t| !t.private && t.view.is_some()) && self.helper.is_none() {
+            self.helper = WebViewBuilder::new().with_environment(self.ui.environment()).with_additional_browser_args(BROWSER_ARGS)
+                .with_visible(false).build_as_child(&self.window).ok();
+        }
+        let v = self.tabs.iter().filter(|t| !t.private).find_map(|t| t.view.as_ref()).or(self.helper.as_ref());
+        let v = v.ok_or(windows::core::Error::from(windows::Win32::Foundation::E_FAIL))?;
+        unsafe { v.webview().cast::<ICoreWebView2_13>()?.Profile() }
+    }
+
+    fn push_exts(&self) {
+        self.js(format!("kii.exts({})", json!({ "items": self.exts, "pending": self.ext_pending, "busy": self.ext_busy })));
+    }
+
+    fn list_exts(&mut self) {
+        let p = self.proxy.clone();
+        let r = self.profile().and_then(|f| unsafe {
+            f.cast::<ICoreWebView2Profile7>()?.GetBrowserExtensions(&ProfileGetBrowserExtensionsCompletedHandler::create(Box::new(move |_, l| {
+                let _ = p.send_event(Ev::Exts(each(l)?.into_iter().map(|(id, on, _)| (id, on)).collect()));
+                Ok(())
+            })))
+        });
+        if r.is_err() {
+            self.toast("WebView2 trên máy chưa hỗ trợ tiện ích. Hãy cập nhật Microsoft Edge");
+        }
+    }
+
+    fn add_ext(&mut self, store_id: String) {
+        let (p, p2) = (self.proxy.clone(), self.proxy.clone());
+        let path = HSTRING::from(ext::dir().join(&store_id).as_os_str());
+        let r = self.profile().and_then(|f| unsafe {
+            f.cast::<ICoreWebView2Profile7>()?.AddBrowserExtension(&path, &ProfileAddBrowserExtensionCompletedHandler::create(Box::new(move |r, e| {
+                let id = r.and_then(|()| e.map(|e| read(|s| e.Id(s))).ok_or(windows::Win32::Foundation::E_FAIL.into()));
+                let _ = p.send_event(Ev::ExtAdded(id.map(|i| (i, store_id)).map_err(|e| e.message())));
+                Ok(())
+            })))
+        });
+        if let Err(e) = r {
+            let _ = p2.send_event(Ev::ExtAdded(Err(e.message())));
+        }
+    }
+
+    /// Tìm tiện ích `id` rồi chạy `f`; `f` phải gọi hàm thứ hai khi xong.
+    fn with_ext(&mut self, id: String, f: impl FnOnce(ICoreWebView2BrowserExtension, Box<dyn FnOnce(windows::core::Result<()>)>) -> windows::core::Result<()> + 'static) {
+        let p = self.proxy.clone();
+        let r = self.profile().and_then(|x| unsafe {
+            x.cast::<ICoreWebView2Profile7>()?.GetBrowserExtensions(&ProfileGetBrowserExtensionsCompletedHandler::create(Box::new(move |_, l| {
+                if let Some((_, _, e)) = each(l)?.into_iter().find(|x| x.0 == id) {
+                    f(e, Box::new(move |r| drop(p.send_event(Ev::ExtChanged(r.map_err(|e| e.message()))))))?;
+                }
+                Ok(())
+            })))
+        });
+        if let Err(e) = r {
+            self.toast(&e.message());
         }
     }
 
@@ -1001,6 +1355,37 @@ impl App {
             }
         }
     }
+}
+
+fn each(l: Option<ICoreWebView2BrowserExtensionList>) -> windows::core::Result<Vec<(String, bool, ICoreWebView2BrowserExtension)>> {
+    let Some(l) = l else { return Ok(vec![]) };
+    let (mut n, mut out) = (0, vec![]);
+    unsafe {
+        l.Count(&mut n)?;
+        for i in 0..n {
+            let e = l.GetValueAtIndex(i)?;
+            let mut on = Default::default();
+            e.IsEnabled(&mut on)?;
+            out.push((read(|s| e.Id(s)), on.as_bool(), e));
+        }
+    }
+    Ok(out)
+}
+
+fn why(f: Fail) -> String {
+    match f {
+        Fail::SignedOut => "Google không chấp nhận phiên này".into(),
+        Fail::Msg(m) => m,
+    }
+}
+
+fn device_name() -> String {
+    format!("Windows – {}", std::env::var("COMPUTERNAME").unwrap_or_else(|_| "máy tính".into()))
+}
+
+/// Google cấm đăng nhập trong khung nhúng, nên luôn mở bằng trình duyệt mặc định của máy.
+fn open_default_browser(u: &str) {
+    unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(u), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL) };
 }
 
 fn playing(t: &Tab) -> bool {
