@@ -6,6 +6,7 @@
 #include "webview_environment_channel_delegate.h"
 
 #include "webview_environment_manager.h"
+#include "../flutter_inappwebview_windows_plugin.h"
 #include "../ki_adblock.h"
 
 #include <cstdio>
@@ -119,6 +120,22 @@ namespace flutter_inappwebview_plugin
         }
       }
       result->Success(flutter::EncodableValue(static_cast<int64_t>(kiAdBlockHosts.size())));
+    }
+    // [Kii] Trả bàn phím từ trang web về giao diện Flutter.
+    else if (string_equals(methodName, "kiFocusFlutter")) {
+      auto view = webViewEnvironment->plugin ? webViewEnvironment->plugin->registrar->GetView() : nullptr;
+      if (view && GetFocus() != view->GetNativeWindow()) {
+        SetFocus(view->GetNativeWindow());
+      }
+      result->Success();
+    }
+    else if (string_equals(methodName, "kiSetTitle")) {
+      auto view = webViewEnvironment->plugin ? webViewEnvironment->plugin->registrar->GetView() : nullptr;
+      auto title = method_call.arguments() ? std::get_if<std::string>(method_call.arguments()) : nullptr;
+      if (view && title) {
+        SetWindowTextW(GetAncestor(view->GetNativeWindow(), GA_ROOT), utf8_to_wide(*title).c_str());
+      }
+      result->Success();
     }
     // [Ki] Quản lý tiện ích trình duyệt.
     else if (string_equals(methodName, "kiAddBrowserExtension")) {

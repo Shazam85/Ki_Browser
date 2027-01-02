@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../platform/web_keyboard.dart';
+
 /// Hỏi người dùng khi trang web xin quyền (vị trí, micrô, camera, thông báo…) trên Windows.
 /// Câu trả lời được nhớ theo từng trang; xóa ở Cài đặt → "Quyền đã cấp cho trang web".
 class SitePermissions {
@@ -55,6 +57,7 @@ class SitePermissions {
     }
     if (!visible || _asking || !context.mounted) return deny;
     _asking = true;
+    WebKeyboard.focusKii(); // để Esc / Enter dùng được trong hộp thoại
     try {
       final ok = await showDialog<bool>(
         context: context,

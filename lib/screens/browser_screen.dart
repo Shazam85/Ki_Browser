@@ -16,6 +16,7 @@ import '../models.dart';
 import '../autofill/address_book.dart';
 import '../passwords/vault.dart';
 import '../passwords/web_integration.dart';
+import '../platform/web_keyboard.dart';
 import '../platform/webview_env.dart';
 import '../features/select_js.dart';
 import '../features/site_permissions.dart';
@@ -97,6 +98,16 @@ class _BrowserScreenState extends State<BrowserScreen> {
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(_onKey);
+    WebKeyboard.onShortcut = (k) {
+      if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      for (final b in _shortcuts.entries) {
+        final a = b.key;
+        if (a is SingleActivator && a.trigger == k.trigger && a.control && !a.alt && a.shift == k.shift) {
+          b.value();
+          return;
+        }
+      }
+    };
     _omniFocus.addListener(() {
       if (_omniFocus.hasFocus) {
         _omnibox.selection =
@@ -126,6 +137,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
+    WebKeyboard.onShortcut = null;
     s.removeListener(_onStateChanged);
     _sleepTimer?.cancel();
     _omnibox.dispose();
@@ -170,6 +182,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
       });
 
   void _onStateChanged() {
+    WebKeyboard.setTitle(s.current.url == null ? '' : s.current.title);
     // Chọn một tab không thuộc cặp chia đôi -> thoát chia đôi (giống Edge).
     if (_splitLeft != null && _split == null && mounted) {
       WidgetsBinding.instance.addPostFrameCallback((_) {

@@ -8,6 +8,7 @@ import 'browser_state.dart';
 import 'extensions/extensions.dart';
 import 'passwords/password_sync.dart';
 import 'passwords/vault.dart';
+import 'platform/web_keyboard.dart';
 import 'platform/webview_env.dart';
 import 'screens/browser_screen.dart';
 import 'services/auth.dart';
@@ -100,6 +101,7 @@ Future<void> main(List<String> args) async {
   if (urls.isNotEmpty) {
     state.newTab(url: state.resolveInput(urls.first));
   }
+  WebKeyboard.init();
   runApp(KiBrowserApp(state: state));
   // Kiểm tra bản mới sau khi đã mở xong, không làm chậm lúc khởi động.
   Future<void>.delayed(const Duration(seconds: 8), () => kiUpdater.check());

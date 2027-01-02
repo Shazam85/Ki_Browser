@@ -21,3 +21,6 @@ Các chỗ sửa đều có ghi chú `[Kii]`:
    try/catch; hàm gọi lại đến sau khi tab đã đóng thì dừng (`kiAlive_`).
 7. `custom_platform_view/*` – không dùng khung hình đã giải phóng khi đóng tab; kiểm tra null khi tạo bộ chụp;
    bật bảo vệ đa luồng D3D11; dùng WARP khi card màn hình không tạo được thiết bị.
+8. `in_app_webview.cpp` (AcceleratorKeyPressed) + `webview_environment_channel_delegate.cpp` (`kiFocusFlutter`,
+   `kiSetTitle`) – WebView2 giữ bàn phím sau khi bấm vào trang nên không gõ được thanh địa chỉ; nay trả lại bàn phím
+   và chuyển phím tắt về Kii. Tên cửa sổ là tiêu đề trang.

@@ -1,6 +1,8 @@
 #include "../ki_adblock.h"
 #include <cstring>
 #include <filesystem>
+#include <flutter/method_channel.h>
+#include <flutter/standard_method_codec.h>
 #include <nlohmann/json.hpp>
 #include <Shlwapi.h>
 #include <wil/wrl.h>
@@ -275,6 +277,37 @@ namespace flutter_inappwebview_plugin
     if (!webView) {
       return;
     }
+
+    // [Kii] Phím tắt của trình duyệt bấm khi con trỏ đang ở trong trang web: trả bàn phím về Flutter
+    // rồi báo cho Dart (lib/platform/web_keyboard.dart). Các phím khác để trang web và WebView2 tự xử lý.
+    failedLog(webViewController->add_AcceleratorKeyPressed(
+      Callback<ICoreWebView2AcceleratorKeyPressedEventHandler>(
+        [this](ICoreWebView2Controller* sender, ICoreWebView2AcceleratorKeyPressedEventArgs* args) -> HRESULT
+        {
+          COREWEBVIEW2_KEY_EVENT_KIND kind;
+          UINT vk = 0;
+          if (FAILED(args->get_KeyEventKind(&kind)) || kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN || FAILED(args->get_VirtualKey(&vk))) {
+            return S_OK;
+          }
+          const bool ctrl = GetKeyState(VK_CONTROL) < 0, shift = GetKeyState(VK_SHIFT) < 0, alt = GetKeyState(VK_MENU) < 0;
+          if (!ctrl || alt) {
+            return S_OK;
+          }
+          const bool ours = shift
+            ? (vk == 'T' || vk == 'N' || vk == 'S' || vk == VK_TAB)
+            : (vk == 'T' || vk == 'W' || vk == 'L' || vk == 'D' || vk == 'H' || vk == 'F' || vk == 'P' || vk == VK_TAB || (vk >= '1' && vk <= '9'));
+          if (!ours || !plugin || !plugin->registrar || !plugin->registrar->GetView()) {
+            return S_OK;
+          }
+          args->put_Handled(TRUE);
+          SetFocus(plugin->registrar->GetView()->GetNativeWindow());
+          flutter::MethodChannel<flutter::EncodableValue>(plugin->registrar->messenger(), "kii/keys", &flutter::StandardMethodCodec::GetInstance())
+            .InvokeMethod("key", std::make_unique<flutter::EncodableValue>(flutter::EncodableMap{
+              {flutter::EncodableValue("vk"), flutter::EncodableValue(static_cast<int32_t>(vk))},
+              {flutter::EncodableValue("shift"), flutter::EncodableValue(shift)}
+            }));
+          return S_OK;
+        }).Get(), nullptr));
 
     wil::com_ptr<ICoreWebView2DevToolsProtocolEventReceiver> fetchRequestPausedEventReceiver;
 

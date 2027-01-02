@@ -45,7 +45,6 @@ function Shot([string]$name) {
   $colors = @{}
   for ($x = 30; $x -lt 660; $x += 5) { for ($y = 90; $y -lt 490; $y += 5) { $colors[$s.GetPixel($x, $y).ToArgb()] = 1 } }
   $script:mau = $colors.Count
-  $script:hash = ($colors.Keys | Sort-Object) -join ','
   $m = New-Object IO.MemoryStream
   $s.Save($m, [System.Drawing.Imaging.ImageFormat]::Jpeg)
   Write-Host "IMG|$('{0:d2}' -f $script:n)-$name|$([Convert]::ToBase64String($m.ToArray()))"
@@ -79,9 +78,11 @@ function Alive([string]$step) {
 }
 # Trang phải hiện thật: không trắng, và (bản Rust) tên cửa sổ là tiêu đề của trang.
 $script:bad = @()
+$names = @{ vnexpress='VnExpress'; google='Google'; youtube='YouTube'; wikipedia='Wikipedia'; facebook='Facebook'; tuoitre='Tuổi Trẻ'; github='GitHub'; shopee='Shopee' }
 function Shown([string]$what) {
-  if ($script:mau -lt 12 -or ($Rust -and $script:p.MainWindowTitle -notmatch ' – Kii$')) {
-    $script:bad += $what; Write-Host "TRANG|$what|mau=$script:mau|title=$($script:p.MainWindowTitle)"
+  $script:p.Refresh(); $t = $script:p.MainWindowTitle; $n = $names[$what.Split('.')[0]]
+  if ($script:mau -lt 12 -or $t -notlike "*$n*Kii") {
+    $script:bad += $what; Write-Host "TRANG|$what|mau=$script:mau|title=$t"
   }
 }
 $script:t0 = Get-Date
@@ -104,28 +105,32 @@ if ($Rust) {
 foreach ($t in $tiles.Keys) {
   Click $tiles[$t][0] $tiles[$t][1]; Start-Sleep -Seconds 9
   Shot "o-$t"; if (-not (Alive "mo o $t")) { exit 1 }
-  Shown "o $t"
+  Shown $t
   Click 0.35 0.5; Start-Sleep -Seconds 6
   Shot "o-$t-bam"; if (-not (Alive "bam trong $t")) { exit 1 }
   Click $home_[0] $home_[1]; Start-Sleep -Seconds 3   # nút Trang chủ
   if (-not (Alive "ve trang chu sau $t")) { exit 1 }
 }
-Shot 'trang-chu-2'
 foreach ($u in 'https://tuoitre.vn','https://github.com','https://shopee.vn') {
   $h = ([uri]$u).Host
   Set-Clipboard $u
+  [U]::Key(0x1B, $false); Start-Sleep -Milliseconds 600   # đóng hộp thoại xin quyền nếu có
   # Lần lượt thử cả hai cách: phím tắt Ctrl+L và bấm chuột vào ô địa chỉ.
   if ($h -eq 'github.com') { Click 0.4 0.116 } else { [U]::Key(0x4C, $true) }
   Start-Sleep -Milliseconds 700
   [U]::Key(0x41, $true); Start-Sleep -Milliseconds 200
   [U]::Key(0x56, $true); Start-Sleep -Milliseconds 500
   [U]::Key(0x0D, $false); Start-Sleep -Seconds 9
-  $truoc = $script:hash; Shot $h; if (-not (Alive "mo $h")) { exit 1 }
+  Shot $h; if (-not (Alive "mo $h")) { exit 1 }
   Shown $h
-  if ($truoc -eq $script:hash) { $script:bad += "$h (man hinh khong doi)"; Write-Host "TRANG|$h|man hinh khong doi" }
   Click 0.35 0.5; Start-Sleep -Seconds 6
   Shot "$h-bam"; if (-not (Alive "bam trong $h")) { exit 1 }
 }
+# Phím tắt khi con trỏ đang ở TRONG trang web: Ctrl+T mở tab mới, tên cửa sổ về "Kii"; Ctrl+W quay lại.
+[U]::Key(0x54, $true); Start-Sleep -Seconds 2; $p.Refresh(); $t1 = $p.MainWindowTitle
+[U]::Key(0x57, $true); Start-Sleep -Seconds 2; $p.Refresh(); $t2 = $p.MainWindowTitle
+Write-Host "TRANG|phim-tat|tab moi='$t1'|dong tab='$t2'"
+if ($t1 -ne 'Kii' -or $t2 -notlike '*Shopee*') { $script:bad += 'phim-tat' }
 if ($script:bad.Count) { Write-Host "KET-QUA|KHONG-HIEN|$($script:bad -join ', ')" } else { Write-Host 'KET-QUA|DAT' }
 Stop-Process -Id $p.Id -Force
 if ($script:bad.Count) { exit 1 }
