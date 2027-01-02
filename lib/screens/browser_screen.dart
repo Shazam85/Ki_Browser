@@ -96,6 +96,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   @override
   void initState() {
     super.initState();
+    HardwareKeyboard.instance.addHandler(_onKey);
     _omniFocus.addListener(() {
       if (_omniFocus.hasFocus) {
         _omnibox.selection =
@@ -124,6 +125,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
     s.removeListener(_onStateChanged);
     _sleepTimer?.cancel();
     _omnibox.dispose();
@@ -1419,6 +1421,19 @@ class _BrowserScreenState extends State<BrowserScreen> {
   }
 
   // -------------------------------------------------------------------- UI
+  /// Phím tắt của cả cửa sổ. Không dùng CallbackShortcuts vì nó chỉ chạy khi có widget đang giữ
+  /// tiêu điểm: sau khi bấm vào chỗ trống hoặc đóng trang web thì Ctrl+L, Ctrl+T… mất tác dụng.
+  bool _onKey(KeyEvent e) {
+    if (e is KeyUpEvent || !mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return false;
+    for (final b in _shortcuts.entries) {
+      if (b.key.accepts(e, HardwareKeyboard.instance)) {
+        b.value();
+        return true;
+      }
+    }
+    return false;
+  }
+
   Map<ShortcutActivator, VoidCallback> get _shortcuts => {
         const SingleActivator(LogicalKeyboardKey.keyT, control: true, shift: true): s.reopenClosedTab,
         const SingleActivator(LogicalKeyboardKey.keyP, control: true): () => _print(s.current),
@@ -1468,15 +1483,12 @@ class _BrowserScreenState extends State<BrowserScreen> {
             data: tab.incognito ? KiTheme.private() : Theme.of(context),
             child: Builder(builder: (context) {
               final scheme = Theme.of(context).colorScheme;
-              return CallbackShortcuts(
-                bindings: _shortcuts,
-                child: Focus(
-                  autofocus: true,
-                  child: Scaffold(
-                    body: SafeArea(
-                      bottom: false,
-                      child: wide ? _desktopLayout(tab, scheme) : _mobileLayout(tab, scheme),
-                    ),
+              return Focus(
+                autofocus: true,
+                child: Scaffold(
+                  body: SafeArea(
+                    bottom: false,
+                    child: wide ? _desktopLayout(tab, scheme) : _mobileLayout(tab, scheme),
                   ),
                 ),
               );

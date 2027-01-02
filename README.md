@@ -120,6 +120,7 @@ Màn hình **Cài đặt → Về Kii & giấy phép mã nguồn mở** liệt k
 Xem **HUONG_DAN_PHAT_HANH.md** để đưa app lên App Store / Google Play và nhận tiền.
 
 ## Bộ cài Windows (.exe) & build tự động
+- `kii-rust/` – **Kii viết bằng Rust cho Windows** (bản alpha, nhẹ hơn nhiều): xem `kii-rust/README.md`.
 - `.github/workflows/build.yml` – GitHub Actions build **Kii-Setup.exe** (Inno Setup, tự tải WebView2 nếu máy chưa có),
   bản portable `.zip` và **APK demo** Android.
 - `windows_installer/Kii.iss` – script Inno Setup.

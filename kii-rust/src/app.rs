@@ -17,7 +17,8 @@ use tao::{
     dpi::{LogicalPosition, LogicalSize},
     event::{Event, StartCause, WindowEvent},
     event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy},
-    window::{Fullscreen, Window, WindowBuilder},
+    platform::windows::IconExtWindows,
+    window::{Fullscreen, Icon, Window, WindowBuilder},
 };
 use webview2_com::{Microsoft::Web::WebView2::Win32::*, *};
 use windows::{
@@ -123,6 +124,7 @@ struct App {
     ads: Rc<Cell<bool>>,
     dirty: bool,
     sources: Vec<String>,
+    background: Option<(String, String)>,
 }
 
 fn socket_name() -> String {
@@ -204,6 +206,7 @@ pub fn run() {
         .with_inner_size(LogicalSize::new(1280.0, 820.0))
         .with_min_inner_size(LogicalSize::new(520.0, 400.0))
         .with_maximized(true)
+        .with_window_icon(Icon::from_resource(1, None).ok())
         .build(&event_loop)
         .unwrap_or_else(|e| fatal(&format!("Không tạo được cửa sổ: {e}")));
 
@@ -237,7 +240,7 @@ pub fn run() {
     let ads = Rc::new(Cell::new(data.block_ads));
     let mut app = App {
         window, ui, proxy: proxy.clone(), tabs: vec![], active: 0, next_id: 1, closed: vec![],
-        area: (0.0, 0.0, 0.0, 0.0), fullscreen: false, ads, dirty: false, sources, data,
+        area: (0.0, 0.0, 0.0, 0.0), fullscreen: false, ads, dirty: false, sources, background: None, data,
     };
     app.restore();
     for u in urls {
@@ -633,6 +636,12 @@ impl App {
         })));
     }
 
+    fn push_background(&self) {
+        if let Some((u, c)) = &self.background {
+            self.js(format!("kii.background({},{})", json!(u), json!(c)));
+        }
+    }
+
     fn save(&mut self) {
         let keep: Vec<&Tab> = self.tabs.iter().filter(|t| !t.private).collect();
         self.data.tabs = keep.iter().map(|t| Page { title: t.title.clone(), url: t.url.clone(), time: 0 }).collect();
@@ -722,7 +731,11 @@ impl App {
                 self.push();
             }
             Ev::Close(id) => self.close(id),
-            Ev::Background(u, c) => self.js(format!("kii.background({},{})", json!(u), json!(c))),
+            Ev::Background(u, c) => {
+                // Ảnh có thể về trước khi giao diện sẵn sàng -> nhớ lại, gửi lần nữa ở `Ready`.
+                self.background = Some((u, c));
+                self.push_background();
+            }
             Ev::News(n) => self.js(format!("kii.news({})", json!(n))),
             Ev::Imported(f) => {
                 let a = Data::merge(&mut self.data.favorites, f.favorites);
@@ -785,6 +798,7 @@ impl App {
         match c {
             Cmd::Ready => {
                 self.push_data();
+                self.push_background();
                 self.push();
                 self.show();
                 self.push();

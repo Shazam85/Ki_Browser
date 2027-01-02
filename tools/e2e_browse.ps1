@@ -35,6 +35,7 @@ function Shot([string]$name) {
   $colors = @{}
   for ($x = 30; $x -lt 660; $x += 5) { for ($y = 90; $y -lt 490; $y += 5) { $colors[$s.GetPixel($x, $y).ToArgb()] = 1 } }
   $script:mau = $colors.Count
+  $script:hash = ($colors.Keys | Sort-Object) -join ','
   $m = New-Object IO.MemoryStream
   $s.Save($m, [System.Drawing.Imaging.ImageFormat]::Jpeg)
   Write-Host "IMG|$('{0:d2}' -f $script:n)-$name|$([Convert]::ToBase64String($m.ToArray()))"
@@ -99,6 +100,7 @@ foreach ($t in $tiles.Keys) {
   Click $home_[0] $home_[1]; Start-Sleep -Seconds 3   # nút Trang chủ
   if (-not (Alive "ve trang chu sau $t")) { exit 1 }
 }
+Shot 'trang-chu-2'
 foreach ($u in 'https://tuoitre.vn','https://github.com','https://shopee.vn') {
   $h = ([uri]$u).Host
   Set-Clipboard $u
@@ -106,8 +108,9 @@ foreach ($u in 'https://tuoitre.vn','https://github.com','https://shopee.vn') {
   [System.Windows.Forms.SendKeys]::SendWait('^a'); Start-Sleep -Milliseconds 200
   [System.Windows.Forms.SendKeys]::SendWait('^v'); Start-Sleep -Milliseconds 500
   [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep -Seconds 9
-  Shot $h; if (-not (Alive "mo $h")) { exit 1 }
+  $truoc = $script:hash; Shot $h; if (-not (Alive "mo $h")) { exit 1 }
   Shown $h
+  if ($truoc -eq $script:hash) { $script:bad += "$h (man hinh khong doi)"; Write-Host "TRANG|$h|man hinh khong doi" }
   Click 0.35 0.5; Start-Sleep -Seconds 6
   Shot "$h-bam"; if (-not (Alive "bam trong $h")) { exit 1 }
 }
