@@ -80,10 +80,13 @@ function Alive([string]$step) {
 $script:bad = @()
 $names = @{ vnexpress='VnExpress'; google='Google'; youtube='YouTube'; wikipedia='Wikipedia'; facebook='Facebook'; tuoitre='Tuổi Trẻ'; github='GitHub'; shopee='Shopee' }
 function Shown([string]$what) {
-  $script:p.Refresh(); $t = $script:p.MainWindowTitle; $n = $names[$what.Split('.')[0]]
-  if ($script:mau -lt 12 -or $t -notlike "*$n*Kii") {
-    $script:bad += $what; Write-Host "TRANG|$what|mau=$script:mau|title=$t"
+  $n = $names[$what.Split('.')[0]]
+  for ($i = 0; $i -lt 5; $i++) {   # trang chậm: chờ thêm tối đa 25 giây
+    $script:p.Refresh(); $t = $script:p.MainWindowTitle
+    if ($script:mau -ge 12 -and $t -like "*$n*Kii") { return }
+    Start-Sleep -Seconds 5; Shot "$what-cho"
   }
+  $script:bad += $what; Write-Host "TRANG|$what|mau=$script:mau|title=$t"
 }
 $script:t0 = Get-Date
 $script:p = Start-Process $Exe -PassThru
