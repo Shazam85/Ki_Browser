@@ -51,10 +51,10 @@ jobs:
       - name: Đo RAM & dung lượng (Rust so với Python)
         shell: pwsh
         run: |
-          $exe = Resolve-Path rust\target\release\KiiScan.exe
+          $exe = (Resolve-Path rust\target\release\KiiScan.exe).Path
           $env:KIISCAN_DATA = "$env:RUNNER_TEMP\kiiscan_mem"
           & $exe add-folder "$env:USERPROFILE\Documents" | Out-Null
-          function Measure($file, $args2) {
+          function Get-AppMem($file, $args2) {
             if ($args2) { $p = Start-Process $file -ArgumentList $args2 -PassThru } else { $p = Start-Process $file -PassThru }
             Start-Sleep -Seconds 6
             $p.Refresh()
@@ -62,8 +62,8 @@ jobs:
             Stop-Process -Id $p.Id -Force
             return "$ws MB (riêng $pr MB)"
           }
-          $rs = Measure $exe ""
-          $py = Measure (Get-Command pythonw).Source "kiiscan_app.py"
+          $rs = Get-AppMem $exe ""
+          $py = Get-AppMem (Get-Command pythonw).Source "kiiscan_app.py"
           $size = [math]::Round((Get-Item $exe).Length / 1MB, 2)
           $lines = @("Bản Rust  : KiiScan.exe $size MB, RAM khi mở giao diện: $rs",
                      "Bản Python: (bản .exe đóng gói ~58 MB), RAM khi mở giao diện: $py")
