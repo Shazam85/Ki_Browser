@@ -1,0 +1,37 @@
+# Thử duyệt web thật bằng chuột + bàn phím trên bản build gần nhất của main (tìm lỗi sập / trang trắng).
+name: Thu duyet web
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['tools/e2e_browse.ps1', '.github/workflows/thu-duyet-web.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+        ban: [main, v1.1.0]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: Lấy bản Kii
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ('${{ matrix.ban }}' -eq 'main') {
+            $r = gh run list --workflow build.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId'
+            gh run download $r -n Kii-Windows -D dl
+          } else { gh release download '${{ matrix.ban }}' -p '*Portable*.zip' -D dl }
+          Expand-Archive (Get-ChildItem dl -Recurse -Filter *Portable*.zip | Select-Object -First 1).FullName C:\kii
+          Get-ChildItem C:\kii\*.exe | ForEach-Object Name
+      - name: Duyệt web như người dùng
+        shell: pwsh
+        run: |
+          $e = Get-ChildItem C:\kii\Ki*.exe | Select-Object -First 1
+          ./tools/e2e_browse.ps1 -Exe $e.FullName -Out e2e
