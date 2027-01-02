@@ -149,7 +149,7 @@ if ($Rust) {
   # Cài tiện ích thật từ Chrome Web Store bằng nút của Kii.
   Go 'https://chromewebstore.google.com/detail/dark-reader/eimadpbcbfnmbkopoojfekhnkhdbieeh' 9; Shot 'cua-hang'
   Click 0.938 0.171; Start-Sleep -Seconds 12; Shot 'hoi-cai'
-  Click 0.722 0.4245; Start-Sleep -Seconds 8; Shot 'da-cai'
+  Click 0.7208 0.398; Start-Sleep -Seconds 8; Shot 'da-cai'
   if (-not (Alive 'cai tien ich')) { exit 1 }
   Go 'https://example.com' 7; Shot 'example-toi'; $s2 = $script:sang
   Write-Host "TRANG|tien-ich|do sang truoc=$s1 sau=$s2"
