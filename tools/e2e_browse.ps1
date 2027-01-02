@@ -72,25 +72,26 @@ Start-Sleep -Seconds 3
 Shot 'khoi-dong'
 [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Seconds 8
 Shot 'trang-chu'
-# Bấm vào các ô / tin ở trang chủ, rồi bấm trong trang vừa mở.
-$points = @(@(0.35,0.55), @(0.5,0.55), @(0.35,0.8), @(0.5,0.8))
-foreach ($q in $points) {
-  Click $q[0] $q[1]; Start-Sleep -Seconds 12
-  Shot "bam-trang-chu-$($q[0])-$($q[1])"
-  if (-not (Alive "bam-trang-chu $($q -join ',')")) { exit 1 }
+# Bấm đúng các ô liên kết ở trang chủ (màn hình 1024x768 của máy build), rồi bấm trong trang vừa mở.
+$tiles = [ordered]@{ vnexpress=@(0.325,0.722); google=@(0.175,0.60); youtube=@(0.275,0.60); wikipedia=@(0.425,0.722); facebook=@(0.375,0.60) }
+foreach ($t in $tiles.Keys) {
+  Click $tiles[$t][0] $tiles[$t][1]; Start-Sleep -Seconds 9
+  Shot "o-$t"; if (-not (Alive "mo o $t")) { exit 1 }
+  Click 0.35 0.5; Start-Sleep -Seconds 6
+  Shot "o-$t-bam"; if (-not (Alive "bam trong $t")) { exit 1 }
+  Click 0.14 0.116; Start-Sleep -Seconds 3   # nút Trang chủ
+  if (-not (Alive "ve trang chu sau $t")) { exit 1 }
 }
-$sites = 'https://vnexpress.net','https://www.google.com','https://www.youtube.com','https://tuoitre.vn','https://www.facebook.com','https://github.com','https://shopee.vn'
-foreach ($u in $sites) {
+foreach ($u in 'https://tuoitre.vn','https://github.com','https://shopee.vn') {
   $h = ([uri]$u).Host
   Set-Clipboard $u
-  [System.Windows.Forms.SendKeys]::SendWait('^l'); Start-Sleep -Milliseconds 600
-  [System.Windows.Forms.SendKeys]::SendWait('^a^v'); Start-Sleep -Milliseconds 600
-  [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep -Seconds 14
-  Shot $h
-  if (-not (Alive "mo $h")) { exit 1 }
-  Click 0.4 0.55; Start-Sleep -Seconds 9
-  Shot "$h-bam"
-  if (-not (Alive "bam trong $h")) { exit 1 }
+  Click 0.4 0.116; Start-Sleep -Milliseconds 700
+  [System.Windows.Forms.SendKeys]::SendWait('^a'); Start-Sleep -Milliseconds 200
+  [System.Windows.Forms.SendKeys]::SendWait('^v'); Start-Sleep -Milliseconds 500
+  [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep -Seconds 9
+  Shot $h; if (-not (Alive "mo $h")) { exit 1 }
+  Click 0.35 0.5; Start-Sleep -Seconds 6
+  Shot "$h-bam"; if (-not (Alive "bam trong $h")) { exit 1 }
 }
 Write-Host 'KET-QUA|DAT'
 Stop-Process -Id $p.Id -Force
