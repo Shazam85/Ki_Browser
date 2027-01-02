@@ -1,0 +1,43 @@
+# KiiScan bản Rust (KiiScan/rust): build, kiểm thử trên Windows thật, đo RAM / dung lượng.
+name: KiiScan Rust Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['KiiScan/rust/**', '.github/workflows/kiiscan-rust.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kiiscan-rust-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: KiiScan/rust
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            KiiScan/rust/target
+          key: rust-win-${{ hashFiles('KiiScan/rust/Cargo.lock') }}
+      - name: Build
+        run: cargo build --release --locked
+      - name: Chạy thử + đo bộ nhớ
+        shell: pwsh
+        run: |
+          .\target\release\KiiScan.exe --cli
+          $p = Start-Process .\target\release\KiiScan.exe -PassThru
+          Start-Sleep -Milliseconds 700
+          $p.Refresh(); "Working set: {0:N1} MB, private: {1:N1} MB" -f ($p.WorkingSet64/1MB), ($p.PrivateMemorySize64/1MB)
+          $p.WaitForExit(10000) | Out-Null
+          "Exe: {0:N2} MB" -f ((Get-Item .\target\release\KiiScan.exe).Length/1MB)

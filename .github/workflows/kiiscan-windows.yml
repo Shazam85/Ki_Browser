@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, 'claude/**']
-    paths: ['KiiScan/**', '.github/workflows/kiiscan-windows.yml']
+    paths: ['KiiScan/**', '!KiiScan/rust/**', '.github/workflows/kiiscan-windows.yml']
 
 permissions:
   contents: read

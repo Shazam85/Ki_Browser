@@ -20,7 +20,7 @@ on:
     types: [published]
   push:
     branches: [main, 'claude/**']
-    paths-ignore: ['KiiScan/**', 'file_scanner/**', '.github/workflows/kiiscan-windows.yml']
+    paths-ignore: ['KiiScan/**', 'file_scanner/**', '.github/workflows/kiiscan-windows.yml', '.github/workflows/kiiscan-rust.yml']
 
 permissions:
   contents: read
