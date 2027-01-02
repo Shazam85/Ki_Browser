@@ -20,7 +20,7 @@ on:
     types: [published]
   push:
     branches: [main, 'claude/**']
-    paths-ignore: ['kii-rust/**', 'windows_installer/KiiRust.iss', '.github/workflows/kii-rust.yml', '*.md']
+    paths-ignore: ['kii-rust/**', 'windows_installer/KiiRust.iss', '.github/workflows/kii-rust.yml', '.github/workflows/thu-duyet-web.yml', 'tools/e2e_browse.ps1', '*.md']
 
 permissions:
   contents: read

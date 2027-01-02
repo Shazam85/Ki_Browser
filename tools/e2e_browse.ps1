@@ -11,6 +11,16 @@ public static class U {
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, int d, UIntPtr e);
+  [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint f, UIntPtr e);
+  [DllImport("user32.dll")] static extern uint MapVirtualKey(uint c, uint t);
+  // Gửi phím kèm mã quét như bàn phím thật (SendKeys gửi mã quét 0, Flutter không nhận ra phím).
+  public static void Key(byte vk, bool ctrl) {
+    byte c = (byte)MapVirtualKey(0x11, 0), k = (byte)MapVirtualKey(vk, 0);
+    if (ctrl) { keybd_event(0x11, c, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(60); }
+    keybd_event(vk, k, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(60);
+    keybd_event(vk, k, 2, UIntPtr.Zero); System.Threading.Thread.Sleep(60);
+    if (ctrl) keybd_event(0x11, c, 2, UIntPtr.Zero);
+  }
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
 }
@@ -104,10 +114,12 @@ Shot 'trang-chu-2'
 foreach ($u in 'https://tuoitre.vn','https://github.com','https://shopee.vn') {
   $h = ([uri]$u).Host
   Set-Clipboard $u
-  [System.Windows.Forms.SendKeys]::SendWait('^l'); Start-Sleep -Milliseconds 700
-  [System.Windows.Forms.SendKeys]::SendWait('^a'); Start-Sleep -Milliseconds 200
-  [System.Windows.Forms.SendKeys]::SendWait('^v'); Start-Sleep -Milliseconds 500
-  [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep -Seconds 9
+  # Lần lượt thử cả hai cách: phím tắt Ctrl+L và bấm chuột vào ô địa chỉ.
+  if ($h -eq 'github.com') { Click 0.4 0.116 } else { [U]::Key(0x4C, $true) }
+  Start-Sleep -Milliseconds 700
+  [U]::Key(0x41, $true); Start-Sleep -Milliseconds 200
+  [U]::Key(0x56, $true); Start-Sleep -Milliseconds 500
+  [U]::Key(0x0D, $false); Start-Sleep -Seconds 9
   $truoc = $script:hash; Shot $h; if (-not (Alive "mo $h")) { exit 1 }
   Shown $h
   if ($truoc -eq $script:hash) { $script:bad += "$h (man hinh khong doi)"; Write-Host "TRANG|$h|man hinh khong doi" }
