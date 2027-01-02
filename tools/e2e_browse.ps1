@@ -79,7 +79,7 @@ function Alive([string]$step) {
   return $true
 }
 # Trang phải hiện thật: không trắng, và (bản Rust) tên cửa sổ là tiêu đề của trang.
-$script:bad = @()
+$script:bad = @(); $script:hong = @()
 $names = @{ vnexpress='VnExpress'; google='Google'; youtube='YouTube'; wikipedia='Wikipedia'; facebook='Facebook'; tuoitre='Tuổi Trẻ'; github='GitHub'; shopee='Shopee' }
 function Shown([string]$what) {
   $n = $names[$what.Split('.')[0]]
@@ -88,7 +88,7 @@ function Shown([string]$what) {
     if ($script:mau -ge 12 -and $t -like "*$n*Kii") { return }
     Start-Sleep -Seconds 5; Shot "$what-cho"
   }
-  $script:bad += $what; Write-Host "TRANG|$what|mau=$script:mau|title=$t"
+  $script:hong += $what; Write-Host "TRANG|$what|mau=$script:mau|title=$t"
 }
 $script:t0 = Get-Date
 $script:p = Start-Process $Exe -PassThru
@@ -162,6 +162,8 @@ if ($Rust) {
   Write-Host "TRANG|mo-lai|title=$($script:p.MainWindowTitle)|do sang=$script:sang"
   if ($script:p.MainWindowTitle -notlike 'Example*' -or $script:sang -ge $s1 - 60) { $script:bad += 'mo-lai' }
 }
+# Một trang duy nhất không hiện: thường do máy chủ của trang đó đang lỗi -> chỉ cảnh báo. Từ hai trang: lỗi của Kii.
+if ($script:hong.Count -gt 1) { $script:bad += $script:hong } elseif ($script:hong.Count) { Write-Host "TRANG|CANH-BAO|khong hien: $script:hong" }
 if ($script:bad.Count) { Write-Host "KET-QUA|KHONG-HIEN|$($script:bad -join ', ')" } else { Write-Host 'KET-QUA|DAT' }
 Stop-Process -Id $script:p.Id -Force
 if ($script:bad.Count) { exit 1 }
