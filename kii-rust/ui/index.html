@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: http: data:">
+<title>Kii</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div id="tabs" role="tablist"></div>
+  <div id="bar">
+    <button data-cmd="back" id="back" title="Quay lại (Alt+←)">←</button>
+    <button data-cmd="forward" id="forward" title="Tiến (Alt+→)">→</button>
+    <button id="reload" title="Tải lại (F5)">⟳</button>
+    <button data-cmd="home" title="Trang chủ (Alt+Home)">⌂</button>
+    <form id="omni"><span id="lock"></span><input id="url" autocomplete="off" spellcheck="false" placeholder="Tìm kiếm hoặc nhập địa chỉ"><button type="button" id="star" title="Thêm vào Yêu thích (Ctrl+D)">☆</button></form>
+    <button id="b-favorites" data-panel="favorites" title="Yêu thích (Ctrl+Shift+O)">★</button>
+    <button data-cmd="downloads" title="Tải xuống (Ctrl+J)">⤓</button>
+    <button id="b-menu" data-panel="menu" title="Menu (Alt+F)">⋯</button>
+  </div>
+  <div id="favbar"></div>
+  <div id="suggest"></div>
+  <div id="notice" hidden><span></span><button></button><button class="x" title="Đóng">✕</button></div>
+</header>
+<main>
+  <section id="page"></section>
+  <section id="home">
+    <div id="credit"></div>
+    <div class="inner">
+      <h1>Kii</h1>
+      <form id="search"><input id="q" autocomplete="off" placeholder="Tìm kiếm hoặc nhập địa chỉ"></form>
+      <div id="offer" class="card" hidden></div>
+      <div id="links"></div>
+      <div id="news"></div>
+    </div>
+  </section>
+  <section id="sad"><h2>Trang này đã ngừng hoạt động</h2><p>Kii và các tab khác vẫn bình thường.</p><button class="main" id="revive">Tải lại trang</button></section>
+  <aside id="panel"><div class="head"><b></b><button id="close-panel" title="Đóng">✕</button></div><div id="body"></div></aside>
+</main>
+<div id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # Duyệt web như người dùng thật: mở Kii KHÔNG kèm địa chỉ, gõ địa chỉ, bấm chuột vào trang.
 # Kii tắt giữa chừng -> in ngăn xếp lỗi (crash dump) và trả mã lỗi 1.
-param([Parameter(Mandatory)][string]$Exe, [string]$Out = 'e2e', [string]$Symbols = '')
+param([Parameter(Mandatory)][string]$Exe, [string]$Out = 'e2e', [string]$Symbols = '', [switch]$Rust)
 $ErrorActionPreference = 'Continue'
 New-Item -ItemType Directory -Force $Out, "$Out\dumps" | Out-Null
 $Out = (Resolve-Path $Out).Path
@@ -66,6 +66,13 @@ function Alive([string]$step) {
   Write-Host "SONG|$step|title=$($script:p.MainWindowTitle)|mau=$script:mau|ram=$([int]($script:p.WorkingSet64/1MB))MB"
   return $true
 }
+# Trang phải hiện thật: không trắng, và (bản Rust) tên cửa sổ là tiêu đề của trang.
+$script:bad = @()
+function Shown([string]$what) {
+  if ($script:mau -lt 12 -or ($Rust -and $script:p.MainWindowTitle -notmatch ' – Kii$')) {
+    $script:bad += $what; Write-Host "TRANG|$what|mau=$script:mau|title=$($script:p.MainWindowTitle)"
+  }
+}
 $script:t0 = Get-Date
 $script:p = Start-Process $Exe -PassThru
 Start-Sleep -Seconds 15
@@ -78,12 +85,18 @@ Shot 'khoi-dong'
 Shot 'trang-chu'
 # Bấm đúng các ô liên kết ở trang chủ (màn hình 1024x768 của máy build), rồi bấm trong trang vừa mở.
 $tiles = [ordered]@{ vnexpress=@(0.325,0.722); google=@(0.175,0.60); youtube=@(0.275,0.60); wikipedia=@(0.425,0.722); facebook=@(0.375,0.60) }
+$home_ = 0.14, 0.116
+if ($Rust) {
+  $tiles = [ordered]@{ vnexpress=@(0.645,0.44); google=@(0.15,0.44); youtube=@(0.25,0.44); facebook=@(0.35,0.44); tuoitre=@(0.745,0.44) }
+  $home_ = 0.137, 0.112
+}
 foreach ($t in $tiles.Keys) {
   Click $tiles[$t][0] $tiles[$t][1]; Start-Sleep -Seconds 9
   Shot "o-$t"; if (-not (Alive "mo o $t")) { exit 1 }
+  Shown "o $t"
   Click 0.35 0.5; Start-Sleep -Seconds 6
   Shot "o-$t-bam"; if (-not (Alive "bam trong $t")) { exit 1 }
-  Click 0.14 0.116; Start-Sleep -Seconds 3   # nút Trang chủ
+  Click $home_[0] $home_[1]; Start-Sleep -Seconds 3   # nút Trang chủ
   if (-not (Alive "ve trang chu sau $t")) { exit 1 }
 }
 foreach ($u in 'https://tuoitre.vn','https://github.com','https://shopee.vn') {
@@ -94,8 +107,11 @@ foreach ($u in 'https://tuoitre.vn','https://github.com','https://shopee.vn') {
   [System.Windows.Forms.SendKeys]::SendWait('^v'); Start-Sleep -Milliseconds 500
   [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep -Seconds 9
   Shot $h; if (-not (Alive "mo $h")) { exit 1 }
+  Shown $h
   Click 0.35 0.5; Start-Sleep -Seconds 6
   Shot "$h-bam"; if (-not (Alive "bam trong $h")) { exit 1 }
 }
-Write-Host 'KET-QUA|DAT'
+if ($script:bad.Count) { Write-Host "KET-QUA|KHONG-HIEN|$($script:bad -join ', ')" } else { Write-Host 'KET-QUA|DAT' }
 Stop-Process -Id $p.Id -Force
+if ($script:bad.Count) { exit 1 }
+exit 0

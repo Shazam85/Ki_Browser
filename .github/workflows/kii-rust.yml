@@ -1,0 +1,61 @@
+# Kii bản Rust cho Windows: kiểm thử, build, đóng gói, rồi DUYỆT WEB THẬT bằng chuột trên bản vừa cài.
+name: Kii Rust
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['kii-rust/**', 'windows_installer/KiiRust.iss', 'tools/e2e_browse.ps1', '.github/workflows/kii-rust.yml']
+permissions:
+  contents: read
+concurrency:
+  group: rust-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: Kiểm thử và build
+        shell: pwsh
+        working-directory: kii-rust
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          $env:KII_BUILD = $env:GITHUB_SHA.Substring(0,7)
+          cargo test --locked; if ($LASTEXITCODE) { exit 1 }
+          cargo build --release --locked; if ($LASTEXITCODE) { exit 1 }
+      - name: Đóng gói và cài
+        shell: pwsh
+        run: |
+          $env:KII_RUST_VERSION = (Select-String -Path kii-rust/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          New-Item -ItemType Directory -Force windows_installer/redist | Out-Null
+          Invoke-WebRequest "https://go.microsoft.com/fwlink/?LinkId=2124703" -OutFile windows_installer/redist/MicrosoftEdgeWebview2Setup.exe
+          if ((Get-AuthenticodeSignature windows_installer/redist/MicrosoftEdgeWebview2Setup.exe).Status -ne 'Valid') { throw 'Chữ ký WebView2 không hợp lệ' }
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc windows_installer/KiiRust.iss; if ($LASTEXITCODE) { exit 1 }
+          Copy-Item kii-rust/target/release/Kii-Rust.exe dist-rust/Kii-Rust-Portable.exe
+          Get-ChildItem dist-rust | ForEach-Object { Write-Host "SIZE|$($_.Name) $([math]::Round($_.Length/1MB,1)) MB" }
+          Start-Process (Get-ChildItem dist-rust/*Setup*.exe).FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+      - uses: actions/upload-artifact@v7
+        if: matrix.os == 'windows-2025'
+        with:
+          name: Kii-Rust-Windows
+          path: dist-rust/*
+      - name: Duyệt web thật bằng chuột và bàn phím
+        shell: pwsh
+        timeout-minutes: 12
+        run: |
+          New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\KiiRust" | Out-Null
+          '{"import_offered":true}' | Set-Content "$env:LOCALAPPDATA\KiiRust\data.json"
+          ./tools/e2e_browse.ps1 -Exe "$env:LOCALAPPDATA\Programs\KiiRust\Kii-Rust.exe" -Out e2e -Rust
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: Kii-Rust-kiem-tra-${{ matrix.os }}
+          path: e2e/*.png

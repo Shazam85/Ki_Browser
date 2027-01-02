@@ -12,3 +12,4 @@
 pubspec.lock
 *.jks
 key.properties
+/dist-rust/
