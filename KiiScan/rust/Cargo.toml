@@ -16,7 +16,6 @@ rusqlite = { version = "0.44", features = ["bundled"] }
 rust_xlsxwriter = { version = "0.109", default-features = false }
 lopdf = { version = "0.48", default-features = false }
 zip = { version = "9", default-features = false, features = ["deflate"] }
-quick-xml = "0.43"
 regex = { version = "1", default-features = false, features = ["std", "unicode", "perf"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 serde = { version = "1", features = ["derive"] }
@@ -27,6 +26,7 @@ sha1 = "0.11"
 lexopt = "0.3"
 ttf-parser = "0.25"
 subsetter = "0.2"
+miniz_oxide = "0.9"
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"

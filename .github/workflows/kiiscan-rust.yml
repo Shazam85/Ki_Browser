@@ -1,11 +1,12 @@
-# KiiScan bản Rust (KiiScan/rust): build, kiểm thử trên Windows thật, đo RAM / dung lượng.
+# KiiScan 4 (bản Rust, thư mục KiiScan/rust): build + kiểm thử trên Windows thật, đo RAM / dung lượng,
+# so sánh với bản Python, rồi đăng bản phát hành (pre-release) có link tải cố định khi mọi kiểm thử đạt.
 name: KiiScan Rust Windows
 
 on:
   workflow_dispatch:
   push:
     branches: [main, 'claude/**']
-    paths: ['KiiScan/rust/**', '.github/workflows/kiiscan-rust.yml']
+    paths: ['KiiScan/rust/**', 'KiiScan/templates/**', 'KiiScan/tests/windows_e2e.py', '.github/workflows/kiiscan-rust.yml']
 
 permissions:
   contents: read
@@ -14,13 +15,17 @@ concurrency:
   group: kiiscan-rust-${{ github.ref }}
   cancel-in-progress: true
 
-defaults:
-  run:
-    working-directory: KiiScan/rust
-
 jobs:
   windows:
     runs-on: windows-latest
+    permissions:
+      contents: write   # chỉ để đăng bản phát hành KiiScan (pre-release)
+    env:
+      PYTHONIOENCODING: utf-8
+      PYTHONUTF8: '1'
+    defaults:
+      run:
+        working-directory: KiiScan
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -29,15 +34,78 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             KiiScan/rust/target
-          key: rust-win-${{ hashFiles('KiiScan/rust/Cargo.lock') }}
-      - name: Build
+          key: rust-win-${{ hashFiles('KiiScan/rust/Cargo.lock') }}-v2
+      - name: Kiểm thử đơn vị Rust
+        working-directory: KiiScan/rust
+        run: cargo test --release --locked
+      - name: Build KiiScan.exe
+        working-directory: KiiScan/rust
         run: cargo build --release --locked
-      - name: Chạy thử + đo bộ nhớ
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Thư viện cho kịch bản kiểm thử (tạo file mẫu, đọc kết quả)
+        run: python -m pip install -r requirements-optional.txt openpyxl python-docx
+      - name: Kiểm thử đầu-cuối bản Rust (dòng lệnh + giao diện + Task Scheduler)
+        run: python tests/windows_e2e.py --bin rust\target\release\KiiScan.exe --gui --tasks
+      - name: Đo RAM & dung lượng (Rust so với Python)
         shell: pwsh
         run: |
-          .\target\release\KiiScan.exe --cli
-          $p = Start-Process .\target\release\KiiScan.exe -PassThru
-          Start-Sleep -Milliseconds 700
-          $p.Refresh(); "Working set: {0:N1} MB, private: {1:N1} MB" -f ($p.WorkingSet64/1MB), ($p.PrivateMemorySize64/1MB)
-          $p.WaitForExit(10000) | Out-Null
-          "Exe: {0:N2} MB" -f ((Get-Item .\target\release\KiiScan.exe).Length/1MB)
+          $exe = Resolve-Path rust\target\release\KiiScan.exe
+          $env:KIISCAN_DATA = "$env:RUNNER_TEMP\kiiscan_mem"
+          & $exe add-folder "$env:USERPROFILE\Documents" | Out-Null
+          function Measure($file, $args2) {
+            if ($args2) { $p = Start-Process $file -ArgumentList $args2 -PassThru } else { $p = Start-Process $file -PassThru }
+            Start-Sleep -Seconds 6
+            $p.Refresh()
+            $ws = [math]::Round($p.WorkingSet64 / 1MB, 1); $pr = [math]::Round($p.PrivateMemorySize64 / 1MB, 1)
+            Stop-Process -Id $p.Id -Force
+            return "$ws MB (riêng $pr MB)"
+          }
+          $rs = Measure $exe ""
+          $py = Measure (Get-Command pythonw).Source "kiiscan_app.py"
+          $size = [math]::Round((Get-Item $exe).Length / 1MB, 2)
+          $lines = @("Bản Rust  : KiiScan.exe $size MB, RAM khi mở giao diện: $rs",
+                     "Bản Python: (bản .exe đóng gói ~58 MB), RAM khi mở giao diện: $py")
+          $lines | Tee-Object -FilePath e2e_out\so_sanh_ram.txt
+      - name: Đóng gói
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist\KiiScan | Out-Null
+          Copy-Item rust\target\release\KiiScan.exe dist\KiiScan\
+          Copy-Item rust\README.md dist\KiiScan\HUONG_DAN.md
+          Compress-Archive -Path dist\KiiScan -DestinationPath dist\KiiScan-Rust-Windows-x64.zip -CompressionLevel Optimal -Force
+          "Zip: {0:N2} MB" -f ((Get-Item dist\KiiScan-Rust-Windows-x64.zip).Length / 1MB)
+      - name: Tải kết quả kiểm thử
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kiiscan-rust-ket-qua
+          path: KiiScan/e2e_out
+      - name: Phát hành (link tải cố định)
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ver = (Select-String -Path rust\Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          $tag = "kiiscan-v$ver"
+          $zip = [math]::Round((Get-Item dist\KiiScan-Rust-Windows-x64.zip).Length / 1MB, 2)
+          $exe = [math]::Round((Get-Item dist\KiiScan\KiiScan.exe).Length / 1MB, 2)
+          $ram = (Get-Content e2e_out\so_sanh_ram.txt) -join "`n"
+          $notes = @"
+          **KiiScan $ver — bản Rust** (1 file KiiScan.exe $exe MB, không cần cài đặt, không cần Python, chạy offline).
+
+          Tải **KiiScan-Rust-Windows-x64.zip** ($zip MB), giải nén, chạy ``KiiScan\KiiScan.exe``. Dùng chung dữ liệu với bản 3.x (thư mục ``data`` cạnh chương trình).
+
+          Đo trên máy Windows của GitHub Actions:
+          ``````
+          $ram
+          ``````
+
+          Đã kiểm thử tự động trên Windows: unit test Rust, dòng lệnh (quét, báo cáo Excel/Word/PDF, cột tùy chọn, sổ văn bản, hồ sơ cấp phép, báo cáo lãnh đạo, kế hoạch tuần, sao lưu),
+          giao diện (mọi tab, tiếp nhận hồ sơ, đổi màu), Windows Task Scheduler — commit $env:GITHUB_SHA.
+          "@
+          gh release delete $tag --cleanup-tag -y 2>$null
+          gh release create $tag dist\KiiScan-Rust-Windows-x64.zip --target $env:GITHUB_SHA --title "KiiScan $ver (Rust, Windows)" --notes $notes --prerelease --latest=false
+          gh release view $tag --json url,assets --jq '.url, (.assets[] | .name + "  " + .url)'

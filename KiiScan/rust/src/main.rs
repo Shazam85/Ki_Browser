@@ -1,14 +1,55 @@
-use fltk::{prelude::*, *};
+//! KiiScan — quản lý hồ sơ cấp phép, văn bản, báo cáo lãnh đạo & kế hoạch tuần. Chạy offline, gọn nhẹ.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
+mod calendar;
+mod cli;
+mod config;
+mod db;
+mod extract;
+mod gui;
+mod hanhchinh;
+mod hoso;
+mod jobs;
+mod lanhdao;
+mod log;
+mod mdoc;
+mod pdf;
+mod planner;
+mod report;
+mod scanner;
+mod summarize;
+mod tabular;
+mod templating;
+mod timeutil;
+mod xlsxw;
+mod xml;
+
+#[cfg(windows)]
+fn attach_console() {
+    // Chương trình dạng cửa sổ: khi chạy từ cmd/PowerShell thì gắn vào console cha để in kết quả.
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn AttachConsole(pid: u32) -> i32;
+        fn GetStdHandle(n: u32) -> isize;
+    }
+    unsafe {
+        let h = GetStdHandle(0xFFFF_FFF5); // STD_OUTPUT_HANDLE
+        if h == 0 || h == -1 {
+            AttachConsole(0xFFFF_FFFF); // ATTACH_PARENT_PROCESS
+        }
+    }
+}
+
 fn main() {
-    let c = rusqlite::Connection::open_in_memory().unwrap();
-    let v: i64 = c.query_row("select 1", [], |r| r.get(0)).unwrap();
-    let re = regex::Regex::new(r"Số:\s*(\d+)").unwrap();
-    println!("{} {:?}", v, re.captures("Số: 12").map(|c| c[1].to_string()));
-    if std::env::args().any(|a| a == "--cli") { return; }
-    let a = app::App::default();
-    let mut w = window::Window::new(100, 100, 400, 300, "Tiếng Việt có dấu");
-    frame::Frame::new(0, 0, 400, 200, "Xin chào — Ủy ban nhân dân");
-    w.end(); w.show();
-    app::add_timeout3(1.0, |_| app::quit());
-    a.run().unwrap();
+    // lỗi bất ngờ không làm sập chương trình: ghi nhật ký, thao tác đó báo lỗi
+    std::panic::set_hook(Box::new(|info| {
+        crate::log::warn(&format!("Lỗi nội bộ (đã chặn): {info}"));
+    }));
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.is_empty() || args[0] == "gui" {
+        std::process::exit(gui::run());
+    }
+    #[cfg(windows)]
+    attach_console();
+    std::process::exit(cli::run(args));
 }

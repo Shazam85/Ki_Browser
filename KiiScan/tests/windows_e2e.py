@@ -41,8 +41,15 @@ def step(name):
     return deco
 
 
+BIN = None  # --bin: chạy toàn bộ kiểm thử dòng lệnh với bản KiiScan Rust (KiiScan.exe)
+
+
+def base_cmd():
+    return [BIN] if BIN else [sys.executable, os.path.join(ROOT, "kiiscan_app.py")]
+
+
 def cli(*args, exe=None, check=True):
-    cmd = [exe] if exe else [sys.executable, os.path.join(ROOT, "kiiscan_app.py")]
+    cmd = [exe] if exe else base_cmd()
     r = subprocess.run(cmd + list(args), capture_output=True, text=True, encoding="utf-8",
                        errors="replace", env=os.environ.copy(), timeout=600)
     if check and r.returncode != 0:
@@ -168,7 +175,10 @@ def main():
     ap.add_argument("--gui", action="store_true")
     ap.add_argument("--tasks", action="store_true")
     ap.add_argument("--exe")
+    ap.add_argument("--bin", help="kiểm thử bản Rust: đường dẫn KiiScan(.exe)")
     args = ap.parse_args()
+    global BIN
+    BIN = os.path.abspath(args.bin) if args.bin else None
     os.makedirs(OUT, exist_ok=True)
     work = tempfile.mkdtemp(prefix="kiiscan_e2e_")
     docs = os.path.join(work, "Tài liệu công việc")
@@ -343,6 +353,25 @@ def main():
 
 
 def gui_tests():
+    if BIN:
+        @step("Giao diện bản Rust: mọi tab, tiếp nhận hồ sơ, quét, báo cáo, kế hoạch, báo cáo lãnh đạo, đổi màu")
+        def t_gui_rust():
+            out = os.path.join(OUT, "gui_rust")
+            r = subprocess.run([BIN, "gui-selftest", out], capture_output=True, text=True, encoding="utf-8",
+                               errors="replace", timeout=300)
+            print("    " + r.stdout.strip().replace("\n", "\n    "))
+            assert r.returncode == 0 and "GUI SELFTEST OK" in r.stdout, r.stdout + r.stderr
+            try:
+                from PIL import Image
+                for f in os.listdir(out):
+                    if f.endswith(".bmp"):
+                        Image.open(os.path.join(out, f)).save(os.path.join(out, f[:-4] + ".png"))
+                        os.remove(os.path.join(out, f))
+            except ImportError:
+                pass
+            assert len([f for f in os.listdir(out) if f.endswith((".png", ".bmp"))]) >= 10
+        t_gui_rust()
+        return
     @step("Giao diện: Tổng quan, Hồ sơ (tiếp nhận, lọc), báo cáo lãnh đạo, quét, báo cáo, chọn cột, đổi màu")
     def t_gui():
         from kiiscan.cli import setup_logging
@@ -481,18 +510,18 @@ def task_tests():
         with open(p, "w", encoding="utf-8") as f:
             json.dump(cfg, f, ensure_ascii=False, indent=2)
         # Task Scheduler không mang theo biến môi trường của tiến trình này -> dùng thư mục data mặc định
-        default_data = os.path.join(ROOT, "data")
+        default_data = os.path.join(os.path.dirname(BIN) if BIN else ROOT, "data")
         os.makedirs(default_data, exist_ok=True)
         shutil.copy(p, os.path.join(default_data, "config.json"))
         env = dict(os.environ)
         env.pop("KIISCAN_DATA")
-        r = subprocess.run([sys.executable, os.path.join(ROOT, "kiiscan_app.py"), "schedule", "install"],
+        r = subprocess.run(base_cmd() + ["schedule", "install"],
                            capture_output=True, text=True, encoding="utf-8", env=env)
         print("    ", r.stdout.strip(), r.stderr.strip())
         assert "BaoCaoNgay: OK" in r.stdout, r.stdout + r.stderr
         q = subprocess.run(["schtasks", "/Query", "/TN", r"KiiScan\BaoCaoNgay", "/XML"],
                            capture_output=True, text=True, errors="replace")
-        assert "run-job" in q.stdout and "kiiscan_app.py" in q.stdout, q.stdout
+        assert "run-job" in q.stdout and (os.path.basename(BIN) if BIN else "kiiscan_app.py") in q.stdout, q.stdout
         import re
         print("    lệnh trong lịch:", re.findall(r"<Command>(.*?)</Command>.*?<Arguments>(.*?)</Arguments>",
                                                     q.stdout, re.S))
@@ -512,7 +541,7 @@ def task_tests():
         print("    ", "\n     ".join(l for l in q2.stdout.splitlines() if "Result" in l or "Status" in l))
         assert new, "Task Scheduler không tạo ra báo cáo trong 120 giây"
         print("    báo cáo do Task Scheduler tạo:", sorted(new))
-        r = subprocess.run([sys.executable, os.path.join(ROOT, "kiiscan_app.py"), "schedule", "uninstall"],
+        r = subprocess.run(base_cmd() + ["schedule", "uninstall"],
                            capture_output=True, text=True, encoding="utf-8", env=env)
         assert "BaoCaoNgay: đã xóa" in r.stdout, r.stdout
     t_tasks()
