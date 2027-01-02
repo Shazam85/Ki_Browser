@@ -1015,6 +1015,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
       onLoadStart: (c, url) {
         if (url != null) t.url = url.toString();
         t.loadError = null;
+        t.loadedOk = false;
         t.progress = 0.05;
         s.refresh();
       },
@@ -1035,6 +1036,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
       },
       onLoadStop: (c, url) async {
         t.progress = 1;
+        // Tải xong thành công -> gỡ mọi trang lỗi còn sót (vd từ điều hướng bị hủy trước đó).
+        t.loadedOk = true;
+        t.loadError = null;
         t.canGoBack = await c.canGoBack();
         t.canGoForward = await c.canGoForward();
         var title = await c.getTitle();
@@ -1061,12 +1065,16 @@ class _BrowserScreenState extends State<BrowserScreen> {
         s.refresh();
       },
       onReceivedError: (c, request, error) {
-        if (request.isForMainFrame ?? true) {
+        // CHỈ hiện trang lỗi khi: đúng khung chính, không phải bị hủy/dừng, và điều hướng này
+        // chưa từng tải thành công. Nhờ vậy trang tự chuyển hướng (điều hướng cũ bị hủy) không
+        // bị che bằng trang lỗi — đây là nguyên nhân web thật trắng/không hiển thị.
+        final mainFrame = request.isForMainFrame ?? false;
+        final t2 = error.type;
+        final cancelled = t2 == WebResourceErrorType.CANCELLED ||
+            t2 == WebResourceErrorType.USER_CANCELLED_AUTHENTICATION;
+        if (mainFrame && !cancelled && !t.loadedOk) {
           t.progress = 1;
-          // Không coi việc người dùng bấm dừng là lỗi hiển thị.
-          if (error.type != WebResourceErrorType.CANCELLED) {
-            t.loadError = error.description;
-          }
+          t.loadError = error.description;
           s.refresh();
         }
       },

@@ -18,6 +18,11 @@ class BrowserTab {
 
   /// Lỗi tải trang chính (mất mạng, DNS…); hiện trang báo lỗi thay vì trắng. null = không lỗi.
   String? loadError;
+
+  /// Đã tải xong thành công ít nhất một lần cho điều hướng hiện tại. Dùng để KHÔNG hiện
+  /// trang lỗi khi một điều hướng bị hủy giữa chừng (vd trang tự chuyển hướng) rồi sau đó
+  /// điều hướng thay thế lại tải thành công.
+  bool loadedOk = false;
   bool canGoBack = false;
   bool canGoForward = false;
   bool desktopMode = false;
